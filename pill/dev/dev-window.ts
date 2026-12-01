@@ -8,7 +8,15 @@ const WINDOW_MODULE = path.join(import.meta.dirname, "window.ts");
 
 // The pill's window as a worker that loads its code from the module server, over `port` for the
 // host's state protocol
-export async function startDevWindow({ port, isFakeCapture = false }: { port: MessagePort; isFakeCapture?: boolean }) {
+export async function startDevWindow({
+  port,
+  isFakeCapture = false,
+  isAudit = false
+}: {
+  port: MessagePort;
+  isFakeCapture?: boolean;
+  isAudit?: boolean;
+}) {
   const modules = new MessageChannel();
   const server = await serveModules({
     root: PILL_ROOT,
@@ -18,7 +26,8 @@ export async function startDevWindow({ port, isFakeCapture = false }: { port: Me
     workerData: {
       modules: modules.port2,
       port,
-      isFakeCapture
+      isFakeCapture,
+      isAudit
     },
     transferList: [modules.port2, port]
   });

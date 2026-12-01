@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { control } from "winui-svelte";
+import type { UIElement } from "winui-svelte/bindings/microsoft/ui/xaml/UIElement";
 
 import { collapse } from "@/ui/fold/collapse.svelte.ts";
 
@@ -24,8 +25,8 @@ const BUTTON_PART_SET: ReadonlySet<PillPart> = new Set(BUTTON_PARTS);
 interface MeasuredElement {
   actualWidth: number;
   actualHeight: number;
-  xamlRoot: { content: object | null } | null;
-  transformToVisual(visual: object): {
+  xamlRoot: { content: UIElement | null } | null;
+  transformToVisual(visual: UIElement): {
     transformPoint(point: { x: number; y: number }): {
       x: number;
       y: number;
@@ -50,6 +51,18 @@ const places = new SvelteMap<PillPart, Place>();
 
 // What measures each tracked part, so they can all be measured again on demand
 const measurers = new SvelteSet<() => void>();
+
+const elements = new SvelteMap<PillPart, MeasuredElement>();
+
+/**
+ * The window's root element, reached through a tracked part, for what needs the whole laid-out tree
+ * (the accessibility audit of the dev window).
+ *
+ * @param part - A part that is on screen.
+ */
+export function windowRootOf(part: PillPart) {
+  return elements.get(part)?.xamlRoot?.content ?? undefined;
+}
 
 /**
  * Measures every tracked part again. A part is otherwise measured only when a layout pass runs, and an
@@ -110,6 +123,7 @@ export function trackPart(part: PillPart) {
     }
 
     measure();
+    elements.set(part, element);
     measurers.add(measure);
     const stopLayout = element.onLayoutUpdated(measure);
     // The layout pass that ends a glide can come before the glide is marked over, so a button is
@@ -125,6 +139,7 @@ export function trackPart(part: PillPart) {
       : undefined;
     return () => {
       measurers.delete(measure);
+      elements.delete(part);
       stopLayout();
       stopGlideWatch?.();
       places.delete(part);

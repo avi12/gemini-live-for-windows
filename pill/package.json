@@ -20,6 +20,7 @@
     "dev": "node dev/main.ts",
     "svelte:check": "svelte-check --tsconfig ./tsconfig.json",
     "build": "bun run svelte:check && node --import ../scripts/scripts-alias.ts build.ts",
+    "test:audit": "node --test dev/audit.test.ts",
     "compile": "tsrs --noEmit"
   },
   "dependencies": {
