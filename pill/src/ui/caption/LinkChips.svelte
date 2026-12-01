@@ -71,6 +71,8 @@
         >
           <Button
             class="live-chip chip"
+            automationId="link-chip-{link.id}"
+            automationName={link.title}
             onclick={() => open(link.uri)}
           >
             {#snippet toolTip()}

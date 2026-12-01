@@ -5,6 +5,7 @@
   import { projectAs } from "winui-svelte/bindings/lifetime";
   import { KeyRoutedEventArgs } from "winui-svelte/bindings/microsoft/ui/xaml/input/KeyRoutedEventArgs";
   import { Hyperlink, PasswordBox, StackPanel, TextBlock } from "winui-svelte/components";
+  import type { TextBlock as TextBlockControl } from "winui-svelte/bindings/microsoft/ui/xaml/controls/TextBlock";
   import { VirtualKey } from "winui-svelte/enums";
 
   type FocusableControl = Parameters<typeof focusElement>[0]["control"];
@@ -14,6 +15,7 @@
   const API_KEY_PAGE = "https://aistudio.google.com/apikey";
 
   const box = elementRef<FocusableControl>();
+  const prompt = elementRef<TextBlockControl>();
   let key = $state("");
 
   $effect(() => {
@@ -67,7 +69,7 @@
 </script>
 
 <StackPanel class="key-panel">
-  <TextBlock class="live-supporting-text" textWrapping="Wrap">
+  <TextBlock class="live-supporting-text" {@attach prompt.attach} textWrapping="Wrap">
     Paste a Gemini API key (free at
     <Hyperlink
       onclick={() => sendAction({
@@ -77,6 +79,8 @@
   </TextBlock>
   <PasswordBox
     {@attach box.attach}
+    automationId="api-key-box"
+    automationLabeledBy={prompt.current}
     onkeydown={(_sender, args) => onKeyDown(args)}
     bind:password={key}
   />

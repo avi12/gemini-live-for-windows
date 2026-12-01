@@ -42,6 +42,7 @@
 <Button
   class={buttonClass}
   {@attach trackPart(props.part)}
+  automationId="pill-{props.part}"
   automationName={props.label}
   {...flyoutProps}
   gridColumn={props.column}

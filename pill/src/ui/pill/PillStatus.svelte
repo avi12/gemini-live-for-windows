@@ -3,6 +3,7 @@
   import { Motion } from "@/ui/motion/motion.ts";
   import Waveform from "@/ui/pill/Waveform.svelte";
   import { LiveStatus } from "@gemini-live/protocol/view";
+  import { LivePriority, liveRegion } from "winui-svelte/accessibility";
   import { fade } from "svelte/transition";
   import { TextBlock } from "winui-svelte/components";
 
@@ -10,6 +11,15 @@
   // as the tool tip
   const isListening = $derived(view.status === LiveStatus.LISTENING);
   const middleKey = $derived(isListening ? "waveform" : view.status);
+  // A stopped or unconfigured Gemini interrupts; every other change of status waits its turn
+  const isFailure = $derived(view.status === LiveStatus.STOPPED || view.status === LiveStatus.NEEDS_API_KEY);
+  const statusPriority = $derived.by(() => {
+    if (isFailure) {
+      return LivePriority.ASSERTIVE;
+    }
+
+    return LivePriority.POLITE;
+  });
   const isDetailEmpty = $derived(view.statusDetail === "");
 
   const statusDetail = $derived.by(() => {
@@ -31,7 +41,12 @@
       {#if isListening}
         <Waveform />
       {:else}
-        <TextBlock class="live-supporting-text" textTrimming="CharacterEllipsis">{view.status}</TextBlock>
+        <TextBlock
+          class="live-supporting-text"
+          {@attach liveRegion({ priority: statusPriority })}
+          automationId="pill-status"
+          textTrimming="CharacterEllipsis"
+        >{view.status}</TextBlock>
       {/if}
     </border>
   {/key}
