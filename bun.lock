@@ -34,7 +34,7 @@
         "@litertjs/core": "2.6.0",
         "@microsoft/dynwinrt": "0.1.0-preview.23",
         "svelte": "5.57.3",
-        "winui-svelte": "^0.0.18",
+        "winui-svelte": "^0.0.19",
         "ws": "^8.23.0",
         "zod": "^4.6.7",
       },
@@ -91,7 +91,7 @@
         "@gemini-live/protocol": "workspace:*",
         "@microsoft/dynwinrt": "0.1.0-preview.23",
         "svelte": "5.57.3",
-        "winui-svelte": "^0.0.18",
+        "winui-svelte": "^0.0.19",
         "zod": "^4.6.7",
       },
       "devDependencies": {
@@ -1187,7 +1187,7 @@
 
     "which": ["which@2.0.2", "", { "dependencies": { "isexe": "2.0.0" }, "bin": { "node-which": "./bin/node-which" } }, "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA=="],
 
-    "winui-svelte": ["winui-svelte@0.0.18", "", { "dependencies": { "@microsoft/dynwinrt": "0.1.0-preview.23", "zod": "4.6.7" }, "peerDependencies": { "stylelint": ">=16", "svelte": "5.51.1 - 5.57.3", "vite": "8.x" }, "optionalPeers": ["stylelint"], "os": "win32", "cpu": [ "x64", "arm64", ] }, "sha512-v8RS+euRuggoo0mB5cxvnLUXOI9Pz7tZ8qGvJ+286Ok3g6VzYiqm07qB2qF4zJ3+fKttwYvkhUnSbpoK8iCC5g=="],
+    "winui-svelte": ["winui-svelte@0.0.19", "", { "dependencies": { "@microsoft/dynwinrt": "0.1.0-preview.23", "zod": "^4.6.7" }, "peerDependencies": { "stylelint": ">=16", "svelte": "5.51.1 - 5.57.3", "vite": "8.x" }, "optionalPeers": ["stylelint"], "os": "win32", "cpu": [ "x64", "arm64", ] }, "sha512-2qXMU4+psVgpaqo/U0zLTnpz6NhP1oVhYV/EdlKU8PVshNynhlu062UH1Z0DGLX+oAackffzYn+UJnzqSB7L/A=="],
 
     "word-wrap": ["word-wrap@1.2.5", "", {}, "sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA=="],
 
