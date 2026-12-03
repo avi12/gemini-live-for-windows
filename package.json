@@ -24,7 +24,7 @@
     "svelte:check": "bun run --filter @gemini-live/pill svelte:check && bun run --filter @gemini-live/app svelte:check",
     "fallow": "fallow audit --base HEAD",
     "dev:lint": "bun run fallow && bun run lint && bun run compile && bun run svelte:check && bun run test",
-    "test": "bun run --filter @gemini-live/app --filter @gemini-live/protocol test",
+    "test": "bun run --filter @gemini-live/app --filter @gemini-live/protocol --filter gemini-live-bridges test",
     "lint:fix": "avi12-lint --fix",
     "compile": "bun run --filter '*' --if-present compile"
   },

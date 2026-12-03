@@ -7,9 +7,12 @@
   "author": "Avi (https://avi12.com)",
   "type": "module",
   "sideEffects": false,
+  "imports": {
+    "#dev/*": "./dev/*"
+  },
   "exports": {
     "./theme.css": "./src/ui/theme.css",
-    "./dev-modules": "./dev/dev-modules.ts",
+    "./dev-modules": "./dev/attach/dev-modules.ts",
     "./relay": "./src/lib/relay.ts",
     "./mount": {
       "types": "./mount.d.ts",
@@ -20,14 +23,14 @@
     "dev": "node dev/main.ts",
     "svelte:check": "svelte-check --tsconfig ./tsconfig.json",
     "build": "bun run svelte:check && node --import ../scripts/scripts-alias.ts build.ts",
-    "test:audit": "node --test dev/audit.test.ts",
+    "test:audit": "node --test dev/audit/audit.test.ts",
     "compile": "tsrs --noEmit"
   },
   "dependencies": {
     "@gemini-live/protocol": "workspace:*",
     "@microsoft/dynwinrt": "0.1.0-preview.23",
     "svelte": "5.57.3",
-    "winui-svelte": "^0.0.19",
+    "winui-svelte": "^0.0.20",
     "zod": "^4.6.7"
   },
   "devDependencies": {
