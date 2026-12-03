@@ -7,7 +7,9 @@
 // invalidate each other.
 
 import { isGoogleCookie } from "@/lib/google-cookies";
-import { ensureLinkConnected, pushSessionSoon } from "@/lib/link";
+import { recordInstall } from "@/lib/instance";
+import { announceClaim, ensureLinkConnected, pushSessionSoon } from "@/lib/link";
+import { reloadIfUpdated } from "@/lib/self-update";
 
 // Wakes the suspendable MV3 worker so a link dropped while it slept (e.g. the app launched
 // later) reconnects within 30 seconds, Chrome's floor for a periodic alarm (since Chrome 120).
@@ -25,7 +27,15 @@ export default defineBackground(() => {
   // Every worker start (install, browser launch, dev reload, idle wake) reconnects, and the
   // link pushes the session the moment it opens.
   ensureLinkConnected();
-  browser.runtime.onInstalled.addListener(() => ensureLinkConnected());
+  // The user dragging the folder onto this browser (again) claims the session for it: the app then
+  // retires the extension in every other browser
+  browser.runtime.onInstalled.addListener(async details => {
+    ensureLinkConnected();
+    const isClaim = await recordInstall(details);
+    if (isClaim) {
+      await announceClaim();
+    }
+  });
   browser.runtime.onStartup.addListener(() => ensureLinkConnected());
 
   void browser.alarms.create(AlarmName.LINK, { periodInMinutes: LINK_KEEPALIVE_MINUTES });
@@ -35,6 +45,8 @@ export default defineBackground(() => {
     }
 
     ensureLinkConnected();
+    // A failed read is a copy still being written; the next alarm reads it again
+    reloadIfUpdated().catch(() => undefined);
   });
 
   browser.cookies.onChanged.addListener(({ cookie }) => {

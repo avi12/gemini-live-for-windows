@@ -9,9 +9,31 @@ export const LinkMessage = {
   QUERY: "query",
   REFRESH: "refresh",
   PING: "ping",
-  COOKIES: "cookies"
+  COOKIES: "cookies",
+  // The app put a new build in the extension's folder: reload now if it differs from the running one
+  CHECK_UPDATE: "checkUpdate",
+  // Extension to app, right after Hello: which install this is and when the user last added it; the
+  // answer is an InstanceVerdict
+  INSTANCE: "instance",
+  // App to extension: the user added the extension to another browser since; this one turns itself off
+  RETIRE: "retire"
 } as const;
 export type LinkMessage = (typeof LinkMessage)[keyof typeof LinkMessage];
+
+// What the app makes of an announced install: go on serving the session, or turn itself off
+export const InstanceVerdict = {
+  SERVE: "serve",
+  RETIRE: "retire"
+} as const;
+export type InstanceVerdict = (typeof InstanceVerdict)[keyof typeof InstanceVerdict];
+
+// One install of the extension in one browser profile: a random id it keeps, and when the user last
+// added (or re-added) it there, null when they never have since it started telling
+export const extensionInstanceSchema = z.object({
+  id: z.string().min(1),
+  claimedAt: z.number().nullable()
+});
+export type ExtensionInstance = z.infer<typeof extensionInstanceSchema>;
 
 export const NativeMessage = { LINK: "link" } as const;
 export type NativeMessage = (typeof NativeMessage)[keyof typeof NativeMessage];
@@ -44,6 +66,9 @@ export interface LinkProtocolMap {
   [LinkMessage.REFRESH](): void;
   [LinkMessage.PING](): void;
   [LinkMessage.COOKIES](cookies: unknown): void;
+  [LinkMessage.CHECK_UPDATE](): void;
+  [LinkMessage.INSTANCE](instance: ExtensionInstance): InstanceVerdict;
+  [LinkMessage.RETIRE](): void;
 }
 
 export interface NativeProtocolMap {

@@ -6,6 +6,7 @@ import { defineMessaging } from "@gemini-live/messaging";
 import {
   type BrowserCookie,
   EXTENSION_ORIGIN,
+  InstanceVerdict,
   type LinkInfo,
   LinkMessage,
   type LinkProtocolMap
@@ -75,7 +76,9 @@ function connectExtension({ port, cookies }: { port: number; cookies: BrowserCoo
   const seen = {
     tokens,
     refreshes: 0,
-    pings: 0
+    pings: 0,
+    updateChecks: 0,
+    retires: 0
   };
   const messenger = defineMessaging<LinkProtocolMap>(
     createFrameTransport({
@@ -98,6 +101,12 @@ function connectExtension({ port, cookies }: { port: number; cookies: BrowserCoo
   });
   messenger.onMessage(LinkMessage.PING, () => {
     seen.pings += 1;
+  });
+  messenger.onMessage(LinkMessage.CHECK_UPDATE, () => {
+    seen.updateChecks += 1;
+  });
+  messenger.onMessage(LinkMessage.RETIRE, () => {
+    seen.retires += 1;
   });
   return {
     socket,
@@ -162,6 +171,86 @@ describe("session link", () => {
     link.source.requestRefresh();
     await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
     assert.equal(extension.seen.refreshes, 1);
+  });
+
+  test("a claim retires the other browsers, and one connecting later without a claim", async () => {
+    const { link, port } = await startLink();
+    const connections = { count: 0 };
+    const bothConnected = new Promise<void>(resolve =>
+      link.source.onConnected(() => {
+        connections.count += 1;
+
+        if (connections.count === 2) {
+          resolve();
+        }
+      })
+    );
+    const chrome = connectExtension({
+      port,
+      cookies: []
+    });
+    const edge = connectExtension({
+      port,
+      cookies: []
+    });
+    await bothConnected;
+
+    const verdict = await edge.messenger.sendMessage(LinkMessage.INSTANCE, {
+      id: "edge",
+      claimedAt: Date.now()
+    });
+    await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
+    assert.equal(verdict, InstanceVerdict.SERVE);
+    assert.equal(chrome.seen.retires, 1);
+    assert.equal(edge.seen.retires, 0);
+
+    const late = await chrome.messenger.sendMessage(LinkMessage.INSTANCE, {
+      id: "chrome",
+      claimedAt: null
+    });
+    assert.equal(late, InstanceVerdict.RETIRE);
+  });
+
+  test("tells the connected extension to check for a new build", async () => {
+    const { link, port } = await startLink();
+    const connected = new Promise<void>(resolve => link.source.onConnected(resolve));
+    const extension = connectExtension({
+      port,
+      cookies: []
+    });
+    await connected;
+    link.requestExtensionUpdate();
+    await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
+    assert.equal(extension.seen.updateChecks, 1);
+  });
+
+  test("takes no cookies while two browsers have the extension, then those of the one left", async () => {
+    const { link, port } = await startLink();
+    const delivered: string[] = [];
+    const several: boolean[] = [];
+    link.source.onCookies(cookies => delivered.push(...cookies.map(item => item.name)));
+    link.source.onSeveralBrowsers(isSeveral => several.push(isSeveral));
+    async function connectBrowser(name: string) {
+      const connected = new Promise<void>(resolve => link.source.onConnected(resolve));
+      const browser = connectExtension({
+        port,
+        cookies: [cookie(name)]
+      });
+      await connected;
+      return browser;
+    }
+
+    const first = await connectBrowser("SID");
+    const second = await connectBrowser("__Secure-1PSID");
+    assert.equal(link.source.isInSeveralBrowsers, true);
+    await second.messenger.sendMessage(LinkMessage.COOKIES, [cookie("__Secure-1PSID")]);
+    assert.deepEqual(delivered, []);
+
+    first.socket.close();
+    await once(first.socket, "close");
+    await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
+    assert.deepEqual(delivered, ["__Secure-1PSID"]);
+    assert.deepEqual(several, [true, false]);
   });
 
   test("is no longer connected once the extension leaves", async () => {

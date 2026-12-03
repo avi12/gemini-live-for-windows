@@ -2,6 +2,8 @@ import { defineMessaging, type Messenger } from "@gemini-live/messaging";
 import {
   type BrowserCookie,
   browserCookiesSchema,
+  extensionInstanceSchema,
+  InstanceVerdict,
   LinkMessage,
   type LinkProtocolMap
 } from "@gemini-live/protocol/link";
@@ -11,7 +13,24 @@ import type { Logger } from "@/google/ports.ts";
 import { createFrameTransport } from "@/google/web-host/transports.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
-import { authCookies } from "./cookies.ts";
+import { authCookies, hasSession } from "./cookies.ts";
+import type { createExtensionClaims } from "./extension-claims.ts";
+
+type Client = Messenger<LinkProtocolMap>;
+// What the app tells every extension to do, with nothing to answer
+type CommandMessage =
+  | typeof LinkMessage.PING
+  | typeof LinkMessage.REFRESH
+  | typeof LinkMessage.CHECK_UPDATE
+  | typeof LinkMessage.RETIRE;
+
+// Answers an install's announcement (extension-claims.ts)
+type JudgeInstance = (announcement: { client: Client; instance: unknown }) => Promise<InstanceVerdict>;
+
+interface Received {
+  client: Client;
+  cookies: unknown;
+}
 
 function createSocketTransport(socket: WebSocket) {
   return createFrameTransport({
@@ -40,7 +59,7 @@ async function greet({
   log
 }: {
   socket: WebSocket;
-  messenger: Messenger<LinkProtocolMap>;
+  messenger: Client;
   token: string;
   log: Logger;
 }) {
@@ -55,39 +74,44 @@ async function greet({
 }
 
 function deliverCookies({
-  received,
+  cookies,
   log,
   onCookies
 }: {
-  received: unknown;
+  cookies: unknown;
   log: Logger;
   onCookies: (cookies: readonly BrowserCookie[]) => void;
 }) {
-  const parsed = browserCookiesSchema.safeParse(received);
+  const parsed = browserCookiesSchema.safeParse(cookies);
   if (!parsed.success) {
     log.write("session link: cookies in an unknown shape");
     return;
   }
 
   const auth = authCookies(parsed.data);
+  // A signed-out browser has nothing to offer, and must not replace a working session
+  if (!hasSession(auth)) {
+    log.write("session link: a signed-out browser, ignored");
+    return;
+  }
+
   log.write(`session link: ${auth.length} auth cookies from the browser`);
   onCookies(auth);
 }
 
 async function queryCookies({
-  messenger,
+  client,
   log,
-  onCookies
+  receive
 }: {
-  messenger: Messenger<LinkProtocolMap>;
+  client: Client;
   log: Logger;
-  onCookies: (cookies: readonly BrowserCookie[]) => void;
+  receive: (received: Received) => void;
 }) {
   try {
-    deliverCookies({
-      received: await messenger.sendMessage(LinkMessage.QUERY),
-      log,
-      onCookies
+    receive({
+      client,
+      cookies: await client.sendMessage(LinkMessage.QUERY)
     });
   } catch (error) {
     log.write(`session link query: ${errorMessage(error)}`);
@@ -100,24 +124,32 @@ async function openClient({
   token,
   log,
   messageTimeoutMs,
-  onCookies,
+  receive,
+  judgeInstance,
   onClosed
 }: {
   socket: WebSocket;
   token: string;
   log: Logger;
   messageTimeoutMs: number;
-  onCookies: (cookies: readonly BrowserCookie[]) => void;
-  onClosed: (messenger: Messenger<LinkProtocolMap>) => void;
+  receive: (received: Received) => void;
+  judgeInstance: JudgeInstance;
+  onClosed: (client: Client) => void;
 }) {
   const messenger = defineMessaging<LinkProtocolMap>(createSocketTransport(socket), { timeoutMs: messageTimeoutMs });
   messenger.onMessage(LinkMessage.COOKIES, message => {
-    deliverCookies({
-      received: message.data,
-      log,
-      onCookies
+    receive({
+      client: messenger,
+      cookies: message.data
     });
   });
+  // Sent while the extension answers Hello, so it is judged before it pushes any cookies
+  messenger.onMessage(LinkMessage.INSTANCE, message =>
+    judgeInstance({
+      client: messenger,
+      instance: message.data
+    })
+  );
   socket.on("error", error => log.write(`session link: ${error.message}`));
   socket.on("close", () => onClosed(messenger));
 
@@ -137,15 +169,97 @@ export function createLinkClients({
   token,
   messageTimeoutMs,
   onCookies,
-  onConnected
+  onConnected,
+  onSeveralBrowsers,
+  claims
 }: {
   log: Logger;
   token: string;
   messageTimeoutMs: number;
   onCookies: (cookies: readonly BrowserCookie[]) => void;
   onConnected: () => void;
+  onSeveralBrowsers: (isSeveral: boolean) => void;
+  claims: ReturnType<typeof createExtensionClaims>;
 }) {
-  const clients = new Set<Messenger<LinkProtocolMap>>();
+  const clients = new Set<Client>();
+  let isSeveral = false;
+
+  // The browser the user added the extension to last serves the session: when an install claims
+  // it, every other one is retired, and one that never claimed it since is retired as it connects
+  async function judgeInstance({ client, instance }: { client: Client; instance: unknown }) {
+    const parsed = extensionInstanceSchema.safeParse(instance);
+    if (!parsed.success) {
+      log.write("session link: an install in an unknown shape, left serving");
+      return InstanceVerdict.SERVE;
+    }
+
+    const judged = await claims.judge(parsed.data);
+    if (judged.isTakingOver) {
+      log.write("session link: the extension was added to a browser; retiring it everywhere else");
+      for (const other of clients) {
+        if (other !== client) {
+          send({
+            client: other,
+            type: LinkMessage.RETIRE
+          });
+        }
+      }
+    }
+
+    if (judged.verdict === InstanceVerdict.RETIRE) {
+      log.write("session link: the extension in a browser it has since been added elsewhere, retired");
+    }
+
+    return judged.verdict;
+  }
+
+  // Each browser has its own session, maybe of another account, so cookies count only while one
+  // browser has the extension on
+  function receive({ client, cookies }: Received) {
+    const hasOtherBrowser = [...clients].some(other => other !== client);
+    if (hasOtherBrowser) {
+      log.write("session link: the extension is on in several browsers, cookies ignored");
+      return;
+    }
+
+    deliverCookies({
+      cookies,
+      log,
+      onCookies
+    });
+  }
+
+  function queryAll() {
+    return Promise.all(
+      [...clients].map(client =>
+        queryCookies({
+          client,
+          log,
+          receive
+        })
+      )
+    );
+  }
+
+  // Tells when the extension goes on in a second browser, and when only one is left: then after
+  // taking that one's session, which was ignored meanwhile
+  async function recount() {
+    const isNowSeveral = clients.size > 1;
+    if (isNowSeveral === isSeveral) {
+      return;
+    }
+
+    isSeveral = isNowSeveral;
+
+    if (!isNowSeveral) {
+      await queryAll();
+    }
+
+    const isStillSo = isNowSeveral === isSeveral;
+    if (isStillSo) {
+      onSeveralBrowsers(isNowSeveral);
+    }
+  }
 
   async function serve(socket: WebSocket) {
     const messenger = await openClient({
@@ -153,10 +267,12 @@ export function createLinkClients({
       token,
       log,
       messageTimeoutMs,
-      onCookies,
+      receive,
+      judgeInstance,
       onClosed(closed) {
         if (clients.delete(closed)) {
           log.write("session link: extension disconnected");
+          void recount();
         }
       }
     });
@@ -167,6 +283,20 @@ export function createLinkClients({
     clients.add(messenger);
     log.write("session link: extension connected");
     onConnected();
+    await recount();
+  }
+
+  function send({ client, type }: { client: Client; type: CommandMessage }) {
+    client.sendMessage(type).catch(error => log.write(`session link ${type}: ${errorMessage(error)}`));
+  }
+
+  function sendAll(type: CommandMessage) {
+    for (const client of clients) {
+      send({
+        client,
+        type
+      });
+    }
   }
 
   return {
@@ -174,19 +304,13 @@ export function createLinkClients({
     get count() {
       return clients.size;
     },
-    broadcast(type: typeof LinkMessage.REFRESH | typeof LinkMessage.PING) {
-      for (const messenger of clients) {
-        messenger.sendMessage(type).catch(error => log.write(`session link ${type}: ${errorMessage(error)}`));
-      }
-    },
+    // Keeps every connected extension awake
+    ping: () => sendAll(LinkMessage.PING),
+    requestRefresh: () => sendAll(LinkMessage.REFRESH),
+    // A new build is in the extension's folder: each connected extension reloads into it
+    requestUpdateCheck: () => sendAll(LinkMessage.CHECK_UPDATE),
     requestCookies() {
-      for (const messenger of clients) {
-        void queryCookies({
-          messenger,
-          log,
-          onCookies
-        });
-      }
+      void queryAll();
     },
     clear() {
       clients.clear();

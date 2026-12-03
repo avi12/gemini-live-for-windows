@@ -1,10 +1,12 @@
 import { defineMessaging, type Messenger } from "@gemini-live/messaging";
-import { type LinkInfo, LinkMessage, type LinkProtocolMap } from "@gemini-live/protocol/link";
+import { InstanceVerdict, type LinkInfo, LinkMessage, type LinkProtocolMap } from "@gemini-live/protocol/link";
 
 import { collectCookies } from "@/lib/google-cookies";
+import { readInstance, retire } from "@/lib/instance";
 import { readLinkInfo } from "@/lib/native-host";
 import { ReconnectController } from "@/lib/reconnect";
 import { refreshGoogleSession } from "@/lib/refresh";
+import { reloadIfUpdated } from "@/lib/self-update";
 import { socketTransport } from "@/lib/socket-transport";
 
 // The loopback WebSocket the desktop app hosts. It accepts only this extension's pinned ID. Its
@@ -65,6 +67,34 @@ function isLinkActive(link: Link) {
 function trustedMessenger() {
   const link = connection.current;
   return link?.trusted && link.socket?.readyState === WebSocket.OPEN ? link.messenger : undefined;
+}
+
+/**
+ * Tells the app which install this is and whether the user just added it; false once the app
+ * answered that the user has since added the extension elsewhere, and this install is turned off.
+ */
+async function announceInstance(messenger: Messenger<LinkProtocolMap>) {
+  let verdict: InstanceVerdict = InstanceVerdict.SERVE;
+  try {
+    verdict = await messenger.sendMessage(LinkMessage.INSTANCE, await readInstance());
+  } catch {
+    // An app from before installs were told apart: keep serving.
+  }
+
+  if (verdict === InstanceVerdict.SERVE) {
+    return true;
+  }
+
+  await retire();
+  return false;
+}
+
+/** The user just added this install: claim the session for this browser over the open link. */
+export async function announceClaim() {
+  const messenger = trustedMessenger();
+  if (messenger) {
+    await announceInstance(messenger);
+  }
 }
 
 async function pushSession() {
@@ -149,7 +179,16 @@ function open({ link, info }: { link: Link; info: LinkInfo }) {
 
       clearTimeout(helloTimer);
       link.trusted = true;
-      await pushSession();
+      // Answered before Hello is, so a retired install never pushes the browser's session
+      const isServing = await announceInstance(messenger);
+      if (isServing) {
+        await pushSession();
+      }
+    });
+    // The user added the extension to another browser since: turn this one off.
+    messenger.onMessage(LinkMessage.RETIRE, async () => {
+      requireTrusted(link);
+      await retire();
     });
     // The app wants the current session now (e.g. it has none yet).
     messenger.onMessage(LinkMessage.QUERY, () => {
@@ -165,6 +204,12 @@ function open({ link, info }: { link: Link; info: LinkInfo }) {
     });
     // The app pings every ~20 s; the reply is the keepalive that holds this service worker awake.
     messenger.onMessage(LinkMessage.PING, () => requireTrusted(link));
+    // The app put a new build in this extension's folder (dev): reload into it now rather than at
+    // the next alarm. The browser's pages stay as they are; only this worker restarts.
+    messenger.onMessage(LinkMessage.CHECK_UPDATE, async () => {
+      requireTrusted(link);
+      await reloadIfUpdated();
+    });
   });
   socket.addEventListener("close", () => {
     clearTimeout(helloTimer);

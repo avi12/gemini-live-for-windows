@@ -4,8 +4,11 @@ import type { SessionSource } from "@/google/session/session-link.ts";
 import type { createEmitter } from "@/lib/emitter.ts";
 
 const REFRESH_GRACE_MS = 25_000;
+// The extension reconnects within 30 s of the browser running it; silent past that, it is off
+const RECONNECT_GRACE_MS = 40_000;
 
 const SessionNotice = {
+  EXTENSION_SILENT: "Open your browser, or turn the extension back on",
   REFRESHING: "Refreshing your Google session…",
   SIGN_IN: "Sign in to Google in your browser",
   WAITING_FOR_BROWSER: "Waiting for your browser…",
@@ -38,14 +41,32 @@ export function createSessionWaiter({
   link: SessionSource;
   events: ReturnType<typeof createEmitter<GlicHostEvent>>;
 }) {
+  // A closed browser and a removed or disabled extension look the same here, so after a while
+  // offer the setup steps too; the extension connecting hides them again
+  function offerSetupIfSilent() {
+    const isStillSilent = state.isActive && state.isUnavailable && !link.isExtensionConnected;
+    if (!isStillSilent) {
+      return;
+    }
+
+    events.emit({
+      kind: GlicHostEventKind.NOTICE,
+      notice: SessionNotice.EXTENSION_SILENT
+    });
+    events.emit({
+      kind: GlicHostEventKind.EXTENSION_NEEDED,
+      isNeeded: true
+    });
+  }
+
   return function waitForSession() {
     if (!state.isActive) {
       return;
     }
 
     const isConnected = link.isExtensionConnected;
-    // A saved session only ever comes from the extension, so having one means it's installed: it
-    // is just asleep or the browser is closed
+    // A saved session only ever comes from the extension, so having one means it was installed: it
+    // may only be asleep, or the browser closed
     const isInstalled = isConnected || state.session.length > 0;
     // Holding a session that failed means it went stale: Google's pages keep it fresh only while
     // they run, so have the browser refresh it. Usually that's all a "sign in" needs.
@@ -69,6 +90,11 @@ export function createSessionWaiter({
     }
 
     link.requestRefresh();
+
+    if (!isConnected) {
+      setTimeout(offerSetupIfSilent, RECONNECT_GRACE_MS);
+    }
+
     // The extension's refresh page runs ~15 s; still failing after that means really signed out
     setTimeout(() => {
       const isStillSignedOut = state.isActive && state.isUnavailable;
