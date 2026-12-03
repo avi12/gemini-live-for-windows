@@ -5,7 +5,7 @@ import { EngineKind } from "@/contracts/live-engine.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { runInBackground } from "@/pill/context.ts";
 import { refreshMicrophones, setMicrophone } from "@/pill/menus/microphones.ts";
-import { askForKey, connectExtension, hideKeyPanel } from "@/pill/menus/setup-panels.ts";
+import { askForKey, closeExtensionSteps, connectExtension, hideKeyPanel } from "@/pill/menus/setup-panels.ts";
 import { restartConversation, switchEngine } from "@/pill/session/conversation.ts";
 
 async function submitKey({ context, key }: { context: PillContext; key: string }) {
@@ -66,6 +66,9 @@ export async function applyInputAction({ context, action }: { context: PillConte
       return true;
     case PillActionKind.CONNECT_EXTENSION:
       connectExtension(context);
+      return true;
+    case PillActionKind.CLOSE_EXTENSION_STEPS:
+      closeExtensionSteps(context);
       return true;
     case PillActionKind.OPEN_LINK:
       context.deps.log(`open link: ${action.uri}`);

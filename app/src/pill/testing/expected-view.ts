@@ -1,7 +1,7 @@
-import { GlowMode } from "@gemini-live/protocol/view";
+import { BREATHING_GLOW, EMPTY_PILL_VIEW } from "@gemini-live/protocol/view";
 import type { PillView } from "@gemini-live/protocol/view";
 
-import { EngineKind, LiveStatus } from "@/contracts/live-engine.ts";
+import { LiveStatus } from "@/contracts/live-engine.ts";
 import { KeyTrigger } from "@/core/instance/key-trigger.ts";
 import { DESK, HEADSET } from "@/pill/testing/fake-deps.ts";
 import { PRIMARY, SECONDARY } from "@/pill/testing/fake-monitors.ts";
@@ -17,29 +17,10 @@ const CHECK_UPDATE: NonNullable<PillView["update"]> = {
 
 export function expectedView(overrides: Partial<PillView> = {}) {
   const view: PillView = {
-    status: "",
-    statusDetail: "",
-    isMuted: false,
-    lines: [],
-    links: [],
+    ...EMPTY_PILL_VIEW,
     displays: [displayView(PRIMARY), displayView(SECONDARY)],
     pillDisplay: PRIMARY.deviceName,
-    sharedDisplay: null,
-    isExtensionNeeded: false,
-    isExtensionStepsShown: false,
-    isKeyPromptShown: false,
-    engine: EngineKind.GOOGLE,
-    microphones: [],
-    microphoneId: null,
-    isCameraShared: false,
     update: CHECK_UPDATE,
-    glow: {
-      mode: GlowMode.REST,
-      level: 0,
-      isUser: false
-    },
-    isShown: false,
-    isFocusable: false,
     ...overrides
   };
   return view;
@@ -50,11 +31,7 @@ export const LISTENING: Partial<PillView> = {
   isShown: true,
   sharedDisplay: PRIMARY.deviceName,
   microphones: [HEADSET, DESK],
-  glow: {
-    mode: GlowMode.BREATHE,
-    level: 0,
-    isUser: false
-  }
+  glow: BREATHING_GLOW
 };
 
 export async function started(options: Parameters<typeof createFakePill>[0] = {}) {

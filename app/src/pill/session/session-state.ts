@@ -1,9 +1,17 @@
+import { REST_GLOW } from "@gemini-live/protocol/view";
+
+import { LiveStatus } from "@/contracts/live-engine.ts";
 import type { PillContext } from "@/pill/context.ts";
-import { REST_GLOW } from "@/pill/glow/glow-state.ts";
+import { closeSetup } from "@/pill/menus/setup-panels.ts";
 
 export function setStatus({ context, status, detail = "" }: { context: PillContext; status: string; detail?: string }) {
   context.state.status = status;
   context.state.statusDetail = detail;
+
+  if (status === LiveStatus.LISTENING) {
+    closeSetup(context);
+  }
+
   context.changed();
 }
 

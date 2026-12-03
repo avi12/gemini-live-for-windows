@@ -1,5 +1,5 @@
 import { EngineKind } from "@/contracts/live-engine.ts";
-import { createPillController } from "@/pill/controller.ts";
+import { createPillController, takeOverPillController } from "@/pill/controller.ts";
 import { createFakeDeps, createFakeListeners, createFakeWorld } from "@/pill/testing/fake-deps.ts";
 import type { NextEngine } from "@/pill/testing/fake-deps.ts";
 import type { FakeEngine } from "@/pill/testing/fake-engine.ts";
@@ -35,20 +35,31 @@ export function createFakePill({
     next: {}
   };
 
-  const controller = createPillController(
-    createFakeDeps({
-      world,
-      engines,
-      calls,
-      logs,
-      listeners,
-      queue,
-      isPackaged
-    })
-  );
+  const deps = createFakeDeps({
+    world,
+    engines,
+    calls,
+    logs,
+    listeners,
+    queue,
+    isPackaged
+  });
+  const current = { controller: createPillController(deps) };
 
   return {
-    controller,
+    get controller() {
+      return current.controller;
+    },
+    // A dev hot swap: the controller hands over to a new one over the same ports, then stops
+    rebuild() {
+      const carried = current.controller.handOver();
+      current.controller.dispose();
+      current.controller = takeOverPillController({
+        deps,
+        carried
+      });
+      return current.controller;
+    },
     world,
     engines,
     logs,

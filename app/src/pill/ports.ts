@@ -2,6 +2,7 @@ import type { ClipToData, PillNamed } from "@gemini-live/protocol/view";
 
 import type { EngineKind, LiveEngine } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
+import type { PeripheralKind } from "@/contracts/peripheral.ts";
 import type { UpdateCheck } from "@/core/updates/update-checker.ts";
 
 // What the pill controller needs from the rest of the app, as the small interfaces it is tested
@@ -33,7 +34,33 @@ interface ReconcileOptions {
 }
 
 export interface GooglePort {
-  beginExtensionSetup(): void;
+  // Opens the browser's extensions page; resolves to the extension folder to load
+  beginExtensionSetup(): Promise<string>;
+}
+
+// Microphones, speakers and cameras being plugged in or out, for as long as the app runs
+export interface PeripheralsPort {
+  onChanged(listener: (kind: PeripheralKind) => void): () => void;
+}
+
+// Whether a Chromium browser to add the extension to is installed: told at once, then on each install or
+// uninstall
+export interface ChromiumPort {
+  onChanged(listener: (isInstalled: boolean) => void): () => void;
+}
+
+// Windows' camera privacy switch for the app, the Settings page that changes it, and the apps using the
+// camera now
+export interface CameraAccessPort {
+  isDenied(): boolean;
+  openSettings(): void;
+  usersNow(): Promise<string[]>;
+}
+
+// Whether a screen reader (Narrator, NVDA, JAWS...) tells Windows it is running, and when that changes
+export interface ScreenReaderPort {
+  isOn(): boolean;
+  onChanged(listener: () => void): () => void;
 }
 
 export interface DisplaysPort {
@@ -92,6 +119,10 @@ export interface PillDeps {
   previousApp: PreviousAppPort;
   window: PillWindowPort;
   updates: UpdatesPort;
+  screenReader: ScreenReaderPort;
+  peripherals: PeripheralsPort;
+  cameraAccess: CameraAccessPort;
+  chromium: ChromiumPort;
   openExternal(uri: string): void;
   // A web page's own title, read from the page; undefined when it cannot be had
   pageTitle(uri: string): Promise<string | undefined>;

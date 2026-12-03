@@ -1,3 +1,7 @@
+import { isScreenReaderOn, watchScreenReader } from "@/core/accessibility/screen-reader.ts";
+import { CAMERA_SETTINGS_URI, cameraUsersNow, isCameraAccessDenied } from "@/core/devices/camera-access.ts";
+import { watchPeripherals } from "@/core/devices/peripherals.ts";
+import { watchChromiumPresence } from "@/core/link/chromium-presence.ts";
 import type { Settings } from "@/core/settings/settings-file.ts";
 import { openExternal } from "@/core/shell/open-external.ts";
 import { createUpdateChecker } from "@/core/updates/update-checker.ts";
@@ -8,7 +12,8 @@ import { errorMessage } from "@/lib/error-message.ts";
 import { createMedia } from "@/media/media.ts";
 import { connectOverlayWindows } from "@/overlays/controller-link.ts";
 import { fetchPageTitle } from "@/pill/captions/page-title.ts";
-import { createPillController } from "@/pill/controller.ts";
+import { createPillController, takeOverPillController } from "@/pill/controller.ts";
+import type { PillCarry } from "@/pill/controller.ts";
 import { openPillLink } from "@/pill/host/host-link.ts";
 import { createPreviousApp } from "@/pill/host/previous-app.ts";
 import { createSettingsPort } from "@/pill/host/settings-port.ts";
@@ -20,96 +25,113 @@ import {
   createMicrophonesPort,
   createUpdatesPort
 } from "@/wiring/main-thread/controller/pill-ports.ts";
+import { createRebuildableController } from "@/wiring/main-thread/controller/rebuildable-controller.ts";
 import type { ShippedFiles } from "@/wiring/main-thread/shipped-files.ts";
 import type { Channels } from "@/wiring/main-thread/ui-worker/channels.ts";
 
-// The pill controller over the real devices, engines and windows. The UI worker's ends of the
-// links it uses are in `channels`; the pill's window answers on the first of them.
-export function buildController({
-  settings,
-  installedVersion,
-  files,
-  channels,
-  quit,
-  log
-}: {
+export interface ControllerOptions {
   settings: Settings;
   installedVersion: string | undefined;
   files: ShippedFiles;
   channels: Channels;
   quit: () => void;
   log: (message: string) => void;
-}) {
-  const media = createMedia({
-    log,
-    microphoneId: () => settings.microphoneId,
-    audioWorkerUrl: files.audioWorkerUrl,
-    uiaWorkerUrl: files.uiaWorkerUrl,
-    screenCaptureWorkerUrl: files.screenCaptureWorkerUrl
-  });
-  const google = connectGoogle({
-    transport: channels.transports.google,
-    log: {
-      write: log
-    }
-  });
-  const pillLink = openPillLink({
-    transport: channels.transports.pill,
-    log
-  });
-  const overlays = connectOverlayWindows({
-    transport: channels.transports.overlays,
-    log: {
-      write: log
-    }
-  });
-  const checker = createUpdateChecker({
-    installed: installedVersion,
-    isCheckEnabled: () => settings.checkForUpdates
-  });
+}
 
-  const controller = createPillController(
-    buildPillDeps({
-      settings,
-      installedVersion,
-      files,
-      media,
-      google,
-      overlays,
-      pillLink,
-      checker,
-      quit,
+// What is built once and outlives a dev hot swap: the media workers, the links to the UI worker's
+// Google side, pill window and overlays, and the update checker. Rebuilding any of them would drop
+// the session or the window behind it.
+function buildControllerResources({ settings, installedVersion, files, channels, log }: ControllerOptions) {
+  return {
+    media: createMedia({
+      log,
+      microphoneId: () => settings.microphoneId,
+      audioWorkerUrl: files.audioWorkerUrl,
+      uiaWorkerUrl: files.uiaWorkerUrl,
+      screenCaptureWorkerUrl: files.screenCaptureWorkerUrl
+    }),
+    google: connectGoogle({
+      transport: channels.transports.google,
+      log: {
+        write: log
+      }
+    }),
+    pillLink: openPillLink({
+      transport: channels.transports.pill,
       log
+    }),
+    overlays: connectOverlayWindows({
+      transport: channels.transports.overlays,
+      log: {
+        write: log
+      }
+    }),
+    checker: createUpdateChecker({
+      installed: installedVersion,
+      isCheckEnabled: () => settings.checkForUpdates
+    })
+  };
+}
+
+type ControllerResources = ReturnType<typeof buildControllerResources>;
+
+// The logic over the resources: the pill controller, serving the pill's window. Made again on each
+// dev hot swap, so every closure in it is the newest code; `stop` lets go of its subscriptions.
+function buildControllerLogic({
+  options,
+  resources,
+  carried
+}: {
+  options: ControllerOptions;
+  resources: ControllerResources;
+  carried: PillCarry | undefined;
+}) {
+  const deps = buildPillDeps({
+    options,
+    resources
+  });
+  const controller = carried
+    ? takeOverPillController({
+        deps,
+        carried
+      })
+    : createPillController(deps);
+  const serving = { stop: resources.pillLink.serve(controller) };
+  return {
+    controller,
+    stop() {
+      serving.stop();
+      controller.dispose();
+    },
+    resume() {
+      controller.resume();
+      serving.stop = resources.pillLink.serve(controller);
+    }
+  };
+}
+
+// The pill controller over the real devices, engines and windows. The UI worker's ends of the
+// links it uses are in `channels`; the pill's window answers on the first of them. Its logic is
+// rebuilt over the same resources on each dev hot swap (rebuildable-controller.ts).
+export function buildController(options: ControllerOptions) {
+  const resources = buildControllerResources(options);
+  return createRebuildableController(carried =>
+    buildControllerLogic({
+      options,
+      resources,
+      carried
     })
   );
-  pillLink.serve(controller);
-
-  return controller;
 }
 
 function buildPillDeps({
-  settings,
-  installedVersion,
-  files,
-  media,
-  google,
-  overlays,
-  pillLink,
-  checker,
-  quit,
-  log
+  options: { settings, installedVersion, files, quit, log },
+  resources
 }: {
-  settings: Settings;
-  installedVersion: string | undefined;
-  files: ShippedFiles;
-  media: ReturnType<typeof createMedia>;
-  google: ReturnType<typeof connectGoogle>;
-  overlays: ReturnType<typeof connectOverlayWindows>;
-  pillLink: ReturnType<typeof openPillLink>;
-  checker: ReturnType<typeof createUpdateChecker>;
-  quit: () => void;
-  log: (message: string) => void;
+  options: ControllerOptions;
+  resources: ControllerResources;
 }) {
+  const { media, google, overlays, pillLink, checker } = resources;
   return {
     settings: createSettingsPort(settings),
     engines: createEnginesPort({
@@ -118,10 +140,7 @@ function buildPillDeps({
       google,
       log
     }),
-    google: createGooglePort({
-      extensionDirectory: files.extensionDirectory,
-      log
-    }),
+    google: createGooglePort({ extensionDirectory: files.extensionDirectory }),
     displays: createDisplaysPort(media),
     microphones: createMicrophonesPort(google),
     shareBorder: overlays.shareBorder,
@@ -134,6 +153,21 @@ function buildPillDeps({
       checker,
       installed: installedVersion
     }),
+    screenReader: {
+      isOn: isScreenReaderOn,
+      onChanged: watchScreenReader
+    },
+    peripherals: {
+      onChanged: watchPeripherals
+    },
+    chromium: {
+      onChanged: watchChromiumPresence
+    },
+    cameraAccess: {
+      isDenied: isCameraAccessDenied,
+      openSettings: () => openExternal({ uri: CAMERA_SETTINGS_URI }),
+      usersNow: cameraUsersNow
+    },
     openExternal: uri => openExternal({ uri }),
     pageTitle: url => fetchPageTitle({ url }),
     copyText: text =>

@@ -1,12 +1,18 @@
-import type { PillNamed } from "@gemini-live/protocol/view";
+import type { ExtensionSetup, PillNamed } from "@gemini-live/protocol/view";
 
 import type { EngineKind } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
+import type { PeripheralKind } from "@/contracts/peripheral.ts";
 import { UpdateCheck } from "@/core/updates/update-checker.ts";
 import type { PillDeps } from "@/pill/ports.ts";
 import { createFakeEngine } from "@/pill/testing/fake-engine.ts";
 import type { FakeEngine } from "@/pill/testing/fake-engine.ts";
 import { PRIMARY, SECONDARY } from "@/pill/testing/fake-monitors.ts";
+
+export const FAKE_EXTENSION_SETUP: ExtensionSetup = {
+  folder: "extension-folder",
+  isPathFirst: false
+};
 
 export const HEADSET: PillNamed = {
   id: "mic-1",
@@ -36,6 +42,9 @@ interface FakeWorld {
   readyVersion: string | undefined;
   isInstallOk: boolean;
   checkResult: UpdateCheck;
+  isScreenReaderOn: boolean;
+  isCameraAccessDenied: boolean;
+  cameraUsers: string[];
 }
 
 export function createFakeWorld({ engineKind, hasApiKey }: { engineKind: EngineKind; hasApiKey: boolean }) {
@@ -49,7 +58,10 @@ export function createFakeWorld({ engineKind, hasApiKey }: { engineKind: EngineK
     microphones: [HEADSET, DESK],
     readyVersion: undefined,
     isInstallOk: true,
-    checkResult: UpdateCheck.UP_TO_DATE
+    checkResult: UpdateCheck.UP_TO_DATE,
+    isScreenReaderOn: false,
+    isCameraAccessDenied: false,
+    cameraUsers: []
   };
   return world;
 }
@@ -59,13 +71,19 @@ interface FakeListeners {
   displays: Set<() => void>;
   updates: Set<() => void>;
   extension: Set<(isNeeded: boolean) => void>;
+  screenReader: Set<() => void>;
+  peripherals: Set<(kind: PeripheralKind) => void>;
+  chromium: Set<(isInstalled: boolean) => void>;
 }
 
 export function createFakeListeners() {
   const listeners: FakeListeners = {
     displays: new Set(),
     updates: new Set(),
-    extension: new Set()
+    extension: new Set(),
+    screenReader: new Set(),
+    peripherals: new Set(),
+    chromium: new Set()
   };
   return listeners;
 }
@@ -163,6 +181,7 @@ function createFakeShell({ world, calls }: { world: FakeWorld; calls: string[] }
     google: {
       beginExtensionSetup() {
         calls.push("beginExtensionSetup");
+        return Promise.resolve(FAKE_EXTENSION_SETUP.folder);
       }
     },
     microphones: {
@@ -258,6 +277,32 @@ export function createFakeDeps({
       queue
     }),
     shareBorder: createFakeShareBorder(calls),
+    cameraAccess: {
+      isDenied: () => world.isCameraAccessDenied,
+      openSettings() {
+        calls.push("openCameraSettings");
+      },
+      usersNow: () => Promise.resolve(world.cameraUsers)
+    },
+    chromium: {
+      onChanged(listener) {
+        listeners.chromium.add(listener);
+        return () => listeners.chromium.delete(listener);
+      }
+    },
+    peripherals: {
+      onChanged(listener) {
+        listeners.peripherals.add(listener);
+        return () => listeners.peripherals.delete(listener);
+      }
+    },
+    screenReader: {
+      isOn: () => world.isScreenReaderOn,
+      onChanged(listener) {
+        listeners.screenReader.add(listener);
+        return () => listeners.screenReader.delete(listener);
+      }
+    },
     openExternal: uri => calls.push(`open ${uri}`),
     pageTitle: () => Promise.resolve(undefined),
     copyText(text) {

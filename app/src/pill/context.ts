@@ -1,10 +1,10 @@
-import type { PillGlow, PillNamed } from "@gemini-live/protocol/view";
+import { REST_GLOW } from "@gemini-live/protocol/view";
+import type { PillCameraProblem, PillGlow, PillNamed } from "@gemini-live/protocol/view";
 
 import type { LiveEngine } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import type { CaptionLog } from "@/pill/captions/caption-log.ts";
-import { REST_GLOW } from "@/pill/glow/glow-state.ts";
 import type { PillDeps } from "@/pill/ports.ts";
 
 // Every piece of the pill's state; the controller's concerns read and write it, nothing else holds it
@@ -19,7 +19,13 @@ export interface PillState {
   isShown: boolean;
   isMuted: boolean;
   isExtensionNeeded: boolean;
-  isExtensionStepsShown: boolean;
+  // The extension folder to drag, once the setup steps are showing
+  extensionFolder: string | null;
+  isScreenReaderOn: boolean;
+  // No Chromium browser to add the extension to, as the browser watch last found
+  isChromiumMissing: boolean;
+  // Why the camera last failed to switch on, until it works or the note is closed
+  cameraProblem: PillCameraProblem | null;
   isKeyPromptShown: boolean;
   isFocusable: boolean;
 }
@@ -43,7 +49,10 @@ export function createPillState() {
     isShown: false,
     isMuted: false,
     isExtensionNeeded: false,
-    isExtensionStepsShown: false,
+    extensionFolder: null,
+    isScreenReaderOn: false,
+    isChromiumMissing: false,
+    cameraProblem: null,
     isKeyPromptShown: false,
     isFocusable: false
   };

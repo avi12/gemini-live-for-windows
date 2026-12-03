@@ -5,7 +5,6 @@ import { apiKey } from "@/core/settings/settings.ts";
 import type { UpdateChecker } from "@/core/updates/update-checker.ts";
 import { UpdateMessage } from "@/core/updates/update-protocol.ts";
 import type { connectGoogle } from "@/google/remote/google-client.ts";
-import { errorMessage } from "@/lib/error-message.ts";
 import { createApiKeyEngine } from "@/live/engine/api-key-engine.ts";
 import type { Media } from "@/media/media.ts";
 import type { DisplaysPort, EnginesPort, GooglePort, MicrophonesPort, UpdatesPort } from "@/pill/ports.ts";
@@ -70,20 +69,10 @@ export function createMicrophonesPort(google: Pick<GoogleLink, "microphones">) {
   return port;
 }
 
-// The extension's one-click setup: copy it out, put its folder on the clipboard, open the browser
-export function createGooglePort({
-  extensionDirectory,
-  log
-}: {
-  extensionDirectory: string;
-  log: (message: string) => void;
-}) {
+// The extension's setup: copy it out, open the browser, and answer the folder to drag onto it
+export function createGooglePort({ extensionDirectory }: { extensionDirectory: string }) {
   const port: GooglePort = {
-    beginExtensionSetup() {
-      connectExtension({ shippedDir: extensionDirectory }).catch((error: unknown) => {
-        log(`extension setup: ${errorMessage(error)}`);
-      });
-    }
+    beginExtensionSetup: () => connectExtension({ shippedDir: extensionDirectory })
   };
   return port;
 }

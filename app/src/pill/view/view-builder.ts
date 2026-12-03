@@ -32,12 +32,20 @@ export function buildView(context: PillContext) {
     pillDisplay: state.pillMonitor?.deviceName ?? null,
     sharedDisplay: shared?.deviceName ?? null,
     isExtensionNeeded: state.isExtensionNeeded,
-    isExtensionStepsShown: state.isExtensionStepsShown,
+    isChromiumMissing: state.isChromiumMissing,
+    extensionSetup:
+      state.extensionFolder === null
+        ? null
+        : {
+            folder: state.extensionFolder,
+            isPathFirst: state.isScreenReaderOn
+          },
     isKeyPromptShown: state.isKeyPromptShown,
     engine: deps.settings.engine,
     microphones: [...state.microphones],
     microphoneId: deps.settings.microphoneId,
     isCameraShared: state.conversation?.isCameraShared ?? false,
+    cameraProblem: state.cameraProblem,
     update: describeUpdate(context),
     glow: state.glow,
     isShown: state.isShown,

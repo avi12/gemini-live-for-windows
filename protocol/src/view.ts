@@ -21,6 +21,22 @@ export {
   type WindowProtocol
 } from "./pill-window.ts";
 
+// Why switching to the camera failed: Windows' camera access is off for the app (the user declined its
+// prompt, or turned it off in Settings), another app is using the camera, or it would not open otherwise
+export const CameraProblem = {
+  ACCESS_DENIED: "accessDenied",
+  IN_USE: "inUse",
+  UNAVAILABLE: "unavailable"
+} as const;
+export type CameraProblem = (typeof CameraProblem)[keyof typeof CameraProblem];
+
+// The problem, and for one in use, the app using the camera when Windows says which
+const cameraProblemSchema = z.object({
+  kind: z.enum(CameraProblem),
+  appName: z.string().nullable()
+});
+export type PillCameraProblem = z.infer<typeof cameraProblemSchema>;
+
 export const GlowMode = {
   REST: "rest",
   BREATHE: "breathe",
@@ -60,7 +76,7 @@ const linkSchema = z.object({
   faviconUri: z.url()
 });
 
-const namedSchema = z.object({
+export const namedSchema = z.object({
   id: z.string(),
   name: z.string()
 });
@@ -69,6 +85,14 @@ const updateSchema = z.object({
   readyVersion: z.string().nullable(),
   isAutoUpdateOn: z.boolean()
 });
+
+// The extension's setup while its steps show: the folder to load, and whether copying its path for
+// "Load unpacked" comes first (a screen reader is on, so dragging is hard) or dragging it does
+const extensionSetupSchema = z.object({
+  folder: z.string(),
+  isPathFirst: z.boolean()
+});
+export type ExtensionSetup = z.infer<typeof extensionSetupSchema>;
 
 const glowSchema = z.object({
   mode: z.enum(GlowMode),
@@ -86,12 +110,15 @@ export const pillViewSchema = z.object({
   pillDisplay: z.string().nullable(),
   sharedDisplay: z.string().nullable(),
   isExtensionNeeded: z.boolean(),
-  isExtensionStepsShown: z.boolean(),
+  // No Chromium browser is installed, so the extension can't be added: only an API key gets Gemini going
+  isChromiumMissing: z.boolean(),
+  extensionSetup: extensionSetupSchema.nullable(),
   isKeyPromptShown: z.boolean(),
   engine: z.enum(EngineKind),
   microphones: z.array(namedSchema),
   microphoneId: z.string().nullable(),
   isCameraShared: z.boolean(),
+  cameraProblem: cameraProblemSchema.nullable(),
   update: updateSchema.nullable(),
   glow: glowSchema,
   isShown: z.boolean(),
@@ -108,6 +135,44 @@ export function isUntitledLink(link: Pick<PillLink, "title" | "address">) {
 }
 export type PillNamed = PillView["microphones"][number];
 export type PillGlow = PillView["glow"];
+
+export const REST_GLOW: PillGlow = {
+  mode: GlowMode.REST,
+  level: 0,
+  isUser: false
+};
+
+// Gemini's page owns the audio, so there are no levels: breathe instead
+export const BREATHING_GLOW: PillGlow = {
+  mode: GlowMode.BREATHE,
+  level: 0,
+  isUser: false
+};
+
+// The view before the host sends one; tests and mock scenarios build theirs on it
+export const EMPTY_PILL_VIEW: PillView = {
+  status: "",
+  statusDetail: "",
+  isMuted: false,
+  lines: [],
+  links: [],
+  displays: [],
+  pillDisplay: null,
+  sharedDisplay: null,
+  isExtensionNeeded: false,
+  isChromiumMissing: false,
+  extensionSetup: null,
+  isKeyPromptShown: false,
+  engine: EngineKind.GOOGLE,
+  microphones: [],
+  microphoneId: null,
+  isCameraShared: false,
+  cameraProblem: null,
+  update: null,
+  glow: REST_GLOW,
+  isShown: false,
+  isFocusable: false
+};
 // A rectangle in physical pixels
 export type PillRegion = z.infer<typeof regionSchema>;
 // Shows only `region` of a window and takes clicks only there; null, all of it
@@ -130,6 +195,9 @@ export const PillActionKind = {
   SUBMIT_KEY: "submitKey",
   CANCEL_KEY: "cancelKey",
   CONNECT_EXTENSION: "connectExtension",
+  CLOSE_EXTENSION_STEPS: "closeExtensionSteps",
+  OPEN_CAMERA_SETTINGS: "openCameraSettings",
+  CLOSE_CAMERA_PROBLEM: "closeCameraProblem",
   OPEN_LINK: "openLink",
   COPY_TEXT: "copyText",
   UPDATE: "update",
@@ -170,6 +238,9 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal(PillActionKind.CANCEL_KEY) }),
   z.object({ kind: z.literal(PillActionKind.CONNECT_EXTENSION) }),
+  z.object({ kind: z.literal(PillActionKind.CLOSE_EXTENSION_STEPS) }),
+  z.object({ kind: z.literal(PillActionKind.OPEN_CAMERA_SETTINGS) }),
+  z.object({ kind: z.literal(PillActionKind.CLOSE_CAMERA_PROBLEM) }),
   z.object({
     kind: z.literal(PillActionKind.OPEN_LINK),
     uri: z.url()

@@ -35,7 +35,7 @@ export function openPillLink({ transport, log }: PillLinkSetup) {
   // (always ahead of the answer to the action that caused it); every action the window sends
   // goes to the controller, whose refusal is the answer's error.
   function serve(controller: Pick<PillController, "apply" | "subscribe">) {
-    messaging.onMessage(MessageType.action, async message => {
+    const stopActions = messaging.onMessage(MessageType.action, async message => {
       const parsed = pillActionSchema.safeParse(message.data);
       if (!parsed.success) {
         log(`pill: refused an action: ${parsed.error.message}`);
@@ -69,9 +69,10 @@ export function openPillLink({ transport, log }: PillLinkSetup) {
       previous = view;
     });
 
+    // Stops serving this controller and leaves the link open, for the next one (a dev hot swap)
     return () => {
+      stopActions();
       stop();
-      messaging.close();
     };
   }
 

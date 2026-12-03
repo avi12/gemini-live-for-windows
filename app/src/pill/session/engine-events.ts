@@ -1,9 +1,11 @@
+import { BREATHING_GLOW } from "@gemini-live/protocol/view";
+
 import { LiveEventKind, LiveStatus } from "@/contracts/live-engine.ts";
 import type { LiveEngine, LiveEvent } from "@/contracts/live-engine.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { isCurrent, runInBackground } from "@/pill/context.ts";
-import { BREATHING_GLOW, followGlow } from "@/pill/glow/glow-state.ts";
+import { followGlow } from "@/pill/glow/glow-state.ts";
 import { refreshMicrophones } from "@/pill/menus/microphones.ts";
 import { askForKey, onExtensionNeeded } from "@/pill/menus/setup-panels.ts";
 import { detach, setMuted, setStatus } from "@/pill/session/session-state.ts";

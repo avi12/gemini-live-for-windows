@@ -52,40 +52,49 @@ export function serveWindowAbilities({
     return current;
   }
 
-  link.onMessage(WindowMessage.BRING_TO_FRONT, () => {
-    bringToFrontOf(windowOrThrow().hwnd);
-  });
-  // Gives the keyboard back to the app the user was in: when Windows left the foreground on the shell
-  // or a window of ours, the last real app returns; an app the user switched to is left alone
-  link.onMessage(WindowMessage.RESTORE_PREVIOUS_APP, () => {
-    const { lastRealApp, foreground: inFront } = memory;
-    const isBack =
-      lastRealApp !== null &&
-      shouldRestore({
-        lastRealApp,
-        foreground: inFront
-      });
-    if (!isBack) {
-      return;
-    }
+  const stops = [
+    link.onMessage(WindowMessage.BRING_TO_FRONT, () => {
+      bringToFrontOf(windowOrThrow().hwnd);
+    }),
+    // Gives the keyboard back to the app the user was in: when Windows left the foreground on the shell
+    // or a window of ours, the last real app returns; an app the user switched to is left alone
+    link.onMessage(WindowMessage.RESTORE_PREVIOUS_APP, () => {
+      const { lastRealApp, foreground: inFront } = memory;
+      const isBack =
+        lastRealApp !== null &&
+        shouldRestore({
+          lastRealApp,
+          foreground: inFront
+        });
+      if (!isBack) {
+        return;
+      }
 
-    bringToFrontOf(lastRealApp);
-    log("focus: back to the app that was in front");
-  });
-  link.onMessage(WindowMessage.MOVE_BY, message => {
-    const { deltaX, deltaY } = moveByDataSchema.parse(message.data);
-    const current = windowOrThrow();
-    const { x, y } = current.position();
-    current.moveTo({
-      x: x + deltaX,
-      y: y + deltaY
-    });
-  });
-  link.onMessage(WindowMessage.CLIP_TO, message => {
-    const { region } = clipToDataSchema.parse(message.data);
-    clipWindow({
-      hwnd: windowOrThrow().hwnd,
-      region
-    });
-  });
+      bringToFrontOf(lastRealApp);
+      log("focus: back to the app that was in front");
+    }),
+    link.onMessage(WindowMessage.MOVE_BY, message => {
+      const { deltaX, deltaY } = moveByDataSchema.parse(message.data);
+      const current = windowOrThrow();
+      const { x, y } = current.position();
+      current.moveTo({
+        x: x + deltaX,
+        y: y + deltaY
+      });
+    }),
+    link.onMessage(WindowMessage.CLIP_TO, message => {
+      const { region } = clipToDataSchema.parse(message.data);
+      clipWindow({
+        hwnd: windowOrThrow().hwnd,
+        region
+      });
+    })
+  ];
+
+  // Removes the handlers, for newer ones (a dev hot swap)
+  return () => {
+    for (const stop of stops) {
+      stop();
+    }
+  };
 }
