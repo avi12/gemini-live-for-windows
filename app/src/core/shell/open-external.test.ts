@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { openExternal, openFile } from "./open-external.ts";
+import { openExternal, openFile, openSettingsPage } from "./open-external.ts";
 
 function recorder() {
   const launched: {
@@ -52,6 +52,41 @@ describe("openExternal", () => {
     ]) {
       assert.equal(
         openExternal({
+          uri,
+          launch
+        }),
+        false,
+        uri
+      );
+    }
+
+    assert.deepEqual(launched, []);
+  });
+});
+
+describe("openSettingsPage", () => {
+  it("opens a Windows Settings page through the protocol handler", () => {
+    const { launched, launch } = recorder();
+    assert.equal(
+      openSettingsPage({
+        uri: "ms-settings:privacy-webcam",
+        launch
+      }),
+      true
+    );
+    assert.deepEqual(launched, [
+      {
+        file: "rundll32.exe",
+        args: ["url.dll,FileProtocolHandler", "ms-settings:privacy-webcam"]
+      }
+    ]);
+  });
+
+  it("refuses anything that is not a Settings page", () => {
+    const { launched, launch } = recorder();
+    for (const uri of ["https://example.com", "file:///C:/Windows/notepad.exe", "calc.exe", ""]) {
+      assert.equal(
+        openSettingsPage({
           uri,
           launch
         }),

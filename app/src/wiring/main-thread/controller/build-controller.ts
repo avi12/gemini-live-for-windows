@@ -3,7 +3,7 @@ import { CAMERA_SETTINGS_URI, cameraUsersNow, isCameraAccessDenied } from "@/cor
 import { watchPeripherals } from "@/core/devices/peripherals.ts";
 import { watchChromiumPresence } from "@/core/link/chromium-presence.ts";
 import type { Settings } from "@/core/settings/settings-file.ts";
-import { openExternal } from "@/core/shell/open-external.ts";
+import { openExternal, openSettingsPage } from "@/core/shell/open-external.ts";
 import { createUpdateChecker } from "@/core/updates/update-checker.ts";
 import { connectGoogle } from "@/google/remote/google-client.ts";
 import { delay } from "@/google/web-host/timeout.ts";
@@ -165,7 +165,7 @@ function buildPillDeps({
     },
     cameraAccess: {
       isDenied: isCameraAccessDenied,
-      openSettings: () => openExternal({ uri: CAMERA_SETTINGS_URI }),
+      openSettings: () => openSettingsPage({ uri: CAMERA_SETTINGS_URI }),
       usersNow: cameraUsersNow
     },
     openExternal: uri => openExternal({ uri }),
