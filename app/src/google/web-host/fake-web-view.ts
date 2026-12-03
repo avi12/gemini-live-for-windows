@@ -21,7 +21,10 @@ const requestSchema = z.object({
 interface Recorded {
   navigations: string[];
   posted: unknown[];
+  // The document-start scripts set, oldest first
   scripts: string[];
+  // The scripts run in the loaded document, oldest first
+  ran: string[];
   blocked: string[];
   cookies: BrowserCookie[][];
   devTools: {
@@ -49,7 +52,7 @@ function createFakeCore({
   hooks: Hooks;
   fromPage: (envelope: object) => void;
 }) {
-  const { navigations, posted, scripts, blocked, cookies, devTools, answers } = recorded;
+  const { navigations, posted, scripts, ran, blocked, cookies, devTools, answers } = recorded;
   return {
     get source() {
       return hooks.source;
@@ -93,6 +96,9 @@ function createFakeCore({
     async injectScript(code) {
       scripts.push(code);
     },
+    async runScript(code) {
+      ran.push(code);
+    },
     blockRequests(filter) {
       blocked.push(filter);
     },
@@ -118,12 +124,13 @@ function createFakeWebView() {
     navigations: [],
     posted: [],
     scripts: [],
+    ran: [],
     blocked: [],
     cookies: [],
     devTools: [],
     answers: new Map<string, unknown>()
   };
-  const { navigations, posted, scripts, blocked, cookies, devTools, answers } = recorded;
+  const { navigations, posted, scripts, ran, blocked, cookies, devTools, answers } = recorded;
 
   // The page speaks: one envelope, as WebMessageReceived delivers it
   function fromPage(envelope: object) {
@@ -141,6 +148,7 @@ function createFakeWebView() {
     navigations,
     posted,
     scripts,
+    ran,
     blocked,
     cookies,
     devTools,

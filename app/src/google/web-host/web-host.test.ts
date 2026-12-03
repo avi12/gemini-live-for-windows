@@ -130,3 +130,34 @@ describe("crash recovery", () => {
     assert.ok(host.core);
   });
 });
+
+describe("swapping the bridge", () => {
+  test("runs the new bridge in the live page and makes it the one later documents get", async () => {
+    const { host, factory } = setup();
+    await host.ensureCore();
+    await host.swapBridge("bridge2();");
+    const view = factory.latest;
+    assert.ok(view);
+    assert.deepEqual(view.scripts, ["bridge();", "bridge2();"]);
+    assert.deepEqual(view.ran, ["bridge2();"]);
+    assert.equal(view.reloads, 0);
+  });
+
+  test("a control rebuilt after a swap starts with the swapped bridge", async () => {
+    const { host, factory } = setup();
+    await host.ensureCore();
+    await host.swapBridge("bridge2();");
+    factory.latest?.fail(ProcessFailureKind.BROWSER_EXITED);
+    await host.ensureCore();
+    assert.equal(factory.views.length, 2);
+    assert.deepEqual(factory.latest?.scripts, ["bridge2();"]);
+  });
+
+  test("before warm-up it only sets the bridge the first control gets", async () => {
+    const { host, factory } = setup();
+    await host.swapBridge("bridge2();");
+    await host.ensureCore();
+    assert.deepEqual(factory.latest?.scripts, ["bridge2();"]);
+    assert.deepEqual(factory.latest?.ran, []);
+  });
+});

@@ -31,6 +31,12 @@ export function observable<T>(value: T) {
   } satisfies Observable<T>;
 }
 
+/** An observable with a current value that `set` changes, telling every subscriber. */
+export interface SettableObservable<T> extends Observable<T> {
+  get(): T;
+  set(next: T): void;
+}
+
 export function settableObservable<T>(initial: T) {
   let value = initial;
   const subscribers: Subscriber<T>[] = [];

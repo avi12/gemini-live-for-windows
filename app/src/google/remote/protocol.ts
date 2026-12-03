@@ -1,4 +1,4 @@
-import { regionSchema } from "@gemini-live/protocol/view";
+import { namedSchema, regionSchema } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
 import type { ProtocolWithReturn } from "winui-svelte/messaging";
 
@@ -46,12 +46,7 @@ export type UseCamera = z.infer<typeof useCameraSchema>;
 export const selectMicrophoneSchema = z.object({ id: z.string().nullable() });
 export type SelectMicrophone = z.infer<typeof selectMicrophoneSchema>;
 
-export const microphonesSchema = z.array(
-  z.object({
-    id: z.string(),
-    name: z.string()
-  })
-);
+export const microphonesSchema = z.array(namedSchema);
 export type Microphones = z.infer<typeof microphonesSchema>;
 
 export const liveEventSchema = z.discriminatedUnion("kind", [

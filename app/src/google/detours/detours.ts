@@ -35,7 +35,7 @@ export function createDetours({
   sink,
   speech
 }: {
-  host: Pick<GlicHost, "start" | "runAction">;
+  host: Pick<GlicHost, "start" | "runAction" | "isActive">;
   home: Pick<HomeHost, "setLights">;
   view: SharedView;
   log: Logger;

@@ -68,6 +68,7 @@ export function createGlicHost({
   });
   registerGlicPageMessages({
     ...parts,
+    link,
     commands,
     session,
     view,
@@ -77,7 +78,8 @@ export function createGlicHost({
     ...parts,
     session,
     commands,
-    store
+    store,
+    link
   });
 
   return {
@@ -86,6 +88,7 @@ export function createGlicHost({
     setMuted: commands.sendMuted,
     listMicrophones: pageRequests.listMicrophones,
     runAction: pageRequests.runAction,
+    swapBridge: webHost.swapBridge,
     get isActive() {
       return state.isActive;
     }

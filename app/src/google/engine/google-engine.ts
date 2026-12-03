@@ -61,7 +61,7 @@ export function createGoogleEngine({
   log,
   now
 }: {
-  host: Pick<GlicHost, "onEvent" | "start" | "stop" | "setMuted" | "runAction">;
+  host: Pick<GlicHost, "onEvent" | "start" | "stop" | "setMuted" | "runAction" | "isActive">;
   home: Pick<HomeHost, "setLights">;
   view: SharedView;
   log: Logger;

@@ -92,6 +92,7 @@ export function createHomeHost({
 
   return {
     warmUp: () => webHost.ensureCore(),
+    swapBridge: webHost.swapBridge,
     async setLights(isOn: boolean) {
       await ensureHome({
         webHost,

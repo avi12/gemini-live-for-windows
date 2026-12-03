@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { isError } from "@gemini-live/protocol/zod-guard";
+
 import { LiveStatus } from "@/contracts/live-engine.ts";
-import { isError } from "@/lib/error-guards.ts";
 import { SYSTEM_PROMPT } from "@/live/api/constants.ts";
 import { createLiveSession } from "@/live/api/live-session.ts";
 import {

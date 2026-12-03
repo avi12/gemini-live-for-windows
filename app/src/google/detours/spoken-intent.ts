@@ -1,6 +1,6 @@
 // Reads what a spoken line asks for, so the engine can route the requests Live can't serve:
-// switching the PC lights, the Google apps only Gemini's text path reaches, and web searches
-// whose links Live can only say. Refusals and web requests are read in English and Hebrew; Hebrew
+// switching the PC lights, the Google apps only Gemini's text path reaches, and requests for
+// links, which Live can only say. Refusals and web requests are read in English and Hebrew; Hebrew
 // words carry prefixes, so those match without word bounds.
 
 const APP_NAMES = [
@@ -36,14 +36,13 @@ const WEB_TOPIC = new RegExp(
   "i"
 );
 
-// Plainly asking for a search or a link; a passing mention ("I linked it") isn't a request. Hebrew
-// asks with the verb as often as the noun.
-const WEB_REQUEST = new RegExp(
-  String.raw`\b(search (for|the web|online|google)|google (it|for|that)|look (it |that )?up` +
-    String.raw`|find (me )?(a |the )?(link|article|page|source)|(send|give|show) me (a |the )?links?` +
+// Plainly asking for a link or a page; a passing mention ("I linked it") isn't a request, and
+// neither is a plain search, which Live runs and answers in Gemini's own voice. Hebrew asks with the
+// verb as often as the noun.
+const LINK_REQUEST = new RegExp(
+  String.raw`\b(find (me )?(a |the )?(link|article|page|source)|(send|give|show) me (a |the )?links?` +
     String.raw`|link me|link (it|that)|links? (to|for)|the link|urls? (for|of)|sources? (for|on))\b` +
-    "|קישור|לינק|תקשר|תקשרי|לקשר|קשר אותי|קשרי אותי|תחפש|תחפשי|חפש לי|חפשי לי|לחפש" +
-    "|תמצא לי|תמצאי לי",
+    "|קישור|לינק|תקשר|תקשרי|לקשר|קשר אותי|קשרי אותי",
   "i"
 );
 
@@ -110,9 +109,9 @@ export function targetsApp(text: string) {
   return APP_TOPIC.test(text) && INTENT.test(text);
 }
 
-// The user asking for a web search or a link outright, which Live answers by voice only
+// The user asking for a link outright, which Live can only say
 export function asksWeb(text: string) {
-  return WEB_REQUEST.test(text);
+  return LINK_REQUEST.test(text);
 }
 
 // Gemini not handing over a page: saying it can't search, browse or give a link, or sending the

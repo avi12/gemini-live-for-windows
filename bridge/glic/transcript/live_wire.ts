@@ -3,10 +3,33 @@
 // channel itself never confuses the two: the user's words arrive as the server's input
 // transcription and Gemini's as its output transcription. So read them off the wire. Frame layout:
 // docs/live-transcript-wire.md.
-import { Direction } from "@/glic/glic_protocol";
+import { z } from "@gemini-live/protocol/zod";
 
-import { tapLiveDownlinks } from "./downlink_tap";
-import type { Utterance } from "./transcript";
+import { Direction } from "@/glic/glic_protocol";
+import type { Installation } from "@/shared/installation";
+
+import { downlinkHandoverSchema, tapLiveDownlinks } from "./downlink_tap";
+import { type Utterance, utteranceSchema } from "./transcript";
+
+/** What the wire hands a newer bridge: the session's utterances so far and the downlinks it follows. */
+export const wireHandoverSchema = z.object({
+  utterances: z.array(utteranceSchema),
+  openUser: z.number().int(),
+  unfinishedUser: z.number().int(),
+  openAssistant: z.number().int(),
+  hasWireSeen: z.boolean(),
+  replyDueAt: z.number().nullable(),
+  toolAnswerDueAt: z.number().nullable(),
+  downlinks: downlinkHandoverSchema
+});
+type WireHandover = z.infer<typeof wireHandoverSchema>;
+
+// Live can hang without showing anything: the user's words are transcribed, the mic keeps
+// streaming, yet Gemini never answers - at once, or after starting a tool such as its search.
+const NO_REPLY_MS = 12_000;
+const NO_TOOL_ANSWER_MS = 45_000;
+/** A tool event names what it runs, such as "google_search:search". */
+const TOOL_NAME = /^[a-z_]+:[a-z_]+$/i;
 
 /** Field indexes in a server message, MSG. */
 enum MsgField {
@@ -18,6 +41,7 @@ enum MsgField {
 
 /** Field indexes in MSG[ServerContent]. */
 enum ContentField {
+  AUDIO_CONFIG = 0,
   GENERATION_COMPLETE = 2,
   INTERRUPTED = 3,
   OUTPUT_TRANSCRIPTION = 5
@@ -39,21 +63,50 @@ function firstString(value: unknown) {
   return null;
 }
 
+/** Whether any string in a nested array names a tool. */
+function namesTool(value: unknown) {
+  const pending: unknown[] = [value];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    const isToolName = typeof current === "string" && TOOL_NAME.test(current);
+    if (isToolName) {
+      return true;
+    }
+
+    if (Array.isArray(current)) {
+      pending.push(...current);
+    }
+  }
+
+  return false;
+}
+
 /**
  * Follows every Live downlink Glic opens and hands `relay` each utterance as it grows, keyed by
  * its index in the session.
  */
-export function tapLiveTranscript(relay: (index: number, utterance: Utterance) => void) {
+export function tapLiveTranscript({
+  installation,
+  relay,
+  handover
+}: {
+  installation: Installation;
+  relay: (index: number, utterance: Utterance) => void;
+  handover: WireHandover | undefined;
+}) {
   /** Utterances in the order the wire opened them; the array index is the transcript index. */
-  let utterances: Utterance[] = [];
+  let utterances: Utterance[] = handover?.utterances ?? [];
   /** Index of the user utterance still being transcribed, or -1. */
-  let openUser = -1;
+  let openUser = handover?.openUser ?? -1;
   /** A user utterance Gemini's reply closed before its final transcript arrived, or -1. */
-  let unfinishedUser = -1;
+  let unfinishedUser = handover?.unfinishedUser ?? -1;
   /** Index of the Gemini utterance still being spoken, or -1. */
-  let openAssistant = -1;
-  let hasWireSeen = false;
-  let unansweredSince: number | null = null;
+  let openAssistant = handover?.openAssistant ?? -1;
+  let hasWireSeen = handover?.hasWireSeen ?? false;
+  /** When a reply to the user's words is overdue; null once Gemini responds. */
+  let replyDueAt: number | null = handover?.replyDueAt ?? null;
+  /** When the answer after a tool call is overdue; null once it starts. */
+  let toolAnswerDueAt: number | null = handover?.toolAnswerDueAt ?? null;
 
   function utteranceAt(index: number) {
     const utterance = utterances[index];
@@ -108,7 +161,7 @@ export function tapLiveTranscript(relay: (index: number, utterance: Utterance) =
     utteranceAt(index).text = text;
     openUser = isFinal ? -1 : index;
     unfinishedUser = -1;
-    unansweredSince = Date.now();
+    replyDueAt = Date.now() + NO_REPLY_MS;
     relayUtterance(index);
   }
 
@@ -137,8 +190,9 @@ export function tapLiveTranscript(relay: (index: number, utterance: Utterance) =
   /**
    * Routes one server message. MSG = [seq, serverContent, ...]; inside serverContent, [5] is the
    * output transcription, [2] generation complete and [3] interrupted (barge-in) - both of which
-   * end Gemini's utterance. Audio ([0] config, [1] mp3) and acks are ignored, but any
-   * serverContent or tool status means Gemini is answering.
+   * end Gemini's utterance. Audio and acks are otherwise ignored, but any serverContent or tool
+   * status means Gemini is responding. A tool's answer comes as a new generation, which opens with
+   * its audio config ([0]), so a tool call is awaited until then or until the user barges in.
    */
   function onServerMessage(msg: unknown) {
     const isNotSequencedMessage = !Array.isArray(msg) || typeof msg[MsgField.SEQ] !== "string";
@@ -152,8 +206,13 @@ export function tapLiveTranscript(relay: (index: number, utterance: Utterance) =
       onInputTranscript(input);
     }
 
-    if (Array.isArray(msg[MsgField.STATUS])) {
-      unansweredSince = null;
+    const status: unknown = msg[MsgField.STATUS];
+    if (Array.isArray(status)) {
+      replyDueAt = null;
+
+      if (namesTool(status)) {
+        toolAnswerDueAt = Date.now() + NO_TOOL_ANSWER_MS;
+      }
     }
 
     const content: unknown = msg[MsgField.SERVER_CONTENT];
@@ -161,7 +220,11 @@ export function tapLiveTranscript(relay: (index: number, utterance: Utterance) =
       return;
     }
 
-    unansweredSince = null;
+    replyDueAt = null;
+    const isToolOver = content[ContentField.AUDIO_CONFIG] != null || content[ContentField.INTERRUPTED] != null;
+    if (isToolOver) {
+      toolAnswerDueAt = null;
+    }
 
     const output: unknown = content[ContentField.OUTPUT_TRANSCRIPTION];
     if (Array.isArray(output)) {
@@ -175,17 +238,32 @@ export function tapLiveTranscript(relay: (index: number, utterance: Utterance) =
     }
   }
 
-  tapLiveDownlinks(onServerMessage);
+  const tap = tapLiveDownlinks({
+    installation,
+    onServerMessage,
+    handover: handover?.downlinks
+  });
 
   return {
+    handOver: () => ({
+      utterances,
+      openUser,
+      unfinishedUser,
+      openAssistant,
+      hasWireSeen,
+      replyDueAt,
+      toolAnswerDueAt,
+      downlinks: tap.handOver()
+    }),
     reset() {
       utterances = [];
       openUser = -1;
       unfinishedUser = -1;
       openAssistant = -1;
-      unansweredSince = null;
+      replyDueAt = null;
+      toolAnswerDueAt = null;
     },
     seen: () => hasWireSeen,
-    unansweredSince: () => unansweredSince
+    overdueAt: () => replyDueAt ?? toolAnswerDueAt
   };
 }

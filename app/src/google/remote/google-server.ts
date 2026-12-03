@@ -47,21 +47,56 @@ export function serveGoogle({
     onError: error => log.write(`google: ${error.message}`)
   });
   const engines = new Map<number, LiveEngine>();
-  serveEngineLifecycle({
-    messaging,
-    services,
-    engines
-  });
-  serveEngineControls({
-    messaging,
-    engines
-  });
-  serveMicrophones({
-    messaging,
-    services
-  });
+  const live = {
+    stops: serveHandlers({
+      messaging,
+      services,
+      engines
+    })
+  };
 
-  return () => messaging.close();
+  return {
+    // Dev hot swap: serves the link again with handlers of the newest code over `next`; the engines,
+    // and the Live sessions in them, stay
+    reserve(next: GoogleHostServices) {
+      for (const stop of live.stops) {
+        stop();
+      }
+      live.stops = serveHandlers({
+        messaging,
+        services: next,
+        engines
+      });
+    },
+    close: () => messaging.close()
+  };
+}
+
+// Every handler of the link; each returned function removes one
+function serveHandlers({
+  messaging,
+  services,
+  engines
+}: {
+  messaging: Messaging;
+  services: GoogleHostServices;
+  engines: Map<number, LiveEngine>;
+}) {
+  return [
+    ...serveEngineLifecycle({
+      messaging,
+      services,
+      engines
+    }),
+    ...serveEngineControls({
+      messaging,
+      engines
+    }),
+    ...serveMicrophones({
+      messaging,
+      services
+    })
+  ];
 }
 
 type Messaging = ReturnType<typeof defineMessaging<GoogleProtocol>>;
@@ -88,31 +123,33 @@ function serveEngineLifecycle({
   services: GoogleHostServices;
   engines: Map<number, LiveEngine>;
 }) {
-  messaging.onMessage(GoogleMessage.CREATE_ENGINE, message => {
-    const { engineId, monitor } = unwrapParsed(createEngineSchema.safeParse(message.data));
-    const engine = services.createEngine(monitor);
-    engines.set(engineId, engine);
-    engine.onEvent(event =>
-      messaging.notify(GoogleMessage.EVENT, {
-        engineId,
-        event: liveEventSchema.parse(event)
-      })
-    );
-    engine.onExtensionNeeded(isNeeded =>
-      messaging.notify(GoogleMessage.EXTENSION_NEEDED, {
-        engineId,
-        isNeeded
-      })
-    );
-  });
-  messaging.onMessage(GoogleMessage.DISPOSE, async message => {
-    const { engineId, engine } = find({
-      engines,
-      data: message.data
-    });
-    engines.delete(engineId);
-    await engine.dispose();
-  });
+  return [
+    messaging.onMessage(GoogleMessage.CREATE_ENGINE, message => {
+      const { engineId, monitor } = unwrapParsed(createEngineSchema.safeParse(message.data));
+      const engine = services.createEngine(monitor);
+      engines.set(engineId, engine);
+      engine.onEvent(event =>
+        messaging.notify(GoogleMessage.EVENT, {
+          engineId,
+          event: liveEventSchema.parse(event)
+        })
+      );
+      engine.onExtensionNeeded(isNeeded =>
+        messaging.notify(GoogleMessage.EXTENSION_NEEDED, {
+          engineId,
+          isNeeded
+        })
+      );
+    }),
+    messaging.onMessage(GoogleMessage.DISPOSE, async message => {
+      const { engineId, engine } = find({
+        engines,
+        data: message.data
+      });
+      engines.delete(engineId);
+      await engine.dispose();
+    })
+  ];
 }
 
 function serveEngineControls({ messaging, engines }: { messaging: Messaging; engines: Map<number, LiveEngine> }) {
@@ -123,36 +160,40 @@ function serveEngineControls({ messaging, engines }: { messaging: Messaging; eng
     }).engine;
   }
 
-  messaging.onMessage(GoogleMessage.START, message => engineOf(message.data).start());
-  messaging.onMessage(GoogleMessage.SET_MUTED, message => {
-    const { isMuted } = unwrapParsed(setMutedSchema.safeParse(message.data));
-    engineOf(message.data).isMuted = isMuted;
-  });
-  messaging.onMessage(GoogleMessage.SHARE, message => {
-    const { monitor } = unwrapParsed(shareSchema.safeParse(message.data));
-    engineOf(message.data).share(monitor);
-  });
-  messaging.onMessage(GoogleMessage.SET_REGION, message => {
-    const { region } = unwrapParsed(setRegionSchema.safeParse(message.data));
-    engineOf(message.data).region = region ?? undefined;
-  });
-  messaging.onMessage(GoogleMessage.USE_CAMERA, message => {
-    const { isOn } = unwrapParsed(useCameraSchema.safeParse(message.data));
-    return engineOf(message.data).useCamera(isOn);
-  });
+  return [
+    messaging.onMessage(GoogleMessage.START, message => engineOf(message.data).start()),
+    messaging.onMessage(GoogleMessage.SET_MUTED, message => {
+      const { isMuted } = unwrapParsed(setMutedSchema.safeParse(message.data));
+      engineOf(message.data).isMuted = isMuted;
+    }),
+    messaging.onMessage(GoogleMessage.SHARE, message => {
+      const { monitor } = unwrapParsed(shareSchema.safeParse(message.data));
+      engineOf(message.data).share(monitor);
+    }),
+    messaging.onMessage(GoogleMessage.SET_REGION, message => {
+      const { region } = unwrapParsed(setRegionSchema.safeParse(message.data));
+      engineOf(message.data).region = region ?? undefined;
+    }),
+    messaging.onMessage(GoogleMessage.USE_CAMERA, message => {
+      const { isOn } = unwrapParsed(useCameraSchema.safeParse(message.data));
+      return engineOf(message.data).useCamera(isOn);
+    })
+  ];
 }
 
 function serveMicrophones({ messaging, services }: { messaging: Messaging; services: GoogleHostServices }) {
-  messaging.onMessage(GoogleMessage.SELECT_MICROPHONE, message => {
-    const { id } = unwrapParsed(selectMicrophoneSchema.safeParse(message.data));
-    services.setMicrophone(id);
-  });
-  messaging.onMessage(GoogleMessage.LIST_MICROPHONES, async () => {
-    const listed = await services.listMicrophones();
-    const microphones: Microphones = listed.map(({ id, label }) => ({
-      id,
-      name: label
-    }));
-    return microphones;
-  });
+  return [
+    messaging.onMessage(GoogleMessage.SELECT_MICROPHONE, message => {
+      const { id } = unwrapParsed(selectMicrophoneSchema.safeParse(message.data));
+      services.setMicrophone(id);
+    }),
+    messaging.onMessage(GoogleMessage.LIST_MICROPHONES, async () => {
+      const listed = await services.listMicrophones();
+      const microphones: Microphones = listed.map(({ id, label }) => ({
+        id,
+        name: label
+      }));
+      return microphones;
+    })
+  ];
 }

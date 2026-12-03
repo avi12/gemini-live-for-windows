@@ -47,7 +47,7 @@ function setup() {
         }
       ])
   };
-  serveGoogle({
+  const server = serveGoogle({
     transport: transports.second,
     services,
     log: {
@@ -65,7 +65,9 @@ function setup() {
     engines,
     extensionListeners,
     microphoneIds,
-    lines
+    lines,
+    services,
+    server
   };
 }
 
@@ -173,5 +175,25 @@ describe("the Google link", () => {
     client.microphones.select(null);
     await settle();
     assert.deepEqual(microphoneIds, ["mic-1", null]);
+  });
+
+  it("serves newer services after a dev hot swap, keeping the engines in use", async () => {
+    const { client, engines, microphoneIds, services, server } = setup();
+    const engine = client.createEngine(PRIMARY);
+    await engine.start();
+    const newerIds: (string | null)[] = [];
+    server.reserve({
+      ...services,
+      setMicrophone(id) {
+        newerIds.push(id);
+      }
+    });
+    client.microphones.select("mic-1");
+    await engine.start();
+    await settle();
+    assert.deepEqual(microphoneIds, []);
+    assert.deepEqual(newerIds, ["mic-1"]);
+    assert.equal(engines.length, 1);
+    assert.equal(engines[0]?.calls.started, 2);
   });
 });

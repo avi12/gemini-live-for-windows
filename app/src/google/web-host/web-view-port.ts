@@ -39,7 +39,10 @@ export interface WebViewCore {
   onProcessFailed(listener: (kind: ProcessFailureKind) => void): void;
   onPermission(decide: (kind: PermissionKind) => PermissionDecision): void;
   onNavigation(isAllowed: (uri: string) => boolean): void;
+  // Sets the script every new document runs at its start, replacing the one set before
   injectScript(code: string): Promise<void>;
+  // Runs a script in the document loaded now
+  runScript(code: string): Promise<void>;
   // Answers every request matching the filter with an empty 204
   blockRequests(filter: string): void;
   setCookies(cookies: readonly BrowserCookie[]): void;

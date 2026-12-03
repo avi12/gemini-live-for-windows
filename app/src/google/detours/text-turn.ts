@@ -44,7 +44,7 @@ export function runTextDetour({
   buildPrompt
 }: {
   runner: ReturnType<typeof createDetourRunner>;
-  host: Pick<GlicHost, "start" | "runAction">;
+  host: Pick<GlicHost, "start" | "runAction" | "isActive">;
   sink: LiveEventSink;
   log: Logger;
   now: () => number;
@@ -78,10 +78,17 @@ async function askTextPath({
   log
 }: {
   prompt: string;
-  host: Pick<GlicHost, "start" | "runAction">;
+  host: Pick<GlicHost, "start" | "runAction" | "isActive">;
   sink: LiveEventSink;
   log: Logger;
 }) {
+  // The user can end the session while the turn runs or its answer is read out: Live then stays off
+  async function resumeUnlessEnded() {
+    if (host.isActive) {
+      await host.start();
+    }
+  }
+
   try {
     const answer = await host.runAction(prompt);
     log.write(`text turn: ${answer.text.length} chars, ${answer.links.length} links back`);
@@ -105,11 +112,11 @@ async function askTextPath({
       });
     }
 
-    await host.start();
+    await resumeUnlessEnded();
     sink.status(LiveStatus.LISTENING);
   } catch (error) {
     log.write(`text turn failed: ${errorMessage(error)}`);
     sink.status(LiveStatus.LISTENING);
-    host.start().catch(noop);
+    resumeUnlessEnded().catch(noop);
   }
 }

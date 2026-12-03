@@ -16,6 +16,9 @@
 // the tones, the microphone, the host and its bootstrap, then the Live wire tap. Live control - the
 // session's state and the start, keep-alive and stop - is live/live_control.ts, and the commands
 // from C# go to it.
+//
+// Injected again into a running page (a hot swap in dev), it first undoes the bridge before it and
+// takes over its state (glic_handover.ts), so the Live session carries on without a reload.
 
 import { installBootstrap } from "@/glic/host/bootstrap";
 import { createGlicHost } from "@/glic/host/glic_host";
@@ -28,62 +31,92 @@ import { submitAndRead } from "@/glic/page/text_action";
 import { readCaptions } from "@/glic/transcript/captions";
 import { tapLiveTranscript } from "@/glic/transcript/live_wire";
 import { transcriptRelay } from "@/glic/transcript/transcript";
-import { BridgeFlag, claimTopWindow } from "@/shared/install_once";
+import type { Installation } from "@/shared/installation";
+import { BridgeKind, takeOverPage } from "@/shared/page_bridge";
 import { connectToApp } from "@/shared/webview_transport";
 
+import { type GlicHandover, readGlicHandover } from "./glic_handover";
 import { ErrorMessage, GlicMessage, type GlicProtocolMap, State } from "./glic_protocol";
 
 const REQUEST_TIMEOUT_MS = 3000;
 const UNAVAILABLE_POLL_MS = 500;
-if (claimTopWindow(BridgeFlag.GLIC)) {
-  const app = connectToApp<GlicProtocolMap>(REQUEST_TIMEOUT_MS);
+
+/** Installs every part on the page; what it would hand a newer bridge. */
+function installGlicBridge({ installation, handover }: { installation: Installation; handover: GlicHandover }) {
+  const app = connectToApp<GlicProtocolMap>({
+    installation,
+    timeoutMs: REQUEST_TIMEOUT_MS
+  });
   const reports = appReports(app);
 
   /** The stale-session page was seen and reported; nothing will start until a reload. */
-  let isUnavailableReported = false;
+  let isUnavailableReported = handover.isUnavailableReported ?? false;
 
   // ===========================================================================
   // Patches that must be in place before Glic's scripts run. The parts that ask whether Live is
   // running read it from `live`, created below; none of them asks before Glic's scripts run.
   // ===========================================================================
 
-  keepPageVisible();
-  const tones = muteTones();
-
-  const mic = installDesktopMic(() => live.reopenMic());
-
-  const glic = createGlicHost({
-    isActive: () => live.isActive(),
-    capture: () => app.sendMessage(GlicMessage.CAPTURE).catch(() => null),
-    read: () => app.sendMessage(GlicMessage.READ).catch(() => null),
-    onClosePanel: () => reports.state(State.IDLE)
+  keepPageVisible(installation);
+  const tones = muteTones({
+    installation,
+    handover: handover.tones
   });
 
-  const tryBootstrap = installBootstrap({
+  const mic = installDesktopMic({
+    installation,
+    reopen: () => live.reopenMic(),
+    handover: handover.mic
+  });
+
+  const glic = createGlicHost({
+    session: {
+      isActive: () => live.isActive(),
+      capture: () => app.sendMessage(GlicMessage.CAPTURE).catch(() => null),
+      read: () => app.sendMessage(GlicMessage.READ).catch(() => null),
+      onClosePanel: () => reports.state(State.IDLE)
+    },
+    handover: handover.host
+  });
+
+  const boot = installBootstrap({
+    installation,
     host: glic.host,
     events: {
       onBooted: () => reports.booted(),
       onFailed: () => reports.startFailure(ErrorMessage.PAGE_DID_NOT_START)
-    }
+    },
+    handover: handover.boot
   });
-
   // A stale Google session still loads /glic and even adopts our host, but then shows "Gemini isn't
   // available right now" (its cookie rotation 401s). Report it so the host can offer a fresh sign-in.
-  const unavailableTimer = setInterval(() => {
-    if (!pageSays(Phrase.UNAVAILABLE)) {
-      return;
-    }
+  if (!isUnavailableReported) {
+    const watching = installation.repeat({
+      milliseconds: UNAVAILABLE_POLL_MS,
+      callback() {
+        if (!pageSays(Phrase.UNAVAILABLE)) {
+          return;
+        }
 
-    clearInterval(unavailableTimer);
-    isUnavailableReported = true;
-    reports.error(ErrorMessage.UNAVAILABLE);
-  }, UNAVAILABLE_POLL_MS);
+        watching.stop();
+        isUnavailableReported = true;
+        reports.error(ErrorMessage.UNAVAILABLE);
+      }
+    });
+  }
 
-  const transcript = transcriptRelay(line => reports.transcript(line));
-  const wire = tapLiveTranscript((index, utterance) => {
-    if (live.isActive()) {
-      transcript.relay(index, utterance);
-    }
+  const transcript = transcriptRelay({
+    send: line => reports.transcript(line),
+    handover: handover.transcript
+  });
+  const wire = tapLiveTranscript({
+    installation,
+    relay(index, utterance) {
+      if (live.isActive()) {
+        transcript.relay(index, utterance);
+      }
+    },
+    handover: handover.wire
   });
 
   /** The caption scrape, only while the wire has carried no transcript. */
@@ -103,9 +136,11 @@ if (claimTopWindow(BridgeFlag.GLIC)) {
     pumpCaptions,
     wire,
     transcript,
-    tryBootstrap,
+    tryBootstrap: boot.tryBootstrap,
     tones,
-    isUnavailableReported: () => isUnavailableReported
+    isUnavailableReported: () => isUnavailableReported,
+    installation,
+    handover: handover.live
   });
 
   // ===========================================================================
@@ -119,4 +154,25 @@ if (claimTopWindow(BridgeFlag.GLIC)) {
   app.onMessage(GlicMessage.SET_MIC, ({ data }) => mic.setMic(data));
   app.onMessage(GlicMessage.BEGIN_ACTION, () => live.beginAction());
   app.onMessage(GlicMessage.SUBMIT_AND_READ, () => submitAndRead());
+
+  return () => ({
+    tones: tones.handOver(),
+    mic: mic.handOver(),
+    host: glic.handOver(),
+    boot: boot.handOver(),
+    wire: wire.handOver(),
+    transcript: transcript.handOver(),
+    live: live.handOver(),
+    isUnavailableReported
+  });
+}
+
+const page = takeOverPage(BridgeKind.GLIC);
+if (page) {
+  page.publish(
+    installGlicBridge({
+      installation: page.installation,
+      handover: readGlicHandover(page.handover)
+    })
+  );
 }

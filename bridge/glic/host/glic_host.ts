@@ -1,9 +1,12 @@
 // The GlicBrowserHost we hand Glic's web client (ported from Chrome's own dev host): what it reports
 // about the browser, and the shared screen it serves as the focused tab. bootstrap.ts hands it over.
+import { z } from "@gemini-live/protocol/zod";
+
 import type { Picture, ScreenView } from "@/glic/glic_protocol";
+import { withMethods } from "@/shared/handover";
 
 import { FormFactor, HostCapability, PANEL_STATE, Platform, TAB_ID } from "./glic_api";
-import { observable, settableObservable } from "./observable";
+import { observable, type SettableObservable, settableObservable } from "./observable";
 import { annotatedPageContent, byteStream } from "./page_content";
 
 // Glic sends Live one screenshot per focused tab id, so a fixed id gives one picture per turn. A
@@ -45,11 +48,37 @@ interface HostSession {
   onClosePanel(): void;
 }
 
+interface FocusedTab {
+  tabId: string;
+  url: string;
+  title: string;
+  faviconUrl: string;
+  documentMimeType: string;
+  isMediaActive: boolean;
+}
+
+interface FocusedTabState {
+  hasFocus: { tabData: FocusedTab };
+}
+
+/**
+ * What the host hands a newer bridge. Glic holds the host it adopted and its subscriptions to two
+ * observables, and never adopts another, so those stay and only what is behind them is swapped.
+ */
+export const hostHandoverSchema = z.object({
+  adopted: z.custom<object>(value => typeof value === "object" && value !== null),
+  focusedTab: withMethods<SettableObservable<FocusedTabState>>(["get", "set", "subscribe"]),
+  captions: withMethods<SettableObservable<boolean>>(["get", "set", "subscribe"]),
+  nudges: z.number().int()
+});
+type HostHandover = z.infer<typeof hostHandoverSchema>;
+
 interface GlicHost {
   /** The object Glic's web client is initialized with. */
   host: object;
   /** Re-reads the screen and announces it as a new tab when the last nudge is old enough. */
   refreshScreen(now: number): void;
+  handOver(): HostHandover;
 }
 
 function resolved<T>(value: T) {
@@ -66,7 +95,7 @@ function toScreenshot(picture: Picture) {
   };
 }
 
-export function createGlicHost(session: HostSession) {
+export function createGlicHost({ session, handover }: { session: HostSession; handover: HostHandover | undefined }) {
   async function captureFrame() {
     if (!session.isActive()) {
       return null;
@@ -80,10 +109,10 @@ export function createGlicHost(session: HostSession) {
   let latestView: ScreenView | null = null;
 
   // Captions on: Glic's caption overlay is the only page-visible source of the spoken text.
-  const captionSetting = settableObservable(true);
+  const captionSetting = handover?.captions ?? settableObservable(true);
 
   /** How many times the shared screen was announced as a new tab; part of its tab id. */
-  let nudges = 0;
+  let nudges = handover?.nudges ?? 0;
   let lastNudge = 0;
 
   function focusedTab() {
@@ -103,7 +132,7 @@ export function createGlicHost(session: HostSession) {
       }
     };
   }
-  const focusedTabSetting = settableObservable(focusedTabState());
+  const focusedTabSetting = handover?.focusedTab ?? settableObservable(focusedTabState());
 
   /** Announces the screen under a new tab id, so Glic pulls a fresh frame of it. */
   function nudgeScreen(now: number) {
@@ -219,12 +248,21 @@ export function createGlicHost(session: HostSession) {
     }
   };
 
+  // The host Glic already adopted takes this bridge's methods; Glic calls them through it
+  const adopted = handover ? Object.assign(handover.adopted, host) : host;
+
   return {
-    host,
+    host: adopted,
     refreshScreen(now) {
       if (now - lastNudge >= SCREEN_NUDGE_MS) {
         void readThenNudge(now);
       }
-    }
+    },
+    handOver: () => ({
+      adopted,
+      focusedTab: focusedTabSetting,
+      captions: captionSetting,
+      nudges
+    })
   } satisfies GlicHost;
 }

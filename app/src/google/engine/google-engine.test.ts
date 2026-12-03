@@ -50,6 +50,7 @@ function setup() {
   };
   const engine = createGoogleEngine({
     host: {
+      isActive: true,
       onEvent(listener) {
         hostListeners.push(listener);
         return () => undefined;
@@ -257,7 +258,7 @@ describe("detours", () => {
 
   test("the same request is not handled twice", async () => {
     const { user, gemini, calls } = setup();
-    user("search the web for cats");
+    user("send me a link about cats");
     await advance(SETTLED_MS);
     gemini("I can't browse the internet", REFUSAL_INDEX);
     await advance(LONG_DETOUR_MS);

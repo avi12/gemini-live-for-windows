@@ -53,8 +53,13 @@ describe("apps", () => {
 describe("web", () => {
   test("recognizes a request for a link in English and Hebrew", () => {
     assert.equal(asksWeb("can you give me a link to that article"), true);
-    assert.equal(asksWeb("תחפש לי מתכון"), true);
+    assert.equal(asksWeb("תשלח לי קישור למתכון"), true);
     assert.equal(asksWeb("I linked it yesterday"), false);
+  });
+
+  test("leaves a plain search to Live", () => {
+    assert.equal(asksWeb("search online what the right thing to do is"), false);
+    assert.equal(asksWeb("תחפש לי מתכון"), false);
   });
 
   test("recognizes Gemini withholding a page", () => {
@@ -71,7 +76,7 @@ describe("classifyUtterance", () => {
       isOn: false
     });
     assert.deepEqual(classifyUtterance("add a meeting"), { kind: IntentKind.APP });
-    assert.deepEqual(classifyUtterance("search the web for cats"), { kind: IntentKind.WEB });
+    assert.deepEqual(classifyUtterance("send me a link about cats"), { kind: IntentKind.WEB });
     assert.equal(classifyUtterance("how are you"), undefined);
   });
 });

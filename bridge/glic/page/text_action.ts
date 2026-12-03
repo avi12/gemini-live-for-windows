@@ -1,4 +1,5 @@
 import type { AnswerLink } from "@/glic/glic_protocol";
+import { isAnchorElement } from "@/shared/dom_guards";
 import { collapseWhitespace } from "@/shared/text";
 
 // Google apps and web searches via a text turn. Live can't reach Calendar, Keep, Tasks or Gmail -
@@ -93,8 +94,7 @@ function lastReplyText() {
 function lastReplyLinks() {
   const links = new Map<string, AnswerLink>();
   for (const anchor of lastReply()?.querySelectorAll("a[href]") ?? []) {
-    const isNotNewWebLink =
-      !(anchor instanceof HTMLAnchorElement) || !WEB_LINK.test(anchor.href) || links.has(anchor.href);
+    const isNotNewWebLink = !isAnchorElement(anchor) || !WEB_LINK.test(anchor.href) || links.has(anchor.href);
     if (isNotNewWebLink) {
       continue;
     }

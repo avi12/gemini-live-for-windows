@@ -178,12 +178,23 @@ function bindActions({
     log
   });
 
+  // The document-start script set last, removed when another replaces it
+  const injected: { id: string | undefined } = { id: undefined };
+
   return {
     navigate: url => core.navigate(url),
     reload: () => core.reload(),
     postMessage: json => core.postWebMessageAsJson(json),
     async injectScript(code) {
-      await core.addScriptToExecuteOnDocumentCreatedAsync(code);
+      const id = await core.addScriptToExecuteOnDocumentCreatedAsync(code);
+      if (injected.id !== undefined) {
+        core.removeScriptToExecuteOnDocumentCreated(injected.id);
+      }
+
+      injected.id = id;
+    },
+    async runScript(code) {
+      await core.executeScriptAsync(code);
     },
     blockRequests(filter) {
       core.addWebResourceRequestedFilter(filter, bindings.resourceContext.All);

@@ -8,12 +8,15 @@
   "type": "module",
   "scripts": {
     "build": "tsrs --noEmit && node build.mjs",
-    "compile": "tsrs --noEmit"
+    "compile": "tsrs --noEmit",
+    "test": "node --test \"shared/**/*.test.ts\""
   },
   "dependencies": {
-    "@gemini-live/messaging": "workspace:*"
+    "@gemini-live/messaging": "workspace:*",
+    "@gemini-live/protocol": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "^24.10.0",
     "esbuild": "^0.28.2",
     "tsrs": "7.1.0-beta.tsrs4"
   }

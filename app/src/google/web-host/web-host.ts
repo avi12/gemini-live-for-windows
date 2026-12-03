@@ -1,7 +1,7 @@
 import { defineMessaging, type ProtocolMap } from "@gemini-live/messaging";
+import { isError } from "@gemini-live/protocol/zod-guard";
 
 import type { Logger } from "@/google/ports.ts";
-import { isError } from "@/lib/error-guards.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
 import { CrashVerdict, createCrashGuard } from "./guards/crash-guard.ts";
@@ -50,6 +50,8 @@ export interface WebHostOptions {
 interface CoreHolder {
   core: WebViewCore | undefined;
   building: Promise<void> | undefined;
+  // The bridge every new control gets: the one built in, until a dev rebuild swaps in another
+  bridgeScript: string;
 }
 
 type SwitchableChannel = ReturnType<typeof createSwitchableTransport>;
@@ -82,7 +84,7 @@ async function buildCore({
   // This WebView2 only ever adopts the rotations the browser makes; two writers would
   // invalidate each other's session
   next.blockRequests(ROTATE_COOKIES_FILTER);
-  await next.injectScript(options.bridgeScript);
+  await next.injectScript(holder.bridgeScript);
   holder.core = next;
   options.onCoreReady(next);
 }
@@ -157,7 +159,8 @@ export function createWebHost<TProtocolMap extends ProtocolMap>(options: WebHost
   });
   const holder: CoreHolder = {
     core: undefined,
-    building: undefined
+    building: undefined,
+    bridgeScript: options.bridgeScript
   };
 
   // Brings the engine up if it isn't: at warm-up, or when a use finds it down after a crash that
@@ -188,9 +191,24 @@ export function createWebHost<TProtocolMap extends ProtocolMap>(options: WebHost
     return holder.core;
   }
 
+  // Dev: a rebuilt bridge goes into the page loaded now, which undoes the old one and carries on
+  // from its state, so nothing reloads; later documents and rebuilt controls get it at their start
+  async function swapBridge(code: string) {
+    holder.bridgeScript = code;
+    const { core } = holder;
+    if (!core) {
+      return;
+    }
+
+    await core.injectScript(code);
+    await core.runScript(code);
+    options.log.write(`${options.name}: bridge swapped in`);
+  }
+
   return {
     messenger,
     ensureCore,
+    swapBridge,
     get core() {
       return holder.core;
     }

@@ -1,5 +1,6 @@
 // Glic's page as the bridge reads and presses it: every label and phrase we match on, and the
 // helpers that find them.
+import type { Installation } from "@/shared/installation";
 import { labelAndText } from "@/shared/text";
 
 /** Fragments of Glic's button aria-labels. */
@@ -87,17 +88,30 @@ export function isSignedOut() {
 }
 
 /** Never lets Glic see its hidden WebView as hidden, or it pauses Live. */
-export function keepPageVisible() {
+export function keepPageVisible(installation: Installation) {
   try {
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true,
-      get: () => "visible"
+    installation.define({
+      target: document,
+      key: "visibilityState",
+      descriptor: {
+        configurable: true,
+        get: () => "visible"
+      }
     });
-    Object.defineProperty(document, "hidden", {
-      configurable: true,
-      get: () => false
+    installation.define({
+      target: document,
+      key: "hidden",
+      descriptor: {
+        configurable: true,
+        get: () => false
+      }
     });
-    document.addEventListener("visibilitychange", event => event.stopImmediatePropagation(), true);
+    installation.listen<Event>({
+      target: document,
+      type: "visibilitychange",
+      listener: event => event.stopImmediatePropagation(),
+      options: true
+    });
   } catch {
     // Best effort: a page that froze these keeps its own visibility.
   }

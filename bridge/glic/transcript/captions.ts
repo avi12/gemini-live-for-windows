@@ -3,6 +3,7 @@
 // bridge relays each utterance's current full text keyed by index. Its labels are not trustworthy
 // (see live_wire.ts), which is why this only runs without the wire.
 import { Direction } from "@/glic/glic_protocol";
+import { isElement } from "@/shared/dom_guards";
 import { collapseWhitespace } from "@/shared/text";
 
 import type { Utterance } from "./transcript";
@@ -29,7 +30,7 @@ function captionsRoot() {
 
 /** The transcript direction a bold node stands for, or null for bold text. */
 function directionOf(node: Node) {
-  const isNotBoldElement = !(node instanceof Element) || node.tagName !== "B";
+  const isNotBoldElement = !isElement(node) || node.tagName !== "B";
   if (isNotBoldElement) {
     return null;
   }

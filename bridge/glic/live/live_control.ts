@@ -1,5 +1,7 @@
 // Live control: start, keep alive (auto-resume), stop, and the pause for a Google-apps text turn.
 // Glic runs Live itself; this presses its buttons and watches its page.
+import { z } from "@gemini-live/protocol/zod";
+
 import { ErrorMessage, State } from "@/glic/glic_protocol";
 import {
   Button,
@@ -11,9 +13,22 @@ import {
   RESUME_BUTTONS
 } from "@/glic/page/glic_page";
 import { openTextEditor } from "@/glic/page/text_action";
+import type { Installation } from "@/shared/installation";
 
 import type { AppReports } from "./app_reports";
 import { patchLiveTimeouts } from "./live_timeouts";
+
+/**
+ * What Live control hands a newer bridge: whether the user wants Live running and whether it was
+ * already up and watched, so the newer one watches it on instead of starting it over.
+ */
+export const liveHandoverSchema = z.object({
+  isSessionActive: z.boolean(),
+  isActionPending: z.boolean(),
+  isMonitoring: z.boolean(),
+  lastLive: z.number()
+});
+type LiveHandover = z.infer<typeof liveHandoverSchema>;
 
 const START_POLL_MS = 300;
 const MAX_START_TRIES = 100;
@@ -27,9 +42,6 @@ const MAX_RESUME_BACKOFF = 5;
 // only if Live is still broken this long after it last ran, have the host reload the page.
 const TRY_AGAIN_GAP_MS = 5000;
 const BROKEN_AFTER_MS = 15_000;
-// Live can hang without showing anything: the user's words are transcribed, the mic keeps
-// streaming, yet Gemini never answers. Pausing and resuming opens a fresh Live session.
-const NO_REPLY_MS = 12_000;
 // How long Live's tones may play after the user starts or ends it
 const TONE_WINDOW_MS = 4000;
 
@@ -42,7 +54,7 @@ interface LiveParts {
   pumpCaptions: () => void;
   wire: {
     reset(): void;
-    unansweredSince(): number | null;
+    overdueAt(): number | null;
   };
   transcript: { reset(): void };
   /** Offers Glic our host once more. */
@@ -50,6 +62,8 @@ interface LiveParts {
   tones: { allowFor(milliseconds: number): void };
   /** The stale-session page was seen and reported; nothing will start until a reload. */
   isUnavailableReported: () => boolean;
+  installation: Installation;
+  handover: LiveHandover | undefined;
 }
 
 export function createLiveControl({
@@ -60,24 +74,30 @@ export function createLiveControl({
   transcript,
   tryBootstrap,
   tones,
-  isUnavailableReported
+  isUnavailableReported,
+  installation,
+  handover
 }: LiveParts) {
   /** The user wants Live running; screen frames flow only while it does. */
   let isSessionActive = false;
   let lastResume = 0;
   let resumeTries = 0;
   /** When Live was last seen running. */
-  let lastLive = 0;
+  let lastLive = handover?.lastLive ?? 0;
   let lastTryAgain = 0;
-  /** The unanswered words Live was last restarted for, so each restarts it once. */
+  /** The missed deadline Live was last restarted for, so each restarts it once. */
   let restartedFor: number | null = null;
   /** Live breaking was reported; the host reloads us, so say it once. */
   let isBrokenReported = false;
   let isConsentAccepted = false;
   /** A text turn paused Live, and the next start only resumes it. */
-  let isActionPending = false;
+  let isActionPending = handover?.isActionPending ?? false;
   let monitorTimer: ReturnType<typeof setInterval> | undefined;
   let startTimer: ReturnType<typeof setInterval> | undefined;
+  installation.onDispose(() => {
+    clearInterval(startTimer);
+    clearInterval(monitorTimer);
+  });
 
   function resume(now: number) {
     if (now - lastResume < RESUME_GAP_MS * Math.min(resumeTries + 1, MAX_RESUME_BACKOFF)) {
@@ -98,15 +118,15 @@ export function createLiveControl({
     reports.state(State.LISTENING);
   }
 
-  /** Gemini left the user's words unanswered too long: pause Live, which the monitor resumes. */
+  /** Gemini's answer is overdue: pause Live, which the monitor resumes. */
   function restartIfUnanswered(now: number) {
-    const since = wire.unansweredSince();
-    const isRestartUnneeded = since === null || since === restartedFor || now - since < NO_REPLY_MS;
+    const deadline = wire.overdueAt();
+    const isRestartUnneeded = deadline === null || deadline === restartedFor || now < deadline;
     if (isRestartUnneeded) {
       return false;
     }
 
-    restartedFor = since;
+    restartedFor = deadline;
     return clickButton(Button.PAUSE_LIVE);
   }
 
@@ -237,9 +257,34 @@ export function createLiveControl({
     reports.state(State.IDLE);
   }
 
+  /** Carries on with the session an older bridge ran: watches Live on if it was up, else starts it. */
+  function carryOn(previous: LiveHandover) {
+    if (!previous.isSessionActive) {
+      return;
+    }
+
+    if (!previous.isMonitoring) {
+      start();
+      return;
+    }
+
+    isSessionActive = true;
+    beginMonitor();
+  }
+
+  if (handover) {
+    carryOn(handover);
+  }
+
   return {
     /** Whether the user wants Live running. */
     isActive: () => isSessionActive,
+    handOver: () => ({
+      isSessionActive,
+      isActionPending,
+      isMonitoring: monitorTimer !== undefined,
+      lastLive
+    }),
     /** Restarts a running Live, which reopens the microphone. */
     reopenMic() {
       if (!isSessionActive) {

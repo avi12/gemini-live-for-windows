@@ -4,6 +4,9 @@
 // rewrite those flags before Live first reads them. Flag objects keep their numeric key across
 // releases while their minified names change, so find them by key in the shared namespace.
 
+import { z } from "@gemini-live/protocol/zod";
+import { createGuard } from "@gemini-live/protocol/zod-guard";
+
 const DAY_S = 24 * 60 * 60;
 const DAY_MS = DAY_S * 1000;
 const LIVE_TIMEOUT_FLAGS: Record<string, number> = {
@@ -13,22 +16,26 @@ const LIVE_TIMEOUT_FLAGS: Record<string, number> = {
   45677155: DAY_MS // privacy cap, ms
 };
 
-/** One of Glic's client flags (BardChatUi); we only rewrite the two members the flag service reads. */
-interface ClientFlag {
-  key?: string;
-  defaultValue?: number;
-  ctor?: (raw: unknown) => number;
-}
-
 declare global {
   interface Window {
     default_BardChatUi?: Record<string, unknown>;
   }
 }
 
-/** A member of Glic's flag namespace that may be a flag: any object, since every member is optional. */
-function isClientFlag(value: unknown): value is ClientFlag {
-  return typeof value === "object" && value !== null;
+/** One of Glic's client flags (BardChatUi), told apart by its numeric key. */
+const isClientFlag = createGuard(z.object({ key: z.string() }));
+
+/**
+ * Makes a flag answer `value` whatever the server sent. The flag service reads a value through one
+ * of the flag class's own methods, under a minified name that changes, so each of them is shadowed;
+ * defaultValue and ctor cover the plain-object flags of earlier releases.
+ */
+function pinFlag({ flag, value }: { flag: object; value: number }) {
+  const prototype: object = Object.getPrototypeOf(flag);
+  const isPlainObject = prototype === Object.prototype;
+  const methods = isPlainObject ? [] : Object.getOwnPropertyNames(prototype).filter(name => name !== "constructor");
+  const readers = ["ctor", ...methods].map(name => [name, () => value]);
+  Object.assign(flag, Object.fromEntries(readers), { defaultValue: value });
 }
 
 let hasPatchedTimeouts = false;
@@ -50,18 +57,15 @@ export function patchLiveTimeouts() {
       continue;
     }
 
-    if (!flag.key) {
-      continue;
-    }
-
     const value = LIVE_TIMEOUT_FLAGS[flag.key];
     if (value === undefined) {
       continue;
     }
 
-    // The flag service returns defaultValue when the server sent no value, else ctor(raw).
-    flag.defaultValue = value;
-    flag.ctor = () => value;
+    pinFlag({
+      flag,
+      value
+    });
     found++;
   }
   hasPatchedTimeouts = found === Object.keys(LIVE_TIMEOUT_FLAGS).length;

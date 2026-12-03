@@ -1,6 +1,10 @@
 // The bootstrap that hands Glic our host. Chrome normally passes it over a chrome://glic-origin
 // handshake a webview cannot forge, so we pre-define internalAutoGlicBoot and replay Glic's own
 // message listener with a synthetic chrome://glic event (it needs a non-null source).
+import { z } from "@gemini-live/protocol/zod";
+
+import type { Installation } from "@/shared/installation";
+
 import { PANEL_STATE } from "./glic_api";
 import { notify } from "./observable";
 
@@ -26,12 +30,50 @@ interface BootEvents {
   onFailed(): void;
 }
 
+/** What the bootstrap hands a newer bridge: whether Glic adopted the host, else its listeners so far. */
+export const bootHandoverSchema = z.object({
+  isBooted: z.boolean(),
+  handlers: z.array(z.custom<EventListener>(value => typeof value === "function"))
+});
+type BootHandover = z.infer<typeof bootHandoverSchema>;
+
+/** Records the message listeners Glic adds to the window, the ones the bootstrap replays. */
+function collectMessageHandlers({ installation, handlers }: { installation: Installation; handlers: EventListener[] }) {
+  const originalAddEventListener = EventTarget.prototype.addEventListener.bind(window);
+  installation.define({
+    target: window,
+    key: "addEventListener",
+    descriptor: {
+      configurable: true,
+      writable: true,
+      value(type: string, listener: EventListenerOrEventListenerObject, options?: AddEventListenerOptions | boolean) {
+        if (type === "message" && typeof listener === "function") {
+          handlers.push(listener);
+        }
+
+        originalAddEventListener(type, listener, options);
+      }
+    }
+  });
+}
+
 /**
- * Offers `host` to Glic until it adopts it, polling for a while from now; the returned function
- * offers it once more (a no-op once booted).
+ * Offers `host` to Glic until it adopts it, polling for a while from now; the returned `tryBootstrap`
+ * offers it once more (a no-op once booted). A host Glic already adopted is never offered again.
  */
-export function installBootstrap({ host, events }: { host: object; events: BootEvents }) {
-  let isBooted = false;
+export function installBootstrap({
+  installation,
+  host,
+  events,
+  handover
+}: {
+  installation: Installation;
+  host: object;
+  events: BootEvents;
+  handover: BootHandover | undefined;
+}) {
+  let isBooted = handover?.isBooted ?? false;
+  const bootstrapHandlers: EventListener[] = [...(handover?.handlers ?? [])];
 
   const registry = {
     registerWebClient(webClient: WebClient) {
@@ -51,21 +93,16 @@ export function installBootstrap({ host, events }: { host: object; events: BootE
         });
     }
   };
-  window.internalAutoGlicBoot = () => registry;
-
-  const bootstrapHandlers: EventListener[] = [];
-  const originalAddEventListener = EventTarget.prototype.addEventListener.bind(window);
-  Object.defineProperty(window, "addEventListener", {
-    configurable: true,
-    writable: true,
-    value(type: string, listener: EventListenerOrEventListenerObject, options?: AddEventListenerOptions | boolean) {
-      if (type === "message" && typeof listener === "function") {
-        bootstrapHandlers.push(listener);
-      }
-
-      originalAddEventListener(type, listener, options);
-    }
+  installation.replace({
+    target: window,
+    key: "internalAutoGlicBoot",
+    value: () => registry
   });
+  collectMessageHandlers({
+    installation,
+    handlers: bootstrapHandlers
+  });
+
   const bootstrapEvent = new MessageEvent("message", {
     origin: "chrome://glic",
     source: window,
@@ -88,20 +125,31 @@ export function installBootstrap({ host, events }: { host: object; events: BootE
     }
   }
 
-  let bootTries = 0;
-  const bootTimer = setInterval(() => {
-    tryBootstrap();
-    const shouldRetryBoot = !isBooted && ++bootTries <= MAX_BOOT_TRIES;
-    if (shouldRetryBoot) {
-      return;
-    }
+  if (!isBooted) {
+    let bootTries = 0;
+    const polling = installation.repeat({
+      milliseconds: BOOT_POLL_MS,
+      callback() {
+        tryBootstrap();
+        const shouldRetryBoot = !isBooted && ++bootTries <= MAX_BOOT_TRIES;
+        if (shouldRetryBoot) {
+          return;
+        }
 
-    clearInterval(bootTimer);
+        polling.stop();
 
-    if (!isBooted) {
-      events.onFailed();
-    }
-  }, BOOT_POLL_MS);
+        if (!isBooted) {
+          events.onFailed();
+        }
+      }
+    });
+  }
 
-  return tryBootstrap;
+  return {
+    tryBootstrap,
+    handOver: () => ({
+      isBooted,
+      handlers: bootstrapHandlers
+    })
+  };
 }

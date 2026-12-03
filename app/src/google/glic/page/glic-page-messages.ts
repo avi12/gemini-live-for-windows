@@ -7,12 +7,23 @@ import type { GlicWebHost } from "@/google/glic/glic-web-host.ts";
 import type { GlicSession } from "@/google/glic/session/glic-session.ts";
 import type { Logger } from "@/google/ports.ts";
 import { Direction, GlicMessage, glicStateSchema, transcriptLineSchema } from "@/google/protocols/glic.ts";
+import type { SessionSource } from "@/google/session/session-link.ts";
 import type { SharedView } from "@/google/shared-view.ts";
 import type { createEmitter } from "@/lib/emitter.ts";
 
 import { createGlicRecovery } from "./glic-recovery.ts";
 
-function onBooted({ state, commands, log }: { state: GlicState; commands: GlicCommands; log: Logger }) {
+function onBooted({
+  state,
+  commands,
+  link,
+  log
+}: {
+  state: GlicState;
+  commands: GlicCommands;
+  link: SessionSource;
+  log: Logger;
+}) {
   state.isBooted = true;
   log.write("glic: host adopted");
 
@@ -21,7 +32,7 @@ function onBooted({ state, commands, log }: { state: GlicState; commands: GlicCo
     void commands.sendMic(state.microphoneId);
   }
 
-  const isStartable = state.isActive && !state.isUnavailable;
+  const isStartable = state.isActive && !state.isUnavailable && !link.isInSeveralBrowsers;
   if (isStartable) {
     void commands.sendStart();
   }
@@ -36,6 +47,7 @@ export function registerGlicPageMessages({
   session,
   events,
   view,
+  link,
   log,
   now
 }: {
@@ -43,6 +55,7 @@ export function registerGlicPageMessages({
   webHost: GlicWebHost;
   commands: GlicCommands;
   session: GlicSession;
+  link: SessionSource;
   events: ReturnType<typeof createEmitter<GlicHostEvent>>;
   view: SharedView;
   log: Logger;
@@ -62,6 +75,7 @@ export function registerGlicPageMessages({
     onBooted({
       state,
       commands,
+      link,
       log
     })
   );
