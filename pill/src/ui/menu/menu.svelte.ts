@@ -9,8 +9,12 @@ import { menuSurfaceOf, restoreMenuSurface, startMenuExit } from "./menu-exit.ts
 // A menu closed by choosing an item goes at once, as Windows' own menus do: fading and sinking away
 // after a click made it feel as if the click had not landed. Dismissed (a click elsewhere, Escape),
 // it leaves with the exit motion.
+//
+// A windowed flyout that is opened again takes its clicks away from where it draws (rows off by one
+// or more), so each caller keys its flyout on `generation` and every opening gets a new one.
 export function menuOf() {
   const flyout = elementRef<Flyout | MenuFlyout>();
+  let generation = $state(0);
   let isLeaving = false;
   let leaving: CompositionVisual | null = null;
   let isChosen = false;
@@ -66,6 +70,7 @@ export function menuOf() {
     isLeaving = false;
     isChosen = false;
     forgetChoices();
+    generation += 1;
 
     const visual = leaving;
     const isIdle = visual === null;
@@ -78,6 +83,9 @@ export function menuOf() {
   }
 
   return {
+    get generation() {
+      return generation;
+    },
     props: {
       placement: "Top" as const,
       shouldConstrainToRootBounds: false,

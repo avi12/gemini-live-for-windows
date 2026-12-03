@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { menuOf } from "./menu.ts";
+  import { menuOf } from "./menu.svelte.ts";
   import { describeDisplay } from "@/lib/display/display-labels.ts";
   import { previewOf, setPreviewsOpen, syncPreviews } from "@/lib/display/display-previews.svelte.ts";
   import { pillPreview, sendAction, view } from "@/lib/view.svelte.ts";
@@ -42,28 +42,30 @@
   </stack-panel>
 {/snippet}
 
-<Flyout
-  {@attach menu.attach}
-  onclosed={menu.props.onclosed}
-  onclosing={menu.props.onclosing}
-  placement={menu.props.placement}
-  shouldConstrainToRootBounds={menu.props.shouldConstrainToRootBounds}
-  bind:open={() => isOpen, setOpen}
->
-  <stack-panel class="picker">
-    {#each view.displays as display (display.id)}
-      {#if view.sharedDisplay === display.id}
-        <Button class="option live-display-shared" onclick={() => share(display.id)}>
-          {@render tile(display)}
-        </Button>
-      {:else}
-        <Button class="option" onclick={() => share(display.id)}>
-          {@render tile(display)}
-        </Button>
-      {/if}
-    {/each}
-  </stack-panel>
-</Flyout>
+{#key menu.generation}
+  <Flyout
+    {@attach menu.attach}
+    onclosed={menu.props.onclosed}
+    onclosing={menu.props.onclosing}
+    placement={menu.props.placement}
+    shouldConstrainToRootBounds={menu.props.shouldConstrainToRootBounds}
+    bind:open={() => isOpen, setOpen}
+  >
+    <stack-panel class="picker">
+      {#each view.displays as display (display.id)}
+        {#if view.sharedDisplay === display.id}
+          <Button class="option live-display-shared" onclick={() => share(display.id)}>
+            {@render tile(display)}
+          </Button>
+        {:else}
+          <Button class="option" onclick={() => share(display.id)}>
+            {@render tile(display)}
+          </Button>
+        {/if}
+      {/each}
+    </stack-panel>
+  </Flyout>
+{/key}
 
 <style>
   .picker {
