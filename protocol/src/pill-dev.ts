@@ -1,7 +1,7 @@
 import fileSystem from "node:fs";
-import operatingSystem from "node:os";
 import path from "node:path";
 
+import { appDataDir } from "./app-data.ts";
 import { createGuard } from "./zod-guard.ts";
 import { z } from "./zod.ts";
 
@@ -11,7 +11,6 @@ import { z } from "./zod.ts";
 // the file's name and shape one for one.
 
 export const PILL_DEV_MARKER_FILE = "dev.json";
-const APP_DATA_FOLDER = "GeminiLive";
 
 const PROCESS_DENIED_CODE = "EPERM";
 
@@ -35,8 +34,7 @@ export function isProcessRunning(processId: number) {
 }
 
 export function pillDevMarkerPath({ env = process.env }: { env?: NodeJS.ProcessEnv } = {}) {
-  const base = env["LOCALAPPDATA"] ?? path.join(operatingSystem.homedir(), "AppData", "Local");
-  return path.join(base, APP_DATA_FOLDER, PILL_DEV_MARKER_FILE);
+  return path.join(appDataDir({ env }), PILL_DEV_MARKER_FILE);
 }
 
 function parseMarker(text: string) {

@@ -1,5 +1,6 @@
+import { isError } from "@gemini-live/protocol/zod-guard";
+
 import { log } from "@/core/log/log.ts";
-import { isError } from "@/lib/error-guards.ts";
 
 const UNHANDLED_EXCEPTION_EVENT = "uncaughtException";
 const UNHANDLED_REJECTION_EVENT = "unhandledRejection";

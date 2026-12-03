@@ -12,6 +12,7 @@
     "compile": "tsrs --noEmit"
   },
   "dependencies": {
+    "@gemini-live/protocol": "workspace:*",
     "@webext-core/messaging": "^4.0.2"
   },
   "devDependencies": {

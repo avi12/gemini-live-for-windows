@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { BlockKind } from "@/google/protocols/glic.ts";
 import type { OcrLine } from "@/media/ocr/ocr-geometry.ts";
 
 import { buildScreenView, MAX_HEADING_CHARS, MAX_SCREEN_TEXT_CHARS } from "./screen-text-blocks.ts";
@@ -47,11 +48,11 @@ describe("screen view", () => {
     assert.equal(view?.app, "Notepad");
     assert.deepEqual(view?.blocks, [
       {
-        kind: "paragraph",
+        kind: BlockKind.PARAGRAPH,
         text: "first line"
       },
       {
-        kind: "paragraph",
+        kind: BlockKind.PARAGRAPH,
         text: "second line"
       }
     ]);
@@ -69,7 +70,7 @@ describe("screen view", () => {
     ]);
     assert.deepEqual(
       view?.blocks.map(block => block.kind),
-      ["heading", "paragraph", "paragraph", "paragraph"]
+      [BlockKind.HEADING, BlockKind.PARAGRAPH, BlockKind.PARAGRAPH, BlockKind.PARAGRAPH]
     );
   });
 
@@ -83,13 +84,13 @@ describe("screen view", () => {
       line({ text: "a" }),
       line({ text: "b" })
     ]);
-    assert.equal(view?.blocks[0]?.kind, "paragraph");
+    assert.equal(view?.blocks[0]?.kind, BlockKind.PARAGRAPH);
   });
 
   it("calls nothing a heading when all lines are the same size, or there is one line", () => {
     const same = viewOf([line({ text: "a" }), line({ text: "b" })]);
-    assert.ok(same?.blocks.every(block => block.kind === "paragraph"));
-    assert.equal(viewOf([line({ text: "alone" })])?.blocks[0]?.kind, "paragraph");
+    assert.ok(same?.blocks.every(block => block.kind === BlockKind.PARAGRAPH));
+    assert.equal(viewOf([line({ text: "alone" })])?.blocks[0]?.kind, BlockKind.PARAGRAPH);
   });
 
   it("collapses whitespace and drops repeated lines", () => {

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { GlowMode } from "@gemini-live/protocol/view";
+import { BREATHING_GLOW, GlowMode, REST_GLOW } from "@gemini-live/protocol/view";
 
-import { BREATHING_GLOW, followGlow, REST_GLOW } from "@/pill/glow/glow-state.ts";
+import { followGlow } from "@/pill/glow/glow-state.ts";
 
 describe("glow", () => {
   it("rests and breathes with no level", () => {

@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 
-import { dataDir } from "@/lib/paths.ts";
+import { appDataDir } from "@gemini-live/protocol/app-data";
 
 const LOG_FILE = "log.txt";
 const DEBUG_FLAG_FILE = "debug.flag";
@@ -53,7 +53,7 @@ let shared: ReturnType<typeof createLog> | undefined;
 
 function sharedLog() {
   shared ??= createLog({
-    dir: dataDir(),
+    dir: appDataDir(),
     now: () => new Date()
   });
   return shared;
@@ -65,7 +65,7 @@ export const log = {
   },
   get isDebugging() {
     return isDebugging({
-      dir: dataDir(),
+      dir: appDataDir(),
       env: process.env
     });
   }

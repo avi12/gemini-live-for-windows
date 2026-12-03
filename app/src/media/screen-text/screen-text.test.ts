@@ -5,6 +5,7 @@ import { TextBlockKind } from "winui-svelte/automation";
 import type { WindowText } from "winui-svelte/automation";
 
 import type { Monitor } from "@/contracts/monitor.ts";
+import { BlockKind } from "@/google/protocols/glic.ts";
 import type { OcrLine } from "@/media/ocr/ocr-geometry.ts";
 import { ScreenDetail } from "@/media/screen/capture-geometry.ts";
 
@@ -87,7 +88,7 @@ describe("OCR screen text reader", () => {
     assert.equal(view?.app, "msedge");
     assert.deepEqual(view?.blocks, [
       {
-        kind: "paragraph",
+        kind: BlockKind.PARAGRAPH,
         text: "Hello"
       }
     ]);
@@ -216,11 +217,11 @@ describe("UI Automation screen text reader", () => {
       app: "msedge",
       blocks: [
         {
-          kind: "heading",
+          kind: BlockKind.HEADING,
           text: "Big news"
         },
         {
-          kind: "paragraph",
+          kind: BlockKind.PARAGRAPH,
           text: "The exact words."
         }
       ],
@@ -258,7 +259,7 @@ describe("UI Automation screen text reader", () => {
       const view = await reader.read(MONITOR);
       assert.deepEqual(view?.blocks, [
         {
-          kind: "paragraph",
+          kind: BlockKind.PARAGRAPH,
           text: "Hello"
         }
       ]);

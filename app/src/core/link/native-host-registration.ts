@@ -1,6 +1,4 @@
-import { execFile } from "node:child_process";
 import path from "node:path";
-import { promisify } from "node:util";
 
 import { EXTENSION_ORIGIN, type LinkInfo, NATIVE_HOST_NAME } from "@gemini-live/protocol/link";
 
@@ -8,10 +6,9 @@ import { log } from "@/core/log/log.ts";
 import { writeFileAtomic } from "@/lib/atomic-file.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import { browserDir } from "@/lib/paths.ts";
+import { runRegExe } from "@/lib/windows-commands.ts";
 
 import { writeLinkFile } from "./link-file.ts";
-
-const execFileAsync = promisify(execFile);
 
 // The browsers' manifest key, snake_case on the wire
 export const ORIGINS_KEY = "allowed_origins";
@@ -32,7 +29,7 @@ export const BROWSER_KEYS = [
 export type SetDefaultValue = (command: SetDefaultValueCommand) => Promise<void>;
 
 async function setDefaultValueWithRegExe({ key, value }: Parameters<SetDefaultValue>[0]) {
-  await execFileAsync("reg.exe", ["add", key, "/ve", "/t", "REG_SZ", "/d", value, "/f"], { windowsHide: true });
+  await runRegExe(["add", key, "/ve", "/t", "REG_SZ", "/d", value, "/f"]);
 }
 
 // Packaged, a browser can't start an exe inside the package folder, so the host goes through the

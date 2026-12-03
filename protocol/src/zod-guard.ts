@@ -8,6 +8,8 @@ export function createGuard<Schema extends z.ZodType>(schema: Schema) {
   return (value: unknown): value is z.infer<Schema> => schema.safeParse(value).success;
 }
 
+export const isError = createGuard(z.instanceof(Error));
+
 /** A method called for its effect, with no arguments; zod checks only that it is a function */
 export const VOID_METHOD_SCHEMA = z.function({
   input: [],

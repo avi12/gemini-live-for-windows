@@ -1,16 +1,16 @@
 import fileSystem from "node:fs/promises";
 import path from "node:path";
 
+import { appDataDir } from "@gemini-live/protocol/app-data";
 import { type LinkInfo, linkInfoSchema } from "@gemini-live/protocol/link";
 
 import { isInstanceRunning } from "@/core/instance/instance.ts";
 import { writeFileAtomic } from "@/lib/atomic-file.ts";
-import { dataDir } from "@/lib/paths.ts";
 
 const LINK_FILE = "link.json";
 
 function linkFilePath() {
-  return path.join(dataDir(), LINK_FILE);
+  return path.join(appDataDir(), LINK_FILE);
 }
 
 // Where this run of the app publishes its session link for the native host to hand the extension

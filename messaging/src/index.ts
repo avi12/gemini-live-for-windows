@@ -9,6 +9,8 @@
 // signatures use the library's own public types. The app's side is Messenger in
 // src/GeminiLive/Messaging.cs, speaking the same envelopes.
 
+import { z } from "@gemini-live/protocol/zod";
+import { createGuard, isError } from "@gemini-live/protocol/zod-guard";
 import type { GetDataType, GetReturnType, MaybePromise, Message, RemoveListenerCallback } from "@webext-core/messaging";
 
 /**
@@ -52,41 +54,27 @@ interface MessagingConfig {
   timeoutMs: number;
 }
 
-// The two envelopes, shared with Messenger.cs: a request, and the reply to one. Checked by hand
-// rather than with zod, which would otherwise ride along in every page bridge's bundle.
-interface Request {
-  id: number;
-  type: string;
-  data: unknown;
-  timestamp: number;
-}
+// The two envelopes, shared with Messenger.cs: a request, and the reply to one
+const isRequest = createGuard(
+  z.looseObject({
+    id: z.number(),
+    type: z.string(),
+    data: z.unknown().optional(),
+    timestamp: z.number()
+  })
+);
 
-interface Reply {
-  replyTo: number;
-  res?: unknown;
-  err?: string | null;
-}
+const isReply = createGuard(
+  z.looseObject({
+    replyTo: z.number(),
+    res: z.unknown().optional(),
+    err: z.string().nullish()
+  })
+);
 
-function isRecord(value: unknown): value is Partial<Request> & Partial<Reply> {
-  return typeof value === "object" && value !== null;
-}
-
-function isRequest(value: unknown): value is Request {
-  return (
-    isRecord(value) &&
-    typeof value.id === "number" &&
-    typeof value.type === "string" &&
-    typeof value.timestamp === "number"
-  );
-}
-
-function isReply(value: unknown): value is Reply {
-  return (
-    isRecord(value) &&
-    typeof value.replyTo === "number" &&
-    (value.err === undefined || value.err === null || typeof value.err === "string")
-  );
-}
+type GuardedBy<TGuard> = TGuard extends ((value: unknown) => value is infer TValue) ? TValue : never;
+type Request = GuardedBy<typeof isRequest>;
+type Reply = GuardedBy<typeof isReply>;
 
 /** Messages to and from the other end of `transport`, typed by `TProtocolMap`. */
 export function defineMessaging<TProtocolMap extends ProtocolMap>(transport: Transport, config: MessagingConfig) {
@@ -127,7 +115,7 @@ export function defineMessaging<TProtocolMap extends ProtocolMap>(transport: Tra
     } catch (error) {
       transport.post({
         replyTo: request.id,
-        err: error instanceof Error ? error.message : String(error)
+        err: isError(error) ? error.message : String(error)
       });
     }
   }
