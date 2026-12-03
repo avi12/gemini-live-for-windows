@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { PillActionKind } from "@gemini-live/protocol/view";
+import { CameraProblem, PillActionKind } from "@gemini-live/protocol/view";
 
 import { EngineKind } from "@/contracts/live-engine.ts";
 import { started } from "@/pill/testing/expected-view.ts";
@@ -32,6 +32,68 @@ describe("the camera", () => {
     });
     await settle();
     assert.equal(pill.controller.view()?.isCameraShared, false);
+  });
+
+  it("says camera access is off when Windows denies it, opens its settings, and closes the note", async () => {
+    const pill = await started();
+    const fake = pill.engines.at(-1);
+    assert.ok(fake);
+    fake.cameraControl.isOpenable = false;
+    pill.world.isCameraAccessDenied = true;
+    await pill.controller.apply({
+      kind: PillActionKind.SET_CAMERA,
+      isOn: true
+    });
+    await settle();
+    assert.equal(pill.controller.view()?.isCameraShared, false);
+    assert.deepEqual(pill.controller.view()?.cameraProblem, {
+      kind: CameraProblem.ACCESS_DENIED,
+      appName: null
+    });
+    await pill.controller.apply({ kind: PillActionKind.OPEN_CAMERA_SETTINGS });
+    assert.equal(pill.calls.at(-1), "openCameraSettings");
+    await pill.controller.apply({ kind: PillActionKind.CLOSE_CAMERA_PROBLEM });
+    assert.equal(pill.controller.view()?.cameraProblem, null);
+  });
+
+  it("says the camera is unavailable when it fails with access on, and clears it once it works", async () => {
+    const pill = await started();
+    const fake = pill.engines.at(-1);
+    assert.ok(fake);
+    fake.cameraControl.isOpenable = false;
+    await pill.controller.apply({
+      kind: PillActionKind.SET_CAMERA,
+      isOn: true
+    });
+    await settle();
+    assert.deepEqual(pill.controller.view()?.cameraProblem, {
+      kind: CameraProblem.UNAVAILABLE,
+      appName: null
+    });
+    fake.cameraControl.isOpenable = true;
+    await pill.controller.apply({
+      kind: PillActionKind.SET_CAMERA,
+      isOn: true
+    });
+    await settle();
+    assert.equal(pill.controller.view()?.cameraProblem, null);
+  });
+
+  it("names the app using the camera when Windows' record shows one", async () => {
+    const pill = await started();
+    const fake = pill.engines.at(-1);
+    assert.ok(fake);
+    fake.cameraControl.isOpenable = false;
+    pill.world.cameraUsers = ["AutoDarkModeSvc"];
+    await pill.controller.apply({
+      kind: PillActionKind.SET_CAMERA,
+      isOn: true
+    });
+    await settle();
+    assert.deepEqual(pill.controller.view()?.cameraProblem, {
+      kind: CameraProblem.IN_USE,
+      appName: "AutoDarkModeSvc"
+    });
   });
 
   it("leaves the camera alone on the API key engine, and logs why", async () => {

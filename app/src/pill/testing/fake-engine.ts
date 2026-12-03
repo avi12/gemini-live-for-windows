@@ -60,6 +60,8 @@ export function createFakeEngine({
 }) {
   const listeners = new Set<LiveEventListener>();
   const startControl = createFakeStartControl();
+  // Whether the camera opens, for a test to stage a refused one
+  const cameraControl = { isOpenable: true };
   const calls = {
     started: 0,
     disposed: 0
@@ -82,7 +84,13 @@ export function createFakeEngine({
       listeners,
       extensionListeners
     }),
+    // A camera that won't open (access denied, unplugged) leaves the screen shared, as the real one does
     useCamera(isOn) {
+      const isRefused = isOn && !cameraControl.isOpenable;
+      if (isRefused) {
+        return Promise.resolve(false);
+      }
+
       isCameraShared = isOn;
       return Promise.resolve(true);
     },
@@ -104,6 +112,7 @@ export function createFakeEngine({
     engine,
     calls,
     startControl,
+    cameraControl,
     emit(event: LiveEvent) {
       for (const listener of listeners) {
         listener(event);

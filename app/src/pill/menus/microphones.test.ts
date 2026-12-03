@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { PillActionKind } from "@gemini-live/protocol/view";
 
+import { PeripheralKind } from "@/contracts/peripheral.ts";
 import { started } from "@/pill/testing/expected-view.ts";
 import { DESK } from "@/pill/testing/fake-deps.ts";
 import { settle } from "@/pill/testing/fake-pill.ts";
@@ -12,6 +13,23 @@ describe("the microphone menu", () => {
     const pill = await started();
     pill.world.microphones = [DESK];
     await pill.controller.apply({ kind: PillActionKind.REFRESH_MICROPHONES });
+    await settle();
+    assert.deepEqual(pill.controller.view()?.microphones, [DESK]);
+  });
+
+  it("lists them again when a microphone is plugged in or out, but not for a speaker", async () => {
+    const pill = await started();
+    pill.world.microphones = [DESK];
+    for (const listener of pill.listeners.peripherals) {
+      listener(PeripheralKind.SPEAKER);
+    }
+
+    await settle();
+    assert.notDeepEqual(pill.controller.view()?.microphones, [DESK]);
+    for (const listener of pill.listeners.peripherals) {
+      listener(PeripheralKind.MICROPHONE);
+    }
+
     await settle();
     assert.deepEqual(pill.controller.view()?.microphones, [DESK]);
   });

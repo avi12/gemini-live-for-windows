@@ -1,4 +1,4 @@
-import { PillActionKind } from "@gemini-live/protocol/view";
+import { CameraProblem, PillActionKind } from "@gemini-live/protocol/view";
 import type { PillAction } from "@gemini-live/protocol/view";
 
 import { EngineKind } from "@/contracts/live-engine.ts";
@@ -27,7 +27,31 @@ async function setCamera({ context, isOn }: { context: PillContext; isOn: boolea
     return;
   }
 
-  await conversation.useCamera(isOn);
+  // A camera that would not open leaves the screen shared, and says why in the card
+  const isSwitched = await conversation.useCamera(isOn);
+  state.cameraProblem = isSwitched ? null : await problemOfCamera(context);
+  context.changed();
+}
+
+// Access off comes first (nothing else matters then); with access on, another app using the camera is
+// the likely cause, named when Windows' record says which
+async function problemOfCamera({ deps }: PillContext) {
+  if (deps.cameraAccess.isDenied()) {
+    return {
+      kind: CameraProblem.ACCESS_DENIED,
+      appName: null
+    };
+  }
+
+  const [user] = await deps.cameraAccess.usersNow();
+  return {
+    kind: user === undefined ? CameraProblem.UNAVAILABLE : CameraProblem.IN_USE,
+    appName: user ?? null
+  };
+}
+
+function closeCameraProblem(context: PillContext) {
+  context.state.cameraProblem = null;
   context.changed();
 }
 
@@ -63,6 +87,12 @@ export async function applyConversationAction({ context, action }: { context: Pi
         }),
         name: "switching the camera"
       });
+      return true;
+    case PillActionKind.OPEN_CAMERA_SETTINGS:
+      context.deps.cameraAccess.openSettings();
+      return true;
+    case PillActionKind.CLOSE_CAMERA_PROBLEM:
+      closeCameraProblem(context);
       return true;
     case PillActionKind.SET_ENGINE:
       runInBackground({

@@ -90,7 +90,9 @@ async function openReader(cameraId: string | undefined) {
   const capture = new MediaCapture();
   const settings = new MediaCaptureInitializationSettings();
   settings.sourceGroup = group;
-  settings.sharingMode = MediaCaptureSharingMode.ExclusiveControl;
+  // Read alongside another app that uses the camera (Windows Auto Dark samples it), rather than demand
+  // it alone and fail while that app holds it; frames are only read, never the camera's settings changed
+  settings.sharingMode = MediaCaptureSharingMode.SharedReadOnly;
   settings.memoryPreference = MediaCaptureMemoryPreference.Cpu;
   settings.streamingCaptureMode = StreamingCaptureMode.Video;
   await capture.initializeAsync(settings);
