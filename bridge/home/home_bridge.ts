@@ -1,4 +1,4 @@
-import { BridgeFlag, claimTopWindow } from "@/shared/install_once";
+import { BridgeKind, takeOverPage } from "@/shared/page_bridge";
 import { collapseWhitespace, labelAndText } from "@/shared/text";
 import { connectToApp } from "@/shared/webview_transport";
 
@@ -18,8 +18,14 @@ const DISMISS_TEXT = /^(ok|got it|no thanks|not now|dismiss|done)$/i;
 const DISMISS_LABEL = /\b(close|dismiss)\b/i;
 // The page only answers HomeHost and never asks it anything, so this bounds nothing in practice.
 const MESSAGE_TIMEOUT_MS = 1000;
-if (claimTopWindow(BridgeFlag.HOME)) {
-  const app = connectToApp<HomeProtocolMap>(MESSAGE_TIMEOUT_MS);
+// Stateless between requests, so a newer bridge (a hot swap in dev) needs nothing handed over.
+const page = takeOverPage(BridgeKind.HOME);
+if (page) {
+  const app = connectToApp<HomeProtocolMap>({
+    installation: page.installation,
+    timeoutMs: MESSAGE_TIMEOUT_MS
+  });
+  page.publish(() => undefined);
 
   // Walk open shadow roots as well as the light DOM - the Home app is deep web components.
   function deepQuery({ root, selector }: { root: Document | ShadowRoot | Element; selector: string }) {

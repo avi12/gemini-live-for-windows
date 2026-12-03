@@ -47,7 +47,7 @@ export async function mountPill({
     ...grid,
     ...stackPanel
   });
-  connectView({ channel });
+  await connectView({ channel });
   setWindowClipper(clipWindow);
   await runWindow({
     webApis: [installAnimations, installPage],

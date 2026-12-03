@@ -6,11 +6,13 @@ import { bringWindowToFront, trackForeground } from "winui-svelte/window/foregro
 import { log } from "@/core/log/log.ts";
 import { keepRunningOnUnhandledErrors } from "@/core/log/unhandled-errors.ts";
 import { errorMessage } from "@/lib/error-message.ts";
+import { noop } from "@/lib/noop.ts";
 import { reassertTopmost } from "@/pill/host/window/topmost.ts";
 import { serveWindowAbilities } from "@/pill/host/window/window-abilities.ts";
 import type { PillWindowSurface } from "@/pill/host/window/window-abilities.ts";
 import { clipWindow } from "@/pill/host/window/window-clip.ts";
 import { keepSurroundClear } from "@/pill/host/window/window-surround.svelte.ts";
+import { onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
 import { startKeyTriggers } from "@/wiring/ui-thread/ui-entry.ts";
 import { startGoogle } from "@/wiring/ui-thread/ui-google.ts";
 import { startOverlayWindows } from "@/wiring/ui-thread/ui-overlays.ts";
@@ -76,19 +78,52 @@ function keepPillOnTop(pill: MountedPill) {
   });
 }
 
+// The pill window's abilities, served again by the newest code after each dev hot swap; the window and
+// the foreground it remembers stay
+function serveAbilitiesAcrossSwaps(pill: MountedPill) {
+  const memory = trackForeground();
+  function serve() {
+    return serveWindowAbilities({
+      link: pill.messaging,
+      surface: () => surfaceOf(pill.window()),
+      memory,
+      bringToFrontOf: bringWindowToFront,
+      clipWindow,
+      log: writeLog
+    });
+  }
+
+  const live: ServedAbilities = { stop: serve() };
+  onDevSwap(() =>
+    serveAbilitiesAgain({
+      live,
+      serve
+    })
+  );
+}
+
+interface ServedAbilities {
+  stop: () => void;
+}
+
+// The older code lets go first, as each message takes one handler; a serve that fails (a file saved half
+// way) is logged and tried again on the next save. A top-level function, so a swap replaces it too.
+function serveAbilitiesAgain({ live, serve }: { live: ServedAbilities; serve: () => () => void }) {
+  live.stop();
+  live.stop = noop;
+  try {
+    live.stop = serve();
+  } catch (error) {
+    writeLog(`dev: the window's abilities could not be served, until the next save: ${errorMessage(error)}`);
+  }
+}
+
 // Everything that has to live on the thread of the windows, started once the pump runs. One part
 // failing to start is logged and leaves the others up.
 function startUiServices({ pill, data }: { pill: MountedPill; data: UiWorkerData }) {
   keepPillSurroundClear(pill);
   keepPillOnTop(pill);
-  serveWindowAbilities({
-    link: pill.messaging,
-    surface: () => surfaceOf(pill.window()),
-    memory: trackForeground(),
-    bringToFrontOf: bringWindowToFront,
-    clipWindow,
-    log: writeLog
-  });
+  serveAbilitiesAcrossSwaps(pill);
   void attempt({
     name: "the Copilot key",
     work: () => Promise.resolve(startKeyTriggers({ port: data.ports.entry }))

@@ -6,6 +6,7 @@ import { setBitmapPixels, writeableBitmapOf } from "winui-svelte/media";
 import { createCaptureManager } from "@/lib/capture/capture-manager.ts";
 import type { CaptureManager } from "@/lib/capture/capture-manager.ts";
 import type { PreviewFrame, PreviewSource } from "@/lib/capture/capture-schema.ts";
+import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
 
 type PreviewImage = ReturnType<typeof writeableBitmapOf>;
 
@@ -17,13 +18,34 @@ const STATS_VARIABLE = "GEMINI_LIVE_PREVIEW_STATS";
 const STATS_ENABLED_VALUE = "1";
 const STATS_INTERVAL_MILLISECONDS = 1000;
 
-const images = new SvelteMap<string, PreviewImage>();
-const displayIdOfCapture = new SvelteMap<string, string>();
-const frameCounts = new SvelteMap<string, number>();
-const previewState = $state({ isOpen: false });
-let source: PreviewSource | undefined;
-let manager: CaptureManager | undefined;
-let statsTimer: NodeJS.Timeout | undefined;
+class PreviewOpenState {
+  isOpen = $state(false);
+}
+
+interface PreviewsState {
+  images: SvelteMap<string, PreviewImage>;
+  displayIdOfCapture: SvelteMap<string, string>;
+  frameCounts: SvelteMap<string, number>;
+  previewState: { isOpen: boolean };
+  source: PreviewSource | undefined;
+  manager: CaptureManager | undefined;
+  statsTimer: NodeJS.Timeout | undefined;
+}
+
+// The installed source and the captures running, kept through dev hot swaps of this file
+const kept = keptAcrossSwaps<PreviewsState>({
+  name: "lib/display/display-previews",
+  create: () => ({
+    images: new SvelteMap(),
+    displayIdOfCapture: new SvelteMap(),
+    frameCounts: new SvelteMap(),
+    previewState: new PreviewOpenState(),
+    source: undefined,
+    manager: undefined,
+    statsTimer: undefined
+  })
+});
+const { images, displayIdOfCapture, frameCounts, previewState } = kept;
 
 function reportProblem(message: string) {
   process.stderr.write(`pill: ${message}\n`);
@@ -35,13 +57,13 @@ function countFrame(displayId: string) {
 
 function startStats() {
   const isWanted = process.env[STATS_VARIABLE] === STATS_ENABLED_VALUE;
-  const isRunning = statsTimer !== undefined;
+  const isRunning = kept.statsTimer !== undefined;
   const isSkipped = !isWanted || isRunning;
   if (isSkipped) {
     return;
   }
 
-  statsTimer = setInterval(() => {
+  kept.statsTimer = setInterval(() => {
     for (const [displayId, count] of frameCounts) {
       reportProblem(`preview ${displayId} delivered ${count} fps`);
     }
@@ -51,8 +73,8 @@ function startStats() {
 }
 
 function stopStats() {
-  clearInterval(statsTimer);
-  statsTimer = undefined;
+  clearInterval(kept.statsTimer);
+  kept.statsTimer = undefined;
   frameCounts.clear();
 }
 
@@ -73,7 +95,7 @@ function showFrame({ displayId, frame }: { displayId: string; frame: PreviewFram
 }
 
 function managerOf(previewSource: PreviewSource) {
-  manager ??= createCaptureManager({
+  kept.manager ??= createCaptureManager({
     bridge: previewSource.bridge,
     size: PREVIEW_SIZE,
     onFrame({ displayId, frame }) {
@@ -90,11 +112,11 @@ function managerOf(previewSource: PreviewSource) {
     },
     onError: ({ displayId, error }) => reportProblem(`preview of display ${displayId} stopped: ${String(error)}`)
   });
-  return manager;
+  return kept.manager;
 }
 
 export function installPreviewSource(installed: PreviewSource) {
-  source = installed;
+  kept.source = installed;
 }
 
 export function previewOf(displayId: string) {
@@ -107,7 +129,7 @@ export function arePreviewsOpen() {
 
 export function setPreviewsOpen(isOpen: boolean) {
   previewState.isOpen = isOpen;
-  const installed = source;
+  const installed = kept.source;
   const isInstalled = installed !== undefined;
   if (!isInstalled) {
     return;
@@ -186,7 +208,7 @@ export function syncPreviews({
   displays: PillView["displays"];
   framesPerSecond: number;
 }) {
-  const installed = source;
+  const installed = kept.source;
   const isInstalled = installed !== undefined;
   if (!isInstalled) {
     return;

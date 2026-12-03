@@ -8,6 +8,7 @@ import { createHomeHost } from "./home/home-host.ts";
 import type { LinkPublisher, Logger, MediaPort, SecretSealer } from "./ports.ts";
 import { createSessionStore, SESSION_FILE } from "./session/cookies.ts";
 import type { SessionStore } from "./session/cookies.ts";
+import { CLAIM_FILE, createClaimFile } from "./session/extension-claims.ts";
 import { createSessionLink } from "./session/session-link.ts";
 import type { SessionSource } from "./session/session-link.ts";
 import { createSharedView } from "./shared-view.ts";
@@ -151,7 +152,11 @@ export async function createGoogleServices({
 }) {
   const link = createSessionLink({
     log,
-    publisher: linkPublisher
+    publisher: linkPublisher,
+    claimStore: createClaimFile({
+      filePath: path.join(dataDir, CLAIM_FILE),
+      log
+    })
   });
   const view = createSharedView({
     media,
@@ -174,13 +179,19 @@ export async function createGoogleServices({
     bridgesDir
   });
 
-  return googleServices({
+  const parts = {
     link,
     view,
     glic,
     home,
     log
-  });
+  };
+  return {
+    services: googleServices(parts),
+    // Dev hot swap: the services made again by the newest code over the same link and pages, which keep
+    // the session, the Live call and the extension's connection
+    rebuild: () => googleServices(parts)
+  };
 }
 
 function googleServices({
@@ -216,6 +227,13 @@ function googleServices({
       });
     },
     setMicrophone: glic.setMicrophone,
-    listMicrophones: glic.listMicrophones
+    listMicrophones: glic.listMicrophones,
+    // Dev: a rebuilt bridge, swapped into the page it runs in without reloading it
+    swapBridge({ name, code }: { name: BridgeName; code: string }) {
+      const host = name === BridgeName.GLIC ? glic : home;
+      return host.swapBridge(code);
+    },
+    // Dev: the extension's folder holds a new build; the connected extensions reload into it
+    requestExtensionUpdate: () => link.requestExtensionUpdate()
   };
 }

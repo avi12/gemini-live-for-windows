@@ -1,12 +1,18 @@
 import { GlowMode } from "@gemini-live/protocol/view";
 
+import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
 import { view } from "@/lib/view.svelte.ts";
 
 const QUIET_LEVEL = 0.02;
 
-const held = $state({
-  level: 0,
-  isUser: false
+class HeldLevel {
+  level = $state(0);
+  isUser = $state(false);
+}
+
+const held = keptAcrossSwaps({
+  name: "lib/voice-level",
+  create: () => new HeldLevel()
 });
 
 export const voice = {

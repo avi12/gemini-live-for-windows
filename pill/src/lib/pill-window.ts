@@ -2,23 +2,35 @@ import { PillActionKind } from "@gemini-live/protocol/view";
 import type { PillRegion, WindowClipper } from "@gemini-live/protocol/view";
 import type { WindowHandle } from "winui-svelte/components";
 
+import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
 import { sendAction } from "@/lib/view.svelte.ts";
 
-let current: WindowHandle | undefined;
-let clipper: WindowClipper | undefined;
+interface PillWindowState {
+  current: WindowHandle | undefined;
+  clipper: WindowClipper | undefined;
+}
+
+// Handed over once at mount, so kept through dev hot swaps of this file
+const kept = keptAcrossSwaps<PillWindowState>({
+  name: "lib/pill-window",
+  create: () => ({
+    current: undefined,
+    clipper: undefined
+  })
+});
 
 // The pill's own window, for the host that needs it (the app's UI worker moves and raises it)
 export function setPillWindow(handle: WindowHandle | undefined) {
-  current = handle;
+  kept.current = handle;
 }
 
 export function pillWindow() {
-  return current;
+  return kept.current;
 }
 
 // A host on the pill's own thread hands its clipper over at mount
 export function setWindowClipper(clip: WindowClipper | undefined) {
-  clipper = clip;
+  kept.clipper = clip;
 }
 
 /**
@@ -29,8 +41,8 @@ export function setWindowClipper(clip: WindowClipper | undefined) {
  * @param region - The part to show, or null for the whole window.
  */
 export async function clipPillWindow(region: PillRegion | null) {
-  const hwnd = current?.appWindow.id.value;
-  const clip = clipper;
+  const hwnd = kept.current?.appWindow.id.value;
+  const clip = kept.clipper;
   const isLocal = clip !== undefined && hwnd !== undefined;
   if (isLocal) {
     clip({

@@ -1,3 +1,4 @@
+import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
 import { clipPillWindow } from "@/lib/pill-window.ts";
 import { announceFold } from "@/ui/fold/fold-listeners.ts";
 import { Motion } from "@/ui/motion/motion.ts";
@@ -13,20 +14,26 @@ const GLIDE_GUARD_MILLISECONDS = Motion.UNFOLD_MILLISECONDS + 120;
 // The window never changes size for a fold (a resize blanks it for a frame): once the orb has settled
 // the window is clipped to it, so the space beside it shows what is beneath and takes no clicks.
 // `isGliding` is the capsule on its way, when the window must show all of itself.
-export const collapse = $state({
-  isCollapsed: false,
-  isGliding: false
+class CollapseState {
+  isCollapsed = $state(false);
+  isGliding = $state(false);
+  // What the latest click asked for, and which click that was: rapid clicks each flip what is wanted
+  // at once, and only the latest one's work (and timer) take effect
+  isFoldWanted = false;
+  latestClick = 0;
+}
+
+// Kept through dev hot swaps: a fold forgotten while the window stays clipped to the orb shows nothing
+export const collapse = keptAcrossSwaps({
+  name: "ui/fold/collapse",
+  create: () => new CollapseState()
 });
 
-// What the latest click asked for, and which click that was: rapid clicks each flip what is wanted at
-// once, and only the latest one's work (and timer) take effect
-let isFoldWanted = false;
-let latestClick = 0;
-
 export async function toggleCollapse() {
-  isFoldWanted = !isFoldWanted;
-  latestClick += 1;
-  const click = latestClick;
+  collapse.isFoldWanted = !collapse.isFoldWanted;
+  collapse.latestClick += 1;
+  const click = collapse.latestClick;
+  const { isFoldWanted } = collapse;
   const isUnfolding = !isFoldWanted;
 
   // Only the orb at rest is clipped; the window shows all of itself again before the capsule starts
@@ -36,7 +43,7 @@ export async function toggleCollapse() {
     await clipPillWindow(null);
   }
 
-  const isOvertaken = click !== latestClick;
+  const isOvertaken = click !== collapse.latestClick;
   if (isOvertaken) {
     return;
   }
@@ -46,7 +53,7 @@ export async function toggleCollapse() {
   announceFold(isFoldWanted);
 
   setTimeout(() => {
-    if (click === latestClick) {
+    if (click === collapse.latestClick) {
       collapse.isGliding = false;
     }
   }, GLIDE_GUARD_MILLISECONDS);

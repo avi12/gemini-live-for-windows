@@ -1,6 +1,5 @@
 import {
-  EngineKind,
-  GlowMode,
+  EMPTY_PILL_VIEW,
   pillActionSchema,
   pillViewSchema,
   previewFramesPerSecond,
@@ -10,6 +9,8 @@ import type { PillAction, PillView, WindowProtocol } from "@gemini-live/protocol
 import { hostState } from "winui-svelte/state";
 import type { HostChannel, HostState } from "winui-svelte/state";
 
+import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
+
 type PillChannel = HostChannel<PillAction, WindowProtocol>;
 
 interface Connection {
@@ -17,41 +18,24 @@ interface Connection {
   state: HostState<PillView>;
 }
 
-const EMPTY_VIEW: PillView = {
-  status: "",
-  statusDetail: "",
-  isMuted: false,
-  lines: [],
-  links: [],
-  displays: [],
-  pillDisplay: null,
-  sharedDisplay: null,
-  isExtensionNeeded: false,
-  isExtensionStepsShown: false,
-  isKeyPromptShown: false,
-  engine: EngineKind.GOOGLE,
-  microphones: [],
-  microphoneId: null,
-  isCameraShared: false,
-  update: null,
-  glow: {
-    mode: GlowMode.REST,
-    level: 0,
-    isUser: false
-  },
-  isShown: false,
-  isFocusable: false
-};
+// The link to the host and whether its snapshot passed
+class ViewConnection {
+  current: Connection | undefined = $state.raw();
+  isValid = $state(false);
+}
 
-let connection: Connection | undefined = $state.raw();
-let isValid = $state(false);
+// Kept through dev hot swaps: losing it leaves the window reading the empty view, hidden
+const live = keptAcrossSwaps({
+  name: "lib/view",
+  create: () => new ViewConnection()
+});
 
 function reportProblem(message: string) {
   process.stderr.write(`pill: ${message}\n`);
 }
 
 function readConnection() {
-  const current = connection;
+  const { current } = live;
   if (!current) {
     throw new Error("the pill view is not connected: call connectView first");
   }
@@ -60,10 +44,10 @@ function readConnection() {
 }
 
 function readLiveView() {
-  const current = connection?.state.current;
-  const isSnapshotUsable = isValid && current !== undefined;
+  const current = live.current?.state.current;
+  const isSnapshotUsable = live.isValid && current !== undefined;
   if (!isSnapshotUsable) {
-    return EMPTY_VIEW;
+    return EMPTY_PILL_VIEW;
   }
 
   return current;
@@ -76,11 +60,11 @@ async function validateSnapshot(state: HostState<PillView>) {
     return;
   }
 
-  isValid = true;
+  live.isValid = true;
 }
 
 function createView() {
-  const target = { ...EMPTY_VIEW };
+  const target = { ...EMPTY_PILL_VIEW };
   for (const key of pillViewSchema.keyof().options) {
     Object.defineProperty(target, key, {
       enumerable: true,
@@ -104,16 +88,17 @@ export const pillPreview = {
   }
 };
 
-export function connectView({ channel }: { channel: PillChannel }) {
+// Resolves once the host's first snapshot is in and checked, so the window starts on a settled view
+export async function connectView({ channel }: { channel: PillChannel }) {
   const state = hostState<PillView>({
     channel,
     name: VIEW_NAME
   });
-  connection = {
+  live.current = {
     channel,
     state
   };
-  void validateSnapshot(state);
+  await validateSnapshot(state);
 }
 
 export async function sendAction(action: PillAction) {

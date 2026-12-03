@@ -3,6 +3,7 @@ import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { control } from "winui-svelte";
 import type { UIElement } from "winui-svelte/bindings/microsoft/ui/xaml/UIElement";
 
+import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
 import { collapse } from "@/ui/fold/collapse.svelte.ts";
 
 export const PillPart = {
@@ -20,7 +21,9 @@ export type PillPart = (typeof PillPart)[keyof typeof PillPart];
 // The buttons, whose places only feed the window's passthrough regions
 export const BUTTON_PARTS = [PillPart.SHARE, PillPart.MIC, PillPart.GEAR, PillPart.END, PillPart.COLLAPSE] as const;
 
-const BUTTON_PART_SET: ReadonlySet<PillPart> = new Set(BUTTON_PARTS);
+function isButtonPart(part: PillPart) {
+  return BUTTON_PARTS.some(button => button === part);
+}
 
 interface MeasuredElement {
   actualWidth: number;
@@ -47,12 +50,17 @@ function isSamePlace({ first, second }: { first: Place; second: Place }) {
   return first.x === second.x && first.y === second.y && first.width === second.width && first.height === second.height;
 }
 
-const places = new SvelteMap<PillPart, Place>();
-
-// What measures each tracked part, so they can all be measured again on demand
-const measurers = new SvelteSet<() => void>();
-
-const elements = new SvelteMap<PillPart, MeasuredElement>();
+// The parts measured so far, what measures each (so they can all be measured again on demand) and the
+// elements themselves. Kept through dev hot swaps: the window's clip and click-through regions are
+// made from them, and the tracked parts register only once.
+const { places, measurers, elements } = keptAcrossSwaps({
+  name: "ui/window/places",
+  create: () => ({
+    places: new SvelteMap<PillPart, Place>(),
+    measurers: new SvelteSet<() => void>(),
+    elements: new SvelteMap<PillPart, MeasuredElement>()
+  })
+});
 
 /**
  * The window's root element, reached through a tracked part, for what needs the whole laid-out tree
@@ -79,7 +87,7 @@ export function trackPart(part: PillPart) {
   // A button slides with the capsule on every frame of a glide, and the regions it feeds are held
   // until the glide ends anyway (see PillWindow), so it is not measured on the way, only once it ends.
   // Each measure is a few WinRT calls per layout pass, and a glide makes one every frame.
-  const isButton = BUTTON_PART_SET.has(part);
+  const isButton = isButtonPart(part);
 
   return control<MeasuredElement>(element => {
     function measure() {

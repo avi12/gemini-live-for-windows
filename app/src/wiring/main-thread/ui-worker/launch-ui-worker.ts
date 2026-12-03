@@ -7,7 +7,7 @@ import { log } from "@/core/log/log.ts";
 import { delay } from "@/google/web-host/timeout.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import { launchDetached } from "@/lib/launch.ts";
-import { restartOnDevChanges } from "@/wiring/dev/dev-restart.ts";
+import { restartOnDevMarkerChange } from "@/wiring/dev/dev-restart.ts";
 import type { ShippedFiles } from "@/wiring/main-thread/shipped-files.ts";
 import type { Channels } from "@/wiring/main-thread/ui-worker/channels.ts";
 import {
@@ -100,15 +100,12 @@ export function launchUiWorker({
   files,
   workerPorts,
   isPackaged,
-  isInUse,
   onEnded,
   release
 }: {
   files: ShippedFiles;
   workerPorts: Channels["workerPorts"];
   isPackaged: boolean;
-  // The pill is up or a conversation runs
-  isInUse: () => boolean;
   onEnded: () => void;
   release: () => Promise<void>;
 }) {
@@ -125,11 +122,11 @@ export function launchUiWorker({
   worker.on("error", error => {
     writeLog(`ui worker: ${errorMessage(error)}`);
   });
-  restartOnDevChanges({
+  restartOnDevMarkerChange({
     endWindow() {
       void worker.terminate();
     },
-    isInUse
+    log: writeLog
   });
   worker.on("exit", exitCode => {
     endWithWindow({
