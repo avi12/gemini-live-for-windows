@@ -7,7 +7,7 @@ import { errorMessage } from "@/lib/error-message.ts";
 
 import { createAudioDuplex } from "./audio/audio-duplex.ts";
 import { createAudioWorkerLink } from "./audio/worker/audio-worker-link.ts";
-import { openCamera } from "./camera/camera.ts";
+import { installCameraApis, openCamera } from "./camera/camera.ts";
 import { systemClock } from "./clock.ts";
 import { createDisplayNative } from "./display/display-native.ts";
 import { createMonitors, watchDisplays } from "./display/monitors.ts";
@@ -25,6 +25,7 @@ export function createMedia({
   audioWorkerUrl,
   uiaWorkerUrl,
   screenCaptureWorkerUrl,
+  cameraWorkerUrl,
   ownProcessId = process.pid
 }: {
   log: (message: string) => void;
@@ -37,8 +38,13 @@ export function createMedia({
   // The bundled screen capture worker's file; every screen grab, its JPEG encode and the OCR fallback's
   // text recognition run on its thread
   screenCaptureWorkerUrl: URL;
+  // The bundled camera worker's file; winui-svelte holds the webcam on its thread
+  cameraWorkerUrl: URL;
   ownProcessId?: number;
 }) {
+  const uninstallCameraApis = installCameraApis({
+    spawnCameraWorker: start => new Worker(cameraWorkerUrl, start)
+  });
   const native = createDisplayNative();
   const monitors = createMonitors({ native });
   const screenCapture = createScreenCaptureWorker({
@@ -94,6 +100,7 @@ export function createMedia({
     dispose() {
       uiaWorker.close();
       screenCapture.dispose();
+      uninstallCameraApis();
     }
   };
 }

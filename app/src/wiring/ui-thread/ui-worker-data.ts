@@ -17,6 +17,7 @@ export const uiWorkerDataSchema = z.object({
   audioWorkerUrl: z.string(),
   uiaWorkerUrl: z.string(),
   screenCaptureWorkerUrl: z.string(),
+  cameraWorkerUrl: z.string(),
   isDebugging: z.boolean()
 });
 

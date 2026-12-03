@@ -22,6 +22,7 @@ export async function startGoogle({
   audioWorkerUrl,
   uiaWorkerUrl,
   screenCaptureWorkerUrl,
+  cameraWorkerUrl,
   nativeHostPath,
   isDebugging,
   log
@@ -31,6 +32,7 @@ export async function startGoogle({
   audioWorkerUrl: URL;
   uiaWorkerUrl: URL;
   screenCaptureWorkerUrl: URL;
+  cameraWorkerUrl: URL;
   nativeHostPath: string;
   isDebugging: boolean;
   log: (message: string) => void;
@@ -48,7 +50,8 @@ export async function startGoogle({
     microphoneId: () => null,
     audioWorkerUrl,
     uiaWorkerUrl,
-    screenCaptureWorkerUrl
+    screenCaptureWorkerUrl,
+    cameraWorkerUrl
   });
   const google = await createGoogleServices({
     dataDir: appDataDir(),

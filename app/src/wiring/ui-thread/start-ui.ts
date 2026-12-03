@@ -145,6 +145,7 @@ function startUiServices({ pill, data }: { pill: MountedPill; data: UiWorkerData
         audioWorkerUrl: new URL(data.audioWorkerUrl),
         uiaWorkerUrl: new URL(data.uiaWorkerUrl),
         screenCaptureWorkerUrl: new URL(data.screenCaptureWorkerUrl),
+        cameraWorkerUrl: new URL(data.cameraWorkerUrl),
         nativeHostPath: data.nativeHostPath,
         isDebugging: data.isDebugging,
         log: writeLog

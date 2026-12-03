@@ -48,7 +48,8 @@ function buildControllerResources({ settings, installedVersion, files, channels,
       microphoneId: () => settings.microphoneId,
       audioWorkerUrl: files.audioWorkerUrl,
       uiaWorkerUrl: files.uiaWorkerUrl,
-      screenCaptureWorkerUrl: files.screenCaptureWorkerUrl
+      screenCaptureWorkerUrl: files.screenCaptureWorkerUrl,
+      cameraWorkerUrl: files.cameraWorkerUrl
     }),
     google: connectGoogle({
       transport: channels.transports.google,

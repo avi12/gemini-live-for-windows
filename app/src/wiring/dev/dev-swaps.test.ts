@@ -147,6 +147,7 @@ describe("dev builds", () => {
     audioWorkerUrl: new URL("file:///C:/app/audio-worker.js"),
     uiaWorkerUrl: new URL("file:///C:/app/uia-worker.js"),
     screenCaptureWorkerUrl: new URL("file:///C:/app/screen-capture-worker.js"),
+    cameraWorkerUrl: new URL("file:///C:/app/camera-worker.js"),
     bridgesDirectory: "C:\\app\\bridges",
     extensionDirectory: "C:\\app\\extension"
   };

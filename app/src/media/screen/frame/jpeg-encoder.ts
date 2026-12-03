@@ -60,7 +60,7 @@ async function readStream(stream: InMemoryRandomAccessStream) {
 // encoder keeps a shared lock on the bitmap it was given, so it is released here, before the caller
 // closes or reuses the bitmap; WIC's own scaling holds a source-sized buffer until a collection, so
 // shrink before this where the source is large (the screen does, the camera frames are small).
-export async function encodeBitmap({
+async function encodeBitmap({
   bitmap,
   quality,
   size
@@ -98,6 +98,39 @@ export async function encodeBitmap({
 
     stream.close();
     releaseNative(stream);
+  }
+}
+
+// The JPEG of RGBA pixels in JavaScript memory (an ImageData's), scaled to `size` by WIC
+export async function encodeRgba({
+  pixels,
+  width,
+  height,
+  quality,
+  size
+}: {
+  pixels: Uint8Array;
+  width: number;
+  height: number;
+  quality: number;
+  size?: PixelSize | undefined;
+}) {
+  const bitmap = SoftwareBitmap.createCopyFromBuffer(
+    CryptographicBuffer.createFromByteArray(pixels),
+    BitmapPixelFormat.Rgba8,
+    width,
+    height,
+    BitmapAlphaMode.Ignore
+  );
+  try {
+    return await encodeBitmap({
+      bitmap,
+      quality,
+      size
+    });
+  } finally {
+    bitmap.close();
+    releaseNative(bitmap);
   }
 }
 

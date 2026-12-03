@@ -14,8 +14,9 @@ const LITERT_FOLDER = "litert";
 
 // main.js starts the app, window.js is the UI thread (it carries the pill, the overlays and the
 // Google pages), host.js is the browsers' native messaging host, audio-worker.js is the audio
-// thread each conversation starts, uia-worker.js is the thread that reads another window's text, and
-// screen-capture-worker.js is the thread that grabs and encodes the screen frames
+// thread each conversation starts, uia-worker.js is the thread that reads another window's text,
+// screen-capture-worker.js is the thread that grabs and encodes the screen frames, and camera-worker.js
+// is winui-svelte's camera thread (Windows opens a camera only off the UI thread's apartment)
 await buildWinuiApp({
   buildApp,
   root: import.meta.dirname,
@@ -25,7 +26,8 @@ await buildWinuiApp({
     host: "host.ts",
     "audio-worker": "media/audio/audio-worker.ts",
     "uia-worker": "media/screen-text/uia-worker.ts",
-    "screen-capture-worker": "media/screen/screen-capture-worker.ts"
+    "screen-capture-worker": "media/screen/screen-capture-worker.ts",
+    "camera-worker": "media/camera/camera-worker.ts"
   },
   config: {
     plugins: [aliasPlugin()]

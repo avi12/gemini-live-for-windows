@@ -1,145 +1,77 @@
-import { BitmapAlphaMode } from "winui-svelte/bindings/windows/graphics/imaging/BitmapAlphaMode";
-import { BitmapPixelFormat } from "winui-svelte/bindings/windows/graphics/imaging/BitmapPixelFormat";
-import { SoftwareBitmap } from "winui-svelte/bindings/windows/graphics/imaging/SoftwareBitmap";
-import { MediaFrameReaderStartStatus } from "winui-svelte/bindings/windows/media/capture/frames/MediaFrameReaderStartStatus";
-import { MediaFrameSourceGroup } from "winui-svelte/bindings/windows/media/capture/frames/MediaFrameSourceGroup";
-import { MediaCapture } from "winui-svelte/bindings/windows/media/capture/MediaCapture";
-import { MediaCaptureInitializationSettings } from "winui-svelte/bindings/windows/media/capture/MediaCaptureInitializationSettings";
-import { MediaCaptureMemoryPreference } from "winui-svelte/bindings/windows/media/capture/MediaCaptureMemoryPreference";
-import { MediaCaptureSharingMode } from "winui-svelte/bindings/windows/media/capture/MediaCaptureSharingMode";
-import { StreamingCaptureMode } from "winui-svelte/bindings/windows/media/capture/StreamingCaptureMode";
+import type { ImageBitmap } from "winui-svelte/web-apis/images";
+import { ImageCapture, installMediaDevices, MediaDevices } from "winui-svelte/web-apis/media-devices";
+import type { SpawnCameraWorker } from "winui-svelte/web-apis/media-devices";
 
 import { systemClock } from "@/media/clock.ts";
 import type { Clock } from "@/media/clock.ts";
 import { DETAIL_SETTINGS, fitToEdge, ScreenDetail } from "@/media/screen/capture-geometry.ts";
-import { encodeBitmap } from "@/media/screen/frame/jpeg-encoder.ts";
-import { releaseNative } from "@/media/winrt/release.ts";
+import { encodeRgba } from "@/media/screen/frame/jpeg-encoder.ts";
 
-import { listCameraEntries, pickColorCamera } from "./camera-pick.ts";
-import type { CameraGroupInfo } from "./camera-pick.ts";
 import { createCameraPump } from "./camera-pump.ts";
 
-// MediaEncodingSubtypes.Bgra8 (the static class is not in the generated bindings)
-const BGRA8_SUBTYPE = "BGRA8";
 const CAMERA_DETAIL = ScreenDetail.LIGHT;
 
-async function findGroups() {
-  const groups = [...((await MediaFrameSourceGroup.findAllAsync()) ?? [])];
-  return groups.map(group => ({
-    group,
-    info: {
-      id: group.id,
-      name: group.displayName,
-      sources: [...(group.sourceInfos ?? [])].map(source => ({
-        id: source.id,
-        sourceKind: source.sourceKind,
-        mediaStreamType: source.mediaStreamType
-      }))
-    } satisfies CameraGroupInfo
-  }));
+// The web APIs the camera goes through: getUserMedia, and ImageCapture for the frames. winui-svelte
+// holds the camera on its own worker thread (Windows opens one only in a multithreaded apartment, which
+// the UI thread is not), started from the app's bundled entry.
+export function installCameraApis({ spawnCameraWorker }: { spawnCameraWorker: SpawnCameraWorker }) {
+  return installMediaDevices({ spawnCameraWorker });
 }
 
-// The webcams Windows knows, by the id to hand to openCamera. Only lists them; no camera is opened.
-export async function listCameras() {
-  const groups = await findGroups();
-  return listCameraEntries(groups.map(entry => entry.info));
-}
-
-function toBgra8(bitmap: SoftwareBitmap) {
-  const isBgra8 = bitmap.bitmapPixelFormat === BitmapPixelFormat.Bgra8;
-  if (isBgra8) {
-    return SoftwareBitmap.copy(bitmap);
+function mediaDevices() {
+  const installed: unknown = "mediaDevices" in navigator ? navigator.mediaDevices : undefined;
+  if (!(installed instanceof MediaDevices)) {
+    throw new Error("installCameraApis has not run on this thread");
   }
 
-  return SoftwareBitmap.convert(bitmap, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+  return installed;
 }
 
-function frameFrom(bitmap: SoftwareBitmap) {
-  return {
-    encode: () =>
-      encodeBitmap({
-        bitmap,
-        quality: DETAIL_SETTINGS[CAMERA_DETAIL].quality,
-        size: fitToEdge({
-          size: {
-            width: bitmap.pixelWidth,
-            height: bitmap.pixelHeight
-          },
-          maxEdge: DETAIL_SETTINGS[CAMERA_DETAIL].maxEdge
-        })
-      }),
-    release() {
-      bitmap.close();
-      releaseNative(bitmap);
-    }
-  };
-}
-
-async function openReader(cameraId: string | undefined) {
-  const groups = await findGroups();
-  const choice = pickColorCamera({
-    groups: groups.map(entry => entry.info),
-    cameraId
+// A camera still as a JPEG at the light detail. Through WIC, not a canvas: a canvas draws with Win2D,
+// whose classes the app's process may not have registered.
+function encode(bitmap: ImageBitmap) {
+  const { quality, maxEdge } = DETAIL_SETTINGS[CAMERA_DETAIL];
+  const { data, width, height } = bitmap.toImageData();
+  return encodeRgba({
+    pixels: new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+    width,
+    height,
+    quality,
+    size: fitToEdge({
+      size: {
+        width,
+        height
+      },
+      maxEdge
+    })
   });
-  const group = groups.find(entry => entry.info.id === choice?.groupId)?.group;
-  const isChoiceMissingOrGroupMissing = choice === undefined || group === undefined;
-  if (isChoiceMissingOrGroupMissing) {
-    throw new Error("no color camera found");
-  }
-
-  const capture = new MediaCapture();
-  const settings = new MediaCaptureInitializationSettings();
-  settings.sourceGroup = group;
-  // Read alongside another app that uses the camera (Windows Auto Dark samples it), rather than demand
-  // it alone and fail while that app holds it; frames are only read, never the camera's settings changed
-  settings.sharingMode = MediaCaptureSharingMode.SharedReadOnly;
-  settings.memoryPreference = MediaCaptureMemoryPreference.Cpu;
-  settings.streamingCaptureMode = StreamingCaptureMode.Video;
-  await capture.initializeAsync(settings);
-  const source = capture.frameSources?.lookup(choice.sourceId);
-  const isSourceMissing = source === undefined;
-  if (isSourceMissing) {
-    capture.close();
-    throw new Error("the camera has no such source");
-  }
-
-  const reader = await capture.createFrameReaderAsync(source, BGRA8_SUBTYPE);
-  const status = await reader.startAsync();
-  const isFailure = status !== MediaFrameReaderStartStatus.Success;
-  if (isFailure) {
-    reader.close();
-    capture.close();
-    throw new Error(`camera reader start: ${status}`);
-  }
-
-  return {
-    capture,
-    reader
-  };
 }
 
-// The default webcam, or `cameraId` from listCameras, as a headless MediaFrameReader (no preview element,
-// and it works on webcams with no independent photo stream). The reader is polled into a latest-JPEG slot
-// that `grab()` reads at once. MediaCapture has thread affinity: open and dispose it on one thread.
-// Throws when there is no webcam, or another app holds it exclusively.
+// The default webcam, through getUserMedia, polled into a latest-JPEG slot that `grab()` reads at once.
+// Throws a DOMException when the camera cannot be opened: NotAllowedError when Windows denies the app
+// the camera, NotReadableError when another app holds it exclusively, NotFoundError when there is none.
 export async function openCamera({
-  cameraId,
   clock = systemClock,
   onError
 }: {
-  cameraId?: string | undefined;
   clock?: Clock;
   onError: (error: unknown) => void;
 }) {
-  const { capture, reader } = await openReader(cameraId);
+  const stream = await mediaDevices().getUserMedia({ video: true });
+  const [track] = stream.getVideoTracks();
+  if (track === undefined) {
+    throw new Error("getUserMedia gave no video track");
+  }
+
+  const capture = new ImageCapture(track);
   const pump = createCameraPump({
     source: {
-      acquireLatest() {
-        const reference = reader.tryAcquireLatestFrame();
-        const bitmap = reference?.videoMediaFrame?.softwareBitmap;
-        const copy = bitmap === undefined ? undefined : toBgra8(bitmap);
-        reference?.close();
-        return copy === undefined ? undefined : frameFrom(copy);
+      async acquireLatest() {
+        const bitmap = await capture.grabFrame();
+        return {
+          encode: () => encode(bitmap),
+          release: () => bitmap.close()
+        };
       }
     },
     clock,
@@ -148,11 +80,10 @@ export async function openCamera({
 
   return {
     grab: () => pump.latest(),
-    async dispose() {
+    dispose() {
       pump.stop();
-      await reader.stopAsync();
-      reader.close();
-      capture.close();
+      track.stop();
+      return Promise.resolve();
     }
   };
 }

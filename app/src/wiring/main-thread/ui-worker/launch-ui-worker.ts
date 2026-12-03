@@ -47,6 +47,7 @@ function uiWorkerDataOf({
     audioWorkerUrl: files.audioWorkerUrl.href,
     uiaWorkerUrl: files.uiaWorkerUrl.href,
     screenCaptureWorkerUrl: files.screenCaptureWorkerUrl.href,
+    cameraWorkerUrl: files.cameraWorkerUrl.href,
     isDebugging: log.isDebugging
   } satisfies UiWorkerData;
 }
