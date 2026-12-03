@@ -3,7 +3,7 @@ import type { MessagePort } from "node:worker_threads";
 
 import { startModuleServer } from "winui-svelte/vite";
 
-export const PILL_ROOT = path.resolve(import.meta.dirname, "..");
+export const PILL_ROOT = path.resolve(import.meta.dirname, "..", "..");
 export const PILL_ENTRY = "/src/mount.ts";
 const VITE_CONFIG_FILE = "vite.config.ts";
 

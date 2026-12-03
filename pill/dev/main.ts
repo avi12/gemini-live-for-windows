@@ -1,5 +1,5 @@
-import { runMock } from "./mock.ts";
-import { runWatchApp } from "./watch-app.ts";
+import { runWatchApp } from "#dev/attach/watch-app.ts";
+import { runMock } from "#dev/mock/mock.ts";
 
 const MOCK_ARGUMENT = "--mock";
 

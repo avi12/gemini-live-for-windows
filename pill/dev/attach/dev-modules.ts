@@ -3,7 +3,8 @@ import { MessageChannel, Worker } from "node:worker_threads";
 
 import { createWindowModuleRunner } from "winui-svelte/runner";
 
-const SERVER_MODULE = path.join(import.meta.dirname, "module-server-worker.ts");
+// This file stays beside attach.ts: the installed app finds it next to the dev marker's entry
+const SERVER_MODULE = path.join(import.meta.dirname, "..", "window", "module-server-worker.ts");
 
 // One of a package's modules (`entry`, from the package's `root`), loaded through a module server of
 // the repo's source instead of from the bundle. The app's UI thread and its main thread each load

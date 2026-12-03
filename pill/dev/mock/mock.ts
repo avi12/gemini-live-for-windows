@@ -3,16 +3,16 @@ import operatingSystem from "node:os";
 import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
 
+import { WINDOWS_APP_SDK_VERSION } from "@gemini-live/protocol/windows-app-sdk";
 import { initWindowsAppSdk } from "winui-svelte/bootstrap";
 import { createMessagePortTransport } from "winui-svelte/state/host";
 
-import { startDevWindow } from "./dev-window.ts";
+import { startDevWindow } from "#dev/window/dev-window.ts";
+
 import { serveMockView } from "./mock-host.ts";
 import { ScenarioName } from "./scenario-views.ts";
 import { isScenarioName, nextScenario, SCENARIO_ORDER } from "./scenarios.ts";
 
-const WINDOWS_APP_SDK_MAJOR = 2;
-const WINDOWS_APP_SDK_MINOR = 2;
 const SCENARIO_ARGUMENT = "--scenario";
 const THEME_ARGUMENT = "--theme";
 const FAKE_SETTINGS_VARIABLE = "WINUI_SVELTE_FAKE_SETTINGS";
@@ -108,10 +108,7 @@ function applyThemeArgument() {
 export async function runMock() {
   const scenario = readScenarioArgument();
   applyThemeArgument();
-  initWindowsAppSdk({
-    major: WINDOWS_APP_SDK_MAJOR,
-    minor: WINDOWS_APP_SDK_MINOR
-  });
+  initWindowsAppSdk(WINDOWS_APP_SDK_VERSION);
   const link = new MessageChannel();
   const host = serveMockView({
     transport: createMessagePortTransport({ port: link.port1 }),

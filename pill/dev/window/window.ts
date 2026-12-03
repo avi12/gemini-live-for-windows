@@ -5,12 +5,13 @@ import { z } from "@gemini-live/protocol/zod";
 import { createWindowModuleRunner } from "winui-svelte/runner";
 import { runOnUiThread } from "winui-svelte/thread";
 
-import type * as AuditModule from "./audit-window.ts";
-import type * as FakeCaptureModule from "./fake-capture-bridge.ts";
+import type * as AuditModule from "#dev/audit/audit-window.ts";
+import type * as FakeCaptureModule from "#dev/mock/fake-capture-bridge.ts";
+
 import { PILL_ENTRY } from "./module-server.ts";
 
-const AUDIT_ENTRY = "/dev/audit-window.ts";
-const FAKE_CAPTURE_ENTRY = "/dev/fake-capture-bridge.ts";
+const AUDIT_ENTRY = "/dev/audit/audit-window.ts";
+const FAKE_CAPTURE_ENTRY = "/dev/mock/fake-capture-bridge.ts";
 
 const workerDataSchema = z.object({
   modules: z.instanceof(MessagePort),

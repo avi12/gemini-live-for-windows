@@ -3,8 +3,9 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describe, it } from "node:test";
 
+import { SCENARIO_ORDER } from "#dev/mock/scenarios.ts";
+
 import { auditResultsSchema } from "./audit-request.ts";
-import { SCENARIO_ORDER } from "./scenarios.ts";
 
 // The pill's real window, off the mock host, audited for accessibility in every scenario: a
 // button or an input a screen reader cannot name, an unreachable control, low contrast. Skipped

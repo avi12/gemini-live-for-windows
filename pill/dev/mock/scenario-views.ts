@@ -1,4 +1,4 @@
-import { EngineKind, GlowMode } from "@gemini-live/protocol/view";
+import { BREATHING_GLOW, EMPTY_PILL_VIEW, EngineKind, GlowMode, LiveStatus } from "@gemini-live/protocol/view";
 import type { PillView } from "@gemini-live/protocol/view";
 
 // The views the mock host serves, one per scenario: what the pill would get from the app.
@@ -12,7 +12,9 @@ export const ScenarioName = {
   DISPLAY_MENU: "displayMenu",
   KEY_PROMPT: "keyPrompt",
   UPDATE_AVAILABLE: "updateAvailable",
-  CAMERA_SHARED: "cameraShared"
+  CAMERA_SHARED: "cameraShared",
+  EXTENSION_NEEDED: "extensionNeeded",
+  EXTENSION_SETUP: "extensionSetup"
 } as const;
 
 export type ScenarioName = (typeof ScenarioName)[keyof typeof ScenarioName];
@@ -59,29 +61,14 @@ const FIRST_DISPLAY_ID = MONITORS[0]?.id ?? null;
 const SECOND_DISPLAY_ID = MONITORS[1]?.id ?? null;
 
 const IDLE: PillView = {
-  status: "Listening",
-  statusDetail: "",
-  isMuted: false,
-  lines: [],
-  links: [],
+  ...EMPTY_PILL_VIEW,
+  status: LiveStatus.LISTENING,
   displays: MONITORS,
   pillDisplay: FIRST_DISPLAY_ID,
-  sharedDisplay: null,
-  isExtensionNeeded: false,
-  isExtensionStepsShown: false,
-  isKeyPromptShown: false,
-  engine: EngineKind.GOOGLE,
   microphones: MICROPHONES,
   microphoneId: "mic-headset",
-  isCameraShared: false,
-  update: null,
-  glow: {
-    mode: GlowMode.BREATHE,
-    level: 0,
-    isUser: false
-  },
-  isShown: true,
-  isFocusable: false
+  glow: BREATHING_GLOW,
+  isShown: true
 };
 
 const CAPTIONS: PillView = {
@@ -156,6 +143,13 @@ const LONG_CAPTIONS: PillView = {
   links: CAPTIONS.links.slice(0, 1)
 };
 
+// First launch: the extension is missing and its steps aren't open yet
+const EXTENSION_NEEDED: PillView = {
+  ...IDLE,
+  status: "Setup: Gemini needs the browser extension",
+  isExtensionNeeded: true
+};
+
 export const SCENARIO_VIEWS: Record<ScenarioName, PillView> = {
   [ScenarioName.IDLE]: IDLE,
   [ScenarioName.LISTENING]: {
@@ -197,7 +191,7 @@ export const SCENARIO_VIEWS: Record<ScenarioName, PillView> = {
   },
   [ScenarioName.KEY_PROMPT]: {
     ...IDLE,
-    status: "Setup: Gemini needs an API key",
+    status: LiveStatus.NEEDS_API_KEY,
     engine: EngineKind.API_KEY,
     isKeyPromptShown: true,
     isFocusable: true
@@ -213,5 +207,17 @@ export const SCENARIO_VIEWS: Record<ScenarioName, PillView> = {
     ...IDLE,
     isCameraShared: true,
     sharedDisplay: SECOND_DISPLAY_ID
+  },
+  [ScenarioName.EXTENSION_NEEDED]: EXTENSION_NEEDED,
+  [ScenarioName.EXTENSION_SETUP]: {
+    ...EXTENSION_NEEDED,
+    extensionSetup: {
+      // Any folder that exists serves as the one to load
+      folder: `${import.meta.dirname}\\..\\..\\..\\extension\\.output\\chrome-mv3`.replace(
+        "\\pill\\dev\\mock\\..\\..\\..",
+        ""
+      ),
+      isPathFirst: false
+    }
   }
 };

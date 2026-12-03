@@ -1,18 +1,18 @@
 import { MessageChannel } from "node:worker_threads";
 
+import { WINDOWS_APP_SDK_VERSION } from "@gemini-live/protocol/windows-app-sdk";
 import type { z } from "@gemini-live/protocol/zod";
 import { initWindowsAppSdk } from "winui-svelte/bootstrap";
 import { createMessagePortTransport } from "winui-svelte/state/host";
 
+import { serveMockView } from "#dev/mock/mock-host.ts";
+import type { ScenarioName } from "#dev/mock/scenario-views.ts";
+import { SCENARIO_ORDER } from "#dev/mock/scenarios.ts";
+import { startDevWindow } from "#dev/window/dev-window.ts";
+
 import type { auditResultsSchema } from "./audit-request.ts";
 import { AUDIT_REQUEST, auditAnswerSchema } from "./audit-request.ts";
-import { startDevWindow } from "./dev-window.ts";
-import { serveMockView } from "./mock-host.ts";
-import type { ScenarioName } from "./scenario-views.ts";
-import { SCENARIO_ORDER } from "./scenarios.ts";
 
-const WINDOWS_APP_SDK_MAJOR = 2;
-const WINDOWS_APP_SDK_MINOR = 2;
 const SETTLE_MILLISECONDS = 2500;
 const ATTEMPTS = 20;
 
@@ -23,11 +23,8 @@ function pause(milliseconds: number) {
 // Opens the pill's real window over the mock host, shows each scenario in turn and returns the
 // accessibility findings over its laid-out tree. Dev and test only; the window ends with the
 // process, which a caller ends once it has the results.
-export async function auditScenarios(scenarios: readonly ScenarioName[] = SCENARIO_ORDER) {
-  initWindowsAppSdk({
-    major: WINDOWS_APP_SDK_MAJOR,
-    minor: WINDOWS_APP_SDK_MINOR
-  });
+async function auditScenarios(scenarios: readonly ScenarioName[] = SCENARIO_ORDER) {
+  initWindowsAppSdk(WINDOWS_APP_SDK_VERSION);
   const link = new MessageChannel();
   const [first] = scenarios;
   if (first === undefined) {
