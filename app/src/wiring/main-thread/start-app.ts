@@ -1,16 +1,19 @@
+import { readPillDevMarker } from "@gemini-live/protocol/pill-dev";
 import { roInitialize } from "@microsoft/dynwinrt";
 
 import { claimInstance } from "@/core/instance/instance.ts";
 import { refreshInstalledExtension } from "@/core/link/extension-setup.ts";
 import { log } from "@/core/log/log.ts";
 import { keepRunningOnUnhandledErrors } from "@/core/log/unhandled-errors.ts";
-import { loadSettings } from "@/core/settings/settings.ts";
+import { loadSettingsAtStart } from "@/core/settings/settings.ts";
 import { readInstalledVersion } from "@/core/updates/version/installed-version.ts";
 import { describeActivation, userArguments } from "@/entry/activation/activation.ts";
 import { readPackagedKind } from "@/entry/activation/packaged-activation.ts";
 import { KeySource, serveKeyTriggers } from "@/entry/activation/protocol.ts";
 import { ensureDpiAware } from "@/entry/dpi.ts";
 import { errorMessage } from "@/lib/error-message.ts";
+import { withDevBuilds } from "@/wiring/dev/dev-builds.ts";
+import { onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
 import { buildController } from "@/wiring/main-thread/controller/build-controller.ts";
 import type { ShippedFiles } from "@/wiring/main-thread/shipped-files.ts";
 import { firstTriggerOf, triggerOf } from "@/wiring/main-thread/triggers/first-trigger.ts";
@@ -23,10 +26,32 @@ function writeLog(message: string) {
   log.write(message);
 }
 
+// While `bun run dev` runs, each saved file is swapped in place; the controller is then made again by
+// the newest code over the same windows, links and workers, and a conversation in progress goes on
+function rebuildOnDevSwap(controller: ReturnType<typeof buildController>) {
+  onDevSwap(({ files }) => {
+    try {
+      const { isConversationCarried } = controller.rebuild();
+      const carriedNote = isConversationCarried
+        ? "; the conversation in progress goes on, its engine and its event handlers as they were until it ends"
+        : "";
+      writeLog(`dev: swapped ${files.length} file(s); rebuilt the pill controller${carriedNote}`);
+    } catch (error) {
+      writeLog(
+        `dev: swapped ${files.length} file(s), but rebuilding the pill controller failed: ${errorMessage(error)}`
+      );
+    }
+  });
+}
+
 // The whole app: the first copy claims the single-instance pipe (a later copy hands over its press
 // and leaves), the main thread builds the pill controller over the devices, and the UI worker is
 // started with the other ends of its links
-export async function startApp({ files }: { files: ShippedFiles }) {
+export async function startApp({ files: shipped }: { files: ShippedFiles }) {
+  const files = withDevBuilds({
+    files: shipped,
+    marker: readPillDevMarker()
+  });
   keepRunningOnUnhandledErrors();
   ensureDpiAware();
   const relay = createTriggerRelay({ log: writeLog });
@@ -56,8 +81,9 @@ export async function startApp({ files }: { files: ShippedFiles }) {
   writeLog(`activation: ${activation.kind} (packaged: ${isPackaged}, args: ${userArguments(process.argv).join(" ")})`);
   void refreshInstalledExtension({ shippedDir: files.extensionDirectory });
   const channels = openChannels();
+  const { settings, isFirstRun } = await loadSettingsAtStart();
   const controller = buildController({
-    settings: await loadSettings(),
+    settings,
     installedVersion,
     files,
     channels,
@@ -67,6 +93,7 @@ export async function startApp({ files }: { files: ShippedFiles }) {
     },
     log: writeLog
   });
+  rebuildOnDevSwap(controller);
   serveKeyTriggers({
     transport: channels.transports.entry,
     onTrigger: payload => relay.send(payload),
@@ -77,7 +104,10 @@ export async function startApp({ files }: { files: ShippedFiles }) {
       writeLog(`trigger ${trigger}: ${errorMessage(error)}`);
     });
   });
-  const firstTrigger = firstTriggerOf(activation);
+  const firstTrigger = firstTriggerOf({
+    activation,
+    isFirstRun
+  });
   if (firstTrigger) {
     relay.send({
       trigger: firstTrigger,
@@ -89,7 +119,6 @@ export async function startApp({ files }: { files: ShippedFiles }) {
     files,
     workerPorts: channels.workerPorts,
     isPackaged,
-    isInUse: () => controller.isRunning || controller.view()?.isShown === true,
     onEnded: () => controller.dispose(),
     release: () => claim.close()
   });

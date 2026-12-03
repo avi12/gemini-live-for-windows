@@ -59,6 +59,11 @@ describe("settings store", () => {
     });
   });
 
+  it("counts only the launch that found no file as the first run", async () => {
+    assert.equal((await store().loadAtStart()).isFirstRun, true);
+    assert.equal((await store().loadAtStart()).isFirstRun, false);
+  });
+
   it("reads a settings.json written by the C# app", async () => {
     await fileSystem.writeFile(path.join(dir, "settings.json"), CSHARP_FILE);
     assert.deepEqual(await store().load(), {

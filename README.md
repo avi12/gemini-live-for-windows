@@ -38,10 +38,16 @@ Download the files from the [latest release](https://github.com/avi12/gemini-liv
 
 The extension hands the app your browser's Google session, so Gemini runs signed in as you.
 
-1. Open `chrome://extensions` (`edge://extensions` in Edge) and turn on **Developer mode** (top right).
-2. Drag `gemini-live-session-<version>-chrome.zip` from File Explorer onto the page.
+It comes with the app, which asks on its first launch: click **Add the browser extension**, which opens your browser's extensions page (or **Use an API key instead** to skip the extension):
 
-The `.crx` in the release is the same extension, signed. You can drag it in the same way, but on Windows, Chrome may turn off an extension that didn't come from the Chrome Web Store, so the `.zip` is the reliable choice.
+1. On that page, turn on **Developer mode** (top right).
+2. Drag the **Gemini Live extension** folder from the app onto the page. Or click **Copy folder path**, choose **Load unpacked** on the page, and paste the path into the folder picker (the app offers this first when a screen reader is running).
+
+Once the extension hands over your Google session, the setup closes by itself and Gemini starts listening.
+
+App updates change that folder, and the extension reloads itself to match.
+
+The release also attaches the extension as a `.zip` and a signed `.crx`. Those don't update by themselves, and on Windows, Chrome may turn off a `.crx` that didn't come from the Chrome Web Store.
 
 Stay signed in to Google in that browser. If you sign out there, Gemini Live waits until you sign back in.
 
@@ -149,7 +155,7 @@ bun run dev -- --mock --scenario keyPrompt   # start the mock on another scenari
 
 **Against the installed app.** While `bun run dev` runs it keeps `%LOCALAPPDATA%\GeminiLive\dev.json` (`pillDevEntry`, `repoRoot`, `pid`; the schema is `protocol/src/pill-dev.ts`). The app watches that file: when it appears the app restarts its pill from `pill/dev/attach.ts`, run by the bundled `node.exe` from the repo, which loads the pill's code through winui-svelte's module server and talks to the app over the real state protocol, so the pill shows your real session. When `bun run dev` stops (Ctrl+C, a kill, a crash) the marker goes, or its `pid` is dead and it is ignored, and the app goes back to the bundled pill with no manual step. Without a marker nothing changes. The app honors it in `app/src/wiring/dev/` (`source-loader.ts` and `dev-restart.ts`).
 
-**Mock.** The pill's real entry (`pill/src/mount.ts`) runs on winui-svelte's dev server, and `pill/dev/` stands in for the app: it serves the view over the same state protocol, so no app needs to be running. Scenarios (`pill/dev/scenarios.ts`): idle, captions, gearMenu, keyPrompt, updateAvailable, cameraShared. In an interactive terminal press `1`-`6` to pick one, or `n` / `p` for next / previous; Ctrl+C closes the pill. The gear menu opens with a click, and its items come from the gearMenu scenario. Actions the pill sends are printed to the terminal and change nothing.
+**Mock.** The pill's real entry (`pill/src/mount.ts`) runs on winui-svelte's dev server, and `pill/dev/` stands in for the app: it serves the view over the same state protocol, so no app needs to be running. Scenarios (`pill/dev/mock/scenario-views.ts`): idle, listening, captions, longCaptions, gearMenu, displayMenu, keyPrompt, updateAvailable, cameraShared, extensionNeeded, extensionSetup. In an interactive terminal press a number key to pick one, or `n` / `p` for next / previous; Ctrl+C closes the pill. The gear menu opens with a click, and its items come from the gearMenu scenario. Actions the pill sends are printed to the terminal and change nothing.
 
 ### Lint
 

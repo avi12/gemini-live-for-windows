@@ -136,7 +136,6 @@ text-block {
 .live-muted-fill {
   background-color: var(--live-muted);
 }
-
 .live-label {
   font-size: 14px;
 }
@@ -224,6 +223,32 @@ text-block {
   --button-foreground-pressed: var(--live-text);
 }
 
+/* Something to drag out of the window (the extension folder): its M3 Expressive icon container is
+   the handle */
+.live-drag-tile-icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background-color: var(--live-share);
+}
+
+.live-drag-tile-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--live-on-share);
+}
+
+.live-drag-tile-label {
+  color: var(--live-text);
+}
+
+/* The rule that sets a panel (the extension's setup, a camera note) apart from the transcript above it */
+.live-divider {
+  height: 1px;
+  margin: 6px 0 2px;
+  background-color: var(--live-outline-variant);
+}
+
 .live-round-button {
   width: 40px;
   height: 40px;
@@ -246,6 +271,14 @@ text-block {
   --button-background: var(--live-mic-control);
   --button-background-pointer-over: var(--live-mic-control-hover);
   --button-background-pressed: var(--live-mic-control-hover);
+}
+
+/* The label of an accent button whose content is laid out by hand (icon and label), which doesn't
+   take the button's own text color */
+.live-accent-button-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--live-on-share);
 }
 
 .live-accent-button {

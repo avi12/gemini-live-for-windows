@@ -2,47 +2,30 @@ import fileSystem from "node:fs/promises";
 import path from "node:path";
 
 import { log } from "@/core/log/log.ts";
-import { copyTextWithPowerShell } from "@/lib/clipboard.ts";
-import type { CopyText } from "@/lib/clipboard.ts";
 import { errorMessage } from "@/lib/error-message.ts";
-import { launchDetached } from "@/lib/launch.ts";
-import type { Launch } from "@/lib/launch.ts";
 import { browserDir } from "@/lib/paths.ts";
 
-import { defaultBrowser } from "./default-browser.ts";
-import type { DefaultBrowser } from "./default-browser.ts";
+import { type BrowserPageRequest, type OpenBrowserPage, openBrowserPage } from "./browser-page.ts";
+import { type BrowserProfile, signedInBrowser } from "./signed-in-browser.ts";
 
 const EXTENSION_FOLDER = "extension";
+const BLANK_PAGE = "about:blank";
 
+// The folder the user drags onto the extensions page; the browser keeps loading it from here
 function installedExtensionDir(dir = browserDir()) {
   return path.join(dir, EXTENSION_FOLDER);
 }
 
 // Puts the extension's files somewhere a browser can load them from
-async function copyShippedExtension({
-  shippedDir,
-  targetDir = installedExtensionDir()
-}: {
-  shippedDir: string;
-  targetDir?: string;
-}) {
+async function copyShippedExtension({ shippedDir, targetDir }: { shippedDir: string; targetDir: string }) {
   await fileSystem.cp(shippedDir, targetDir, {
     recursive: true,
     force: true
   });
 }
 
-async function exists(target: string) {
-  try {
-    await fileSystem.access(target);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-// Keeps an installed copy current with the build this app ships, so an update reaches the browser
-// the next time it reloads the extension. Does nothing before the first setup.
+// Keeps that folder current with the build this app ships; the extension notices a new version
+// there and reloads itself
 export async function refreshInstalledExtension({
   shippedDir,
   targetDir = installedExtensionDir()
@@ -50,10 +33,6 @@ export async function refreshInstalledExtension({
   shippedDir: string;
   targetDir?: string;
 }) {
-  if (!(await exists(targetDir))) {
-    return;
-  }
-
   try {
     await copyShippedExtension({
       shippedDir,
@@ -64,39 +43,39 @@ export async function refreshInstalledExtension({
   }
 }
 
-// The start command resolves "chrome", "brave" and "msedge" through the App Paths registry key,
-// the way Windows' Run box does; chrome:// pages open only through the browser itself
-function openExtensionsPage({ browser, launch = launchDetached }: { browser: DefaultBrowser; launch?: Launch }) {
-  launch({
-    file: "cmd.exe",
-    args: ["/c", "start", "", browser.executable, browser.extensionsPage]
-  });
+// A new tab in the profile signed in to Google, with its extensions page typed in. Given a page and no
+// --new-window, a running browser opens it as a tab of its most recently active window and brings that
+// window to the front; one not running opens a window. A browser missing from the registry is started by
+// name, which the App Paths key resolves the way Windows' Run box does.
+function extensionsPageRequest({ browser, executable, profileDirectory }: BrowserProfile) {
+  return {
+    file: executable ?? browser.appPathName,
+    args: [...(profileDirectory === undefined ? [] : [`--profile-directory=${profileDirectory}`]), BLANK_PAGE],
+    processName: path.parse(browser.appPathName).name,
+    address: browser.extensionsPage
+  } satisfies BrowserPageRequest;
 }
 
-// One-click setup: loading an unpacked extension is the one step a browser won't let an app do for
-// you, so copy it, put its folder on the clipboard and open the extensions page
+// Setup: installing the extension is the one step a browser won't let an app do for you, so open
+// its extensions page; resolves to the folder to drag onto it
 export async function connectExtension({
   shippedDir,
   targetDir = installedExtensionDir(),
-  copyText = copyTextWithPowerShell,
-  launch = launchDetached,
-  findBrowser = defaultBrowser
+  openPage = openBrowserPage,
+  findBrowser = signedInBrowser
 }: {
   shippedDir: string;
   targetDir?: string;
-  copyText?: CopyText;
-  launch?: Launch;
-  findBrowser?: () => Promise<DefaultBrowser>;
+  openPage?: OpenBrowserPage;
+  findBrowser?: () => Promise<BrowserProfile>;
 }) {
   await copyShippedExtension({
     shippedDir,
     targetDir
   });
-  await copyText(targetDir).catch(error => {
-    log.write(`clipboard busy: ${errorMessage(error)}`);
+  // The steps show meanwhile; the page takes a moment to open
+  openPage(extensionsPageRequest(await findBrowser())).catch((error: unknown) => {
+    log.write(`opening the extensions page failed: ${errorMessage(error)}`);
   });
-  openExtensionsPage({
-    browser: await findBrowser(),
-    launch
-  });
+  return targetDir;
 }

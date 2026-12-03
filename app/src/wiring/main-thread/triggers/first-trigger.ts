@@ -6,8 +6,9 @@ export function triggerOf(activation: Activation) {
   return activation.kind === ActivationKind.KEY ? activation.trigger : KeyTrigger.TAP;
 }
 
-// A launch at sign-in, or a restart after a crash, only readies the app; any other start is a press of the key
-export function firstTriggerOf(activation: Activation) {
+// A launch at sign-in, or a restart after a crash, only readies the app; any other start is a press of
+// the key. The very first run shows the pill however it started, so the setup is in view unasked.
+export function firstTriggerOf({ activation, isFirstRun }: { activation: Activation; isFirstRun: boolean }) {
   const isReadyOnly = activation.kind === ActivationKind.STARTUP || activation.kind === ActivationKind.RECOVERED;
-  return isReadyOnly ? undefined : triggerOf(activation);
+  return isReadyOnly && !isFirstRun ? undefined : triggerOf(activation);
 }
