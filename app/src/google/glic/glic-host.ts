@@ -85,7 +85,6 @@ export function createGlicHost({
   return {
     ...lifecycle,
     onEvent: events.subscribe,
-    setMuted: commands.sendMuted,
     listMicrophones: pageRequests.listMicrophones,
     runAction: pageRequests.runAction,
     swapBridge: webHost.swapBridge,

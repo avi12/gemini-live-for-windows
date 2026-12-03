@@ -104,10 +104,17 @@ export function createGlicLifecycle({
     return commands.sendMic(id);
   }
 
+  // Remembered, so Live listening again (a resumed call) is muted again too
+  function setMuted(isMuted: boolean) {
+    state.isMuted = isMuted;
+    return commands.sendMuted(isMuted);
+  }
+
   return {
     warmUp,
     start,
     stop,
-    setMicrophone
+    setMicrophone,
+    setMuted
   };
 }

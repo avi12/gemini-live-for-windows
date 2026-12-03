@@ -83,7 +83,7 @@ export function registerGlicPageMessages({
     log.write("glic: live");
     state.ready.resolve();
   });
-  messenger.onMessage(GlicMessage.STATE, message => {
+  messenger.onMessage(GlicMessage.STATE, async message => {
     const parsed = glicStateSchema.safeParse(message.data);
     if (!parsed.success) {
       return;
@@ -91,9 +91,15 @@ export function registerGlicPageMessages({
 
     // Each change of Live's state is told once: a pause the bridge resumes shows as resuming, then listening
     log.write(`glic: state ${parsed.data}`);
+    const isListening = parsed.data === glicStateSchema.enum.listening;
+    // Live opens the microphone again each time it starts listening, unmuted; the user's mute holds
+    if (isListening && state.isMuted) {
+      await commands.sendMuted(true);
+    }
+
     events.emit({
       kind: GlicHostEventKind.STATE,
-      isListening: parsed.data === glicStateSchema.enum.listening
+      isListening
     });
   });
   messenger.onMessage(GlicMessage.TRANSCRIPT, message => {

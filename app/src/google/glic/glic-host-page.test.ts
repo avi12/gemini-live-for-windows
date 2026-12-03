@@ -27,6 +27,34 @@ afterEach(() => {
   mock.timers.reset();
 });
 
+describe("the mute", () => {
+  test("holds through a resumed call, and isn't sent again while unmuted", async () => {
+    const { host, factory } = setup({ saved: [cookie("SID")] });
+    await host.warmUp();
+    await host.setMuted(true);
+    pageSends({
+      view: factory.latest,
+      type: GlicMessage.STATE,
+      data: GlicState.RESUMING
+    });
+    pageSends({
+      view: factory.latest,
+      type: GlicMessage.STATE,
+      data: GlicState.LISTENING
+    });
+    await flush();
+    assert.equal(factory.latest?.requestsOf(GlicMessage.SET_MUTED).length, 2);
+    await host.setMuted(false);
+    pageSends({
+      view: factory.latest,
+      type: GlicMessage.STATE,
+      data: GlicState.LISTENING
+    });
+    await flush();
+    assert.equal(factory.latest?.requestsOf(GlicMessage.SET_MUTED).length, 3);
+  });
+});
+
 describe("reports from the page", () => {
   test("captions and states become events", async () => {
     const { host, factory, events } = setup({ saved: [cookie("SID")] });

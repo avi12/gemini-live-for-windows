@@ -8,6 +8,9 @@ export interface GlicState {
   session: readonly BrowserCookie[];
   sessionPrint: string;
   microphoneId: string | null;
+  // The mute the user chose, re-applied whenever Live (re)starts listening: a call the bridge resumes
+  // opens the microphone again, unmuted
+  isMuted: boolean;
   isActive: boolean;
   isBooted: boolean;
   isUnavailable: boolean;
@@ -19,6 +22,7 @@ export function createGlicState() {
     session: [],
     sessionPrint: "",
     microphoneId: null,
+    isMuted: false,
     isActive: false,
     isBooted: false,
     isUnavailable: false,
