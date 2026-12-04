@@ -5,7 +5,7 @@ import { collectCookies } from "@/lib/google-cookies";
 import { readInstance, retire } from "@/lib/instance";
 import { readLinkInfo } from "@/lib/native-host";
 import { ReconnectController } from "@/lib/reconnect";
-import { refreshGoogleSession } from "@/lib/refresh";
+import { rotateGoogleSession } from "@/lib/refresh";
 import { reloadIfUpdated } from "@/lib/self-update";
 import { socketTransport } from "@/lib/socket-transport";
 
@@ -196,11 +196,11 @@ function open({ link, info }: { link: Link; info: LinkInfo }) {
       return collectCookies();
     });
     // The app's copy stopped working (Gemini says signed out / unavailable). Send what we have,
-    // and refresh it; the refreshed cookies follow through the cookie-change push.
+    // and rotate it; the new cookies follow through the cookie-change push.
     messenger.onMessage(LinkMessage.REFRESH, async () => {
       requireTrusted(link);
       await pushSession();
-      await refreshGoogleSession();
+      await rotateGoogleSession();
     });
     // The app pings every ~20 s; the reply is the keepalive that holds this service worker awake.
     messenger.onMessage(LinkMessage.PING, () => requireTrusted(link));

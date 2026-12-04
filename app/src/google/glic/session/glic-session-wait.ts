@@ -95,7 +95,7 @@ export function createSessionWaiter({
       setTimeout(offerSetupIfSilent, RECONNECT_GRACE_MS);
     }
 
-    // The extension's refresh page runs ~15 s; still failing after that means really signed out
+    // A rotation's cookies arrive within seconds; still failing well after means really signed out
     setTimeout(() => {
       const isStillSignedOut = state.isActive && state.isUnavailable;
       if (isStillSignedOut) {
