@@ -114,6 +114,17 @@ export function installDesktopMic({
           return stream;
         }
 
+        // A microphone that ends by itself (unplugged, a driver reset, sleep) leaves the gated
+        // stream live and carrying only comfort noise, so Live never notices: reopen it. Stopping a
+        // track ourselves fires no "ended".
+        for (const track of stream.getAudioTracks()) {
+          installation.listen<Event>({
+            target: track,
+            type: "ended",
+            listener: reopen
+          });
+        }
+
         const gate = await gateMicrophone(stream);
         gate.setOpen(!isMuted);
         micGates.add(gate);
