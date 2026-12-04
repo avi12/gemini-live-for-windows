@@ -66,6 +66,30 @@ const INTENT = new RegExp(
   "i"
 );
 
+// The words above are everyday speech too ("keep its width", "the click event", "note that"), and a
+// false match cuts Gemini off. So an app lookup needs the user's own data, a new item for an app, or
+// the app's name.
+const APP_ITEM = "(calendar|schedule|meetings?|appointments?|events?|reminders?|tasks?|to-?dos?|notes?|e-?mails?)";
+
+const USERS_APP_DATA = String.raw`\b(my|your) ((next|new|unread|latest|last|google) )?(${APP_ITEM}|keep|inbox|mail|gmail)\b`;
+
+const NEW_APP_ITEM = String.raw`\b(add|create|schedule|set( up)?|make|send)( me)? (a |an |new )+(calendar )?${APP_ITEM}\b`;
+
+const APP_REFERENCE = new RegExp(
+  [USERS_APP_DATA, NEW_APP_ITEM, String.raw`\bgmail\b|\bgoogle (calendar|keep|tasks)\b`].join("|"),
+  "i"
+);
+
+// Requests that name no app of the user's in those words
+const APP_ASK = new RegExp(
+  String.raw`\bremind me\b|\bdo i have (any |a |an )?(new |unread )?${APP_ITEM}\b` + "|" + NEW_APP_ITEM,
+  "i"
+);
+
+// Gemini saying which kind of item it can't make, without calling it the user's
+const REFUSED_ITEM =
+  /\b(add|create|set|send|check|access|read) (up )?(a |an )?(calendar |new )?(reminders?|events?|e-?mails?)\b/i;
+
 const LIGHTS_TOPIC = /\blights?\b/i;
 const SWITCH_VERB = /\b(turn|switch|put|flip|kill)\b/i;
 const TURN_ON = /\bon\b/i;
@@ -99,14 +123,14 @@ export function lightsCommand(text: string) {
   return { isOn: isTurningOn };
 }
 
-// Gemini refusing an app it can't reach in Live: a refusal plus an app topic
+// Gemini refusing an app it can't reach in Live: a refusal about one of the user's apps
 export function needsApp(text: string) {
-  return REFUSAL.test(text) && APP_TOPIC.test(text);
+  return REFUSAL.test(text) && (APP_REFERENCE.test(text) || REFUSED_ITEM.test(text));
 }
 
 // The user plainly asking an app to do or report something, which Live can't
 export function targetsApp(text: string) {
-  return APP_TOPIC.test(text) && INTENT.test(text);
+  return APP_ASK.test(text) || (APP_REFERENCE.test(text) && INTENT.test(text));
 }
 
 // The user asking for a link outright, which Live can only say

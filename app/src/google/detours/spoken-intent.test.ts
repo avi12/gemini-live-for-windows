@@ -42,6 +42,23 @@ describe("apps", () => {
     assert.equal(targetsApp("tell me a joke"), false);
   });
 
+  test("leaves everyday sentences that only share a word with an app", () => {
+    assert.equal(targetsApp("how do I make the table keep its width?"), false);
+    assert.equal(targetsApp("can you check why the click event fires twice?"), false);
+    assert.equal(targetsApp("show me how to add styles to the README note"), false);
+    assert.equal(needsApp("You don't need to keep the border, just remove it."), false);
+    assert.equal(needsApp("GitHub can't style tables, so note that inline CSS is stripped."), false);
+  });
+
+  test("still reads requests about the user's own apps", () => {
+    assert.equal(targetsApp("what's on my calendar"), true);
+    assert.equal(targetsApp("check my unread email"), true);
+    assert.equal(targetsApp("remind me to call mom"), true);
+    assert.equal(targetsApp("do I have any meetings tomorrow"), true);
+    assert.equal(needsApp("I can't set reminders in this mode"), true);
+    assert.equal(needsApp("I don't have access to your calendar"), true);
+  });
+
   test("names the app a request mentions", () => {
     assert.equal(appName("check my inbox"), "Gmail");
     assert.equal(appName("add a to-do"), "Tasks");

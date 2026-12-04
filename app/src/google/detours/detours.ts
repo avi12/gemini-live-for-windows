@@ -74,7 +74,10 @@ export function createDetours({
         ...text,
         request,
         statusText: `Checking ${appName(request)}…`,
-        buildPrompt: async () => request
+        async buildPrompt() {
+          log.write(`text turn asks: ${request}`);
+          return request;
+        }
       }),
     runWebSearch: (request: string) =>
       runTextDetour({
