@@ -15,18 +15,18 @@ export function handleTrigger({ context, trigger }: { context: PillContext; trig
   }
 
   const isHoldStart = trigger === KeyTrigger.HOLD_START;
+  if (isHoldStart) {
+    setMuted({
+      context,
+      isMuted: false
+    });
+  }
+
   const isStarting = isTap || (isHoldStart && !isLive);
   if (isStarting) {
     return startConversation({
       context,
       monitor: deps.displays.active()
-    });
-  }
-
-  if (isHoldStart) {
-    setMuted({
-      context,
-      isMuted: false
     });
   }
 

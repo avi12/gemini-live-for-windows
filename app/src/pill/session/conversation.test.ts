@@ -82,7 +82,7 @@ describe("starting a conversation", () => {
 });
 
 describe("a new session after muting", () => {
-  it("never shows the old mute, not even while connecting", async () => {
+  it("stays muted, even while connecting", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.MUTE });
     await pill.controller.onTrigger(KeyTrigger.TAP);
@@ -90,7 +90,19 @@ describe("a new session after muting", () => {
     pill.controller.subscribe(view => seen.push(view.isMuted));
     seen.length = 0;
     await pill.controller.onTrigger(KeyTrigger.TAP);
-    assert.deepEqual([...new Set(seen)], [false]);
+    await settle();
+    assert.deepEqual([...new Set(seen)], [true]);
+    assert.equal(pill.engine.engine.isMuted, true);
+  });
+
+  it("is unmuted by a hold", async () => {
+    const pill = await started();
+    await pill.controller.apply({ kind: PillActionKind.MUTE });
+    await pill.controller.onTrigger(KeyTrigger.TAP);
+    await pill.controller.onTrigger(KeyTrigger.HOLD_START);
+    await settle();
+    assert.equal(pill.controller.view()?.isMuted, false);
+    assert.equal(pill.engine.engine.isMuted, false);
   });
 });
 

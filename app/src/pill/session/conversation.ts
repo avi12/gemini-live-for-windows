@@ -13,7 +13,6 @@ const EXIT_SETTLE_MS = 400;
 export async function startConversation({ context, monitor }: { context: PillContext; monitor: Monitor }) {
   const { state, deps, captions } = context;
   captions.clear();
-  state.isMuted = false;
   showOn({
     context,
     monitor
@@ -30,6 +29,8 @@ export async function startConversation({ context, monitor }: { context: PillCon
     monitor
   });
   state.conversation = engine;
+  // The mute outlives the conversation, so a muted microphone is never open while connecting
+  engine.isMuted = state.isMuted;
   followEngine({
     context,
     engine

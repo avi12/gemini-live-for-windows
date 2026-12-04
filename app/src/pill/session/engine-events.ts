@@ -107,8 +107,8 @@ export function followEngine({ context, engine }: { context: PillContext; engine
   });
 }
 
-// Starts the engine and, once it listens, unmutes it; a start that fails shows why, and a missing or
-// refused API key brings up the key prompt
+// Starts the engine and, once it listens, applies the mute again; a start that fails shows why, and a
+// missing or refused API key brings up the key prompt
 export async function connect({ context, engine }: { context: PillContext; engine: LiveEngine }) {
   const { state, deps } = context;
   function isReplaced() {
@@ -156,7 +156,7 @@ export async function connect({ context, engine }: { context: PillContext; engin
 
   setMuted({
     context,
-    isMuted: false
+    isMuted: state.isMuted
   });
   runInBackground({
     context,
