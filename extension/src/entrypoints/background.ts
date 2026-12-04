@@ -9,31 +9,37 @@
 import { isGoogleCookie } from "@/lib/google-cookies";
 import { recordInstall } from "@/lib/instance";
 import { announceClaim, ensureLinkConnected, pushSessionSoon } from "@/lib/link";
-import { rotateGoogleSession } from "@/lib/refresh";
+import { nextRotationAt, rotateGoogleSession } from "@/lib/refresh";
 import { reloadIfUpdated } from "@/lib/self-update";
 
 // Wakes the suspendable MV3 worker so a link dropped while it slept (e.g. the app launched
 // later) reconnects within 30 seconds, Chrome's floor for a periodic alarm (since Chrome 120).
 const LINK_KEEPALIVE_MINUTES = 0.5;
 
-// Google's pages rotate the session's short-lived cookies about this often
-const ROTATE_MINUTES = 10;
-
 /** Every alarm this worker creates; onAlarm dispatches on the name. */
 enum AlarmName {
   /** Periodic keepalive that reconnects a dropped link. */
   LINK = "link",
-  /** Periodic rotation of the Google session, so it stays fresh with no Google page open. */
+  /** The next rotation of the Google session, so it stays fresh with no Google page open. */
   ROTATE = "rotate"
 }
 
-// Creating an alarm again restarts its period, and the keepalive wakes this worker far more often
-// than a rotation is due, so it is only created when missing
 async function scheduleRotation() {
+  await browser.alarms.create(AlarmName.ROTATE, { when: await nextRotationAt() });
+}
+
+// The keepalive wakes this worker far more often than a rotation is due, so a start only schedules
+// one when none is waiting: scheduling again would keep pushing it back
+async function scheduleMissingRotation() {
   const scheduled = await browser.alarms.get(AlarmName.ROTATE);
   if (!scheduled) {
-    await browser.alarms.create(AlarmName.ROTATE, { periodInMinutes: ROTATE_MINUTES });
+    await scheduleRotation();
   }
+}
+
+async function rotateAndReschedule() {
+  await rotateGoogleSession();
+  await scheduleRotation();
 }
 
 // WXT discovers entrypoints by their default export, so this one file is exempt from the
@@ -54,10 +60,10 @@ export default defineBackground(() => {
   browser.runtime.onStartup.addListener(() => ensureLinkConnected());
 
   void browser.alarms.create(AlarmName.LINK, { periodInMinutes: LINK_KEEPALIVE_MINUTES });
-  void scheduleRotation();
+  void scheduleMissingRotation();
   browser.alarms.onAlarm.addListener(alarm => {
     if (alarm.name === AlarmName.ROTATE) {
-      void rotateGoogleSession();
+      void rotateAndReschedule();
       return;
     }
 

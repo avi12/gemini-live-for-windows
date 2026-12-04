@@ -14,7 +14,36 @@ const ROTATE_BODY = '[000,"-0000000000000000000"]';
 // Google answers 429 to rotations in quick succession, and the app asks after every failed start
 const ROTATE_COOLDOWN_MS = 60_000;
 
+// The short-lived cookie a rotation replaces
+const ROTATED_COOKIE = "__Secure-1PSIDTS";
+
+// With no expiry coming sooner, this is about how often Google's own pages rotate
+const ROTATE_EVERY_MS = 10 * 60_000;
+
+// Rotate this long before the cookie expires
+const EXPIRY_MARGIN_MS = 60_000;
+
 let lastRotationAt = 0;
+
+/**
+ * When to rotate next: just before the cookie expires if that comes first, else after the usual
+ * interval. Google marks it as lasting a year while refusing it far sooner, so the interval is what
+ * usually applies.
+ */
+export async function nextRotationAt() {
+  const cookie = await browser.cookies.get({
+    url: ROTATE_URL,
+    name: ROTATED_COOKIE
+  });
+  const usual = Date.now() + ROTATE_EVERY_MS;
+  if (cookie?.expirationDate === undefined) {
+    return usual;
+  }
+
+  const beforeExpiry = cookie.expirationDate * 1000 - EXPIRY_MARGIN_MS;
+  // An already expired cookie must not make the alarm fire back to back
+  return Math.max(Date.now() + ROTATE_COOLDOWN_MS, Math.min(usual, beforeExpiry));
+}
 
 /** Asks Google to rotate the session's cookies, unless it was just asked. */
 export async function rotateGoogleSession() {
