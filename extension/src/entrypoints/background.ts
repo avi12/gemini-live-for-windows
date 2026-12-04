@@ -28,8 +28,8 @@ async function scheduleRotation() {
   await browser.alarms.create(AlarmName.ROTATE, { when: await nextRotationAt() });
 }
 
-// The keepalive wakes this worker far more often than a rotation is due, so a start only schedules
-// one when none is waiting: scheduling again would keep pushing it back
+// The keepalive runs far more often than a rotation is due, so it only schedules one when none is
+// waiting: scheduling again would keep pushing it back
 async function scheduleMissingRotation() {
   const scheduled = await browser.alarms.get(AlarmName.ROTATE);
   if (!scheduled) {
@@ -60,10 +60,9 @@ export default defineBackground(() => {
   browser.runtime.onStartup.addListener(() => ensureLinkConnected());
 
   void browser.alarms.create(AlarmName.LINK, { periodInMinutes: LINK_KEEPALIVE_MINUTES });
-  void scheduleMissingRotation();
-  browser.alarms.onAlarm.addListener(alarm => {
+  browser.alarms.onAlarm.addListener(async alarm => {
     if (alarm.name === AlarmName.ROTATE) {
-      void rotateAndReschedule();
+      await rotateAndReschedule();
       return;
     }
 
@@ -72,8 +71,10 @@ export default defineBackground(() => {
     }
 
     ensureLinkConnected();
+    // The keepalive also starts the rotation schedule, and restores it if it was ever lost
+    await scheduleMissingRotation();
     // A failed read is a copy still being written; the next alarm reads it again
-    reloadIfUpdated().catch(() => undefined);
+    await reloadIfUpdated().catch(() => undefined);
   });
 
   browser.cookies.onChanged.addListener(({ cookie }) => {
