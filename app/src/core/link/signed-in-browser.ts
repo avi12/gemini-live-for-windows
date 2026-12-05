@@ -39,7 +39,7 @@ const isSignedInPreferences = createGuard(
 
 export type ReadText = (file: string) => Promise<string | undefined>;
 
-async function readTextFile(file: string) {
+export async function readTextFile(file: string) {
   try {
     return await fileSystem.readFile(file, "utf8");
   } catch {
@@ -62,7 +62,7 @@ async function readJson({ file, readText }: { file: string; readText: ReadText }
 }
 
 // A browser's profiles, the last used first
-async function profilesOf({ dataDir, readText }: { dataDir: string; readText: ReadText }) {
+export async function profilesOf({ dataDir, readText }: { dataDir: string; readText: ReadText }) {
   const state = await readJson({
     file: path.join(dataDir, LOCAL_STATE_FILE),
     readText
@@ -78,7 +78,9 @@ async function profilesOf({ dataDir, readText }: { dataDir: string; readText: Re
     : names;
 }
 
-async function signedInProfileOf({ dataDir, readText }: { dataDir: string; readText: ReadText }) {
+// The profile signed in to Google under one browser's own data root; shared by signedInBrowser
+// (tries every installed browser) and anything that already knows which browser it wants
+export async function signedInProfileOf({ dataDir, readText }: { dataDir: string; readText: ReadText }) {
   for (const profile of await profilesOf({
     dataDir,
     readText
@@ -105,7 +107,7 @@ export interface BrowserProfile {
 
 type AppDataFolders = Record<AppDataRoot, string>;
 
-function appDataFolders() {
+export function appDataFolders() {
   const home = operatingSystem.homedir();
   const folders: AppDataFolders = {
     [AppDataRoot.LOCAL]: process.env[AppDataRoot.LOCAL] ?? path.join(home, "AppData", "Local"),
