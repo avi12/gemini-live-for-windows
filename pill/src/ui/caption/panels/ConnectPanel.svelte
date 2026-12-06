@@ -1,0 +1,118 @@
+<script lang="ts">
+  import { sendAction, view } from "@/lib/view.svelte.ts";
+  import { EngineKind, PillActionKind } from "@gemini-live/protocol/view";
+  import { Glyph } from "@/ui/glyph/glyphs.ts";
+  import ChoiceButton from "@/ui/caption/panels/ChoiceButton.svelte";
+  import ExtensionPanel from "@/ui/caption/panels/ExtensionPanel.svelte";
+  import KeyPanel from "@/ui/caption/panels/KeyPanel.svelte";
+  import SignInPanel from "@/ui/caption/panels/SignInPanel.svelte";
+  import Collapse from "@/ui/caption/panels/Collapse.svelte";
+  import { StackPanel, TextBlock } from "winui-svelte/components";
+
+  // The three ways to authenticate, each with the one thing it is for, and the same look. Sign-in
+  // leads: it needs no browser and no key. The gear menu's "Set up Gemini authentication" opens it.
+  const OPTIONS = [
+    {
+      glyph: Glyph.ACCOUNT,
+      name: "Sign in with Google",
+      detail: "Uses your Gemini subscription. No install.",
+      helpText: "Opens a Google sign-in window inside Gemini Live",
+      action: {
+        kind: PillActionKind.SIGN_IN_GOOGLE
+      },
+      isChromiumNeeded: false,
+      panel: SignInPanel,
+      isOpen: () => view.isSigningIn,
+      close: {
+        kind: PillActionKind.CANCEL_SIGN_IN
+      }
+    },
+    {
+      glyph: Glyph.EXTENSION,
+      name: "Sideload the extension in a Chromium browser",
+      detail: "Uses the account signed in to Chrome, Edge, etc.",
+      helpText: "Shows how to add the companion extension to a Chromium browser",
+      action: {
+        kind: PillActionKind.OPEN_EXTENSION_STEPS
+      },
+      isChromiumNeeded: true,
+      panel: ExtensionPanel,
+      isOpen: () => view.extensionSetup !== null,
+      close: {
+        kind: PillActionKind.CLOSE_EXTENSION_STEPS
+      }
+    },
+    {
+      glyph: Glyph.KEY,
+      name: "Use an API key",
+      detail: "No Google account. You pay per use.",
+      helpText: "Talks to Gemini with your own Gemini API key, without your Google account",
+      action: {
+        kind: PillActionKind.SET_ENGINE,
+        engine: EngineKind.API_KEY
+      },
+      isChromiumNeeded: false,
+      panel: KeyPanel,
+      isOpen: () => view.isKeyPromptShown,
+      close: {
+        kind: PillActionKind.CANCEL_KEY
+      }
+    }
+  ] as const;
+
+  const options = $derived(OPTIONS.filter(option => !option.isChromiumNeeded || !view.isChromiumMissing));
+
+  // Choosing the key engine asks for the key by itself; when it is already chosen, nothing would
+  // change, so the same button asks for a new key
+  // Pressing a way that is open closes its steps again
+  function choose(option: (typeof OPTIONS)[number]) {
+    if (option.isOpen()) {
+      sendAction(option.close);
+      return;
+    }
+
+    const { action } = option;
+    const isKeyEngineAlready = action.kind === PillActionKind.SET_ENGINE && view.engine === EngineKind.API_KEY;
+    sendAction(isKeyEngineAlready ? { kind: PillActionKind.ASK_FOR_KEY } : action);
+  }
+</script>
+
+<StackPanel class="connect">
+  <TextBlock class="live-label title" automationHeadingLevel="Level2" text="Gemini Live" />
+  {#each options as option (option.name)}
+    {@const isOpen = option.isOpen()}
+    {@const Steps = option.panel}
+    <stack-panel class="way">
+      <ChoiceButton
+        name={option.name}
+        detail={option.detail}
+        glyph={option.glyph}
+        helpText={option.helpText}
+        {isOpen}
+        onclick={() => choose(option)}
+      />
+      <!-- Its steps open right under it, and the ways below slide down with them -->
+      <Collapse {isOpen}>
+        <Steps />
+      </Collapse>
+    </stack-panel>
+  {/each}
+</StackPanel>
+
+<style>
+  .connect {
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  /* A way and its steps, with no gap between: the steps' room is only there while they are open */
+  .way {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .title {
+    margin-bottom: 4px;
+    font-weight: 500;
+  }
+</style>

@@ -1,11 +1,11 @@
 <script lang="ts">
   import { sendAction } from "@/lib/view.svelte.ts";
   import { PillActionKind } from "@gemini-live/protocol/view";
+  import StepPanel from "@/ui/caption/panels/StepPanel.svelte";
   import { elementRef, focusElement } from "winui-svelte";
   import { projectAs } from "winui-svelte/bindings/lifetime";
   import { KeyRoutedEventArgs } from "winui-svelte/bindings/microsoft/ui/xaml/input/KeyRoutedEventArgs";
-  import { Hyperlink, PasswordBox, StackPanel, TextBlock } from "winui-svelte/components";
-  import type { TextBlock as TextBlockControl } from "winui-svelte/bindings/microsoft/ui/xaml/controls/TextBlock";
+  import { Hyperlink, PasswordBox } from "winui-svelte/components";
   import { VirtualKey } from "winui-svelte/enums";
 
   type FocusableControl = Parameters<typeof focusElement>[0]["control"];
@@ -15,7 +15,6 @@
   const API_KEY_PAGE = "https://aistudio.google.com/apikey";
 
   const box = elementRef<FocusableControl>();
-  const prompt = elementRef<TextBlockControl>();
   let key = $state("");
 
   $effect(() => {
@@ -44,13 +43,17 @@
     return () => clearInterval(timer);
   });
 
+  function goBack() {
+    key = "";
+    sendAction({ kind: PillActionKind.CANCEL_KEY });
+  }
+
   function onKeyDown(args: object) {
     const event = projectAs(args, KeyRoutedEventArgs);
     const isEscape = event.key === VirtualKey.Escape;
     if (isEscape) {
       event.handled = true;
-      key = "";
-      sendAction({ kind: PillActionKind.CANCEL_KEY });
+      goBack();
       return;
     }
 
@@ -68,27 +71,21 @@
   }
 </script>
 
-<StackPanel class="key-panel">
-  <TextBlock class="live-supporting-text" {@attach prompt.attach} textWrapping="Wrap">
-    Paste a Gemini API key (free at
-    <Hyperlink
-      onclick={() => sendAction({
-        kind: PillActionKind.OPEN_LINK,
-        uri: API_KEY_PAGE
-      })}>aistudio.google.com/apikey</Hyperlink>), then press Enter. Esc goes back.
-  </TextBlock>
+{#snippet description()}
+  Paste a Gemini API key (free at
+  <Hyperlink
+    onclick={() => sendAction({
+      kind: PillActionKind.OPEN_LINK,
+      uri: API_KEY_PAGE
+    })}>aistudio.google.com/apikey</Hyperlink>), then press Enter.
+{/snippet}
+
+<StepPanel {description}>
   <PasswordBox
     {@attach box.attach}
     automationId="api-key-box"
-    automationLabeledBy={prompt.current}
+    automationName="Gemini API key"
     onkeydown={(_sender, args) => onKeyDown(args)}
     bind:password={key}
   />
-</StackPanel>
-
-<style>
-  .key-panel {
-    gap: 8px;
-    margin-top: 4px;
-  }
-</style>
+</StepPanel>

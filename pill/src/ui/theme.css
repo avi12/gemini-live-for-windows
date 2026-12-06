@@ -223,6 +223,50 @@ text-block {
   --button-foreground-pressed: var(--live-text);
 }
 
+/* One way among several, a whole row that is the button: a tinted icon, a name and its one line.
+   Every colour is a theme token, so it reads the same in light and dark */
+.live-choice {
+  padding: 10px 16px 10px 10px;
+  border-color: var(--live-outline-variant);
+  border-width: 1px;
+  border-radius: 14px;
+  background-color: transparent;
+  --button-background: transparent;
+  --button-background-pointer-over: var(--live-hover-layer);
+  --button-background-pressed: var(--live-pressed-layer);
+  --button-border-brush: var(--live-outline-variant);
+  --button-border-brush-pointer-over: var(--live-outline);
+  --button-border-brush-pressed: var(--live-outline);
+  --button-foreground: var(--live-text);
+  --button-foreground-pointer-over: var(--live-text);
+  --button-foreground-pressed: var(--live-text);
+}
+
+.live-choice-icon-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background-color: var(--live-share);
+}
+
+.live-choice-icon {
+  font-size: 22px;
+  color: var(--live-on-share);
+}
+
+/* The arrow at the row's end, in the secondary text colour so it hints without competing */
+.live-choice-chevron {
+  width: 24px;
+  height: 24px;
+  color: var(--live-secondary-text);
+}
+
+.live-choice-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--live-text);
+}
+
 /* Something to drag out of the window (the extension folder): its M3 Expressive icon container is
    the handle */
 .live-drag-tile-icon-box {

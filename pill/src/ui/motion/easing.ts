@@ -146,5 +146,17 @@ const EASE_OUT_CURVE = {
   }
 } as const;
 
+// Material 3's emphasized easing, the curve of a container that grows or shrinks in place
+export const emphasized = cubicBezier({
+  horizontal: {
+    first: 0.2,
+    second: 0
+  },
+  vertical: {
+    first: 0,
+    second: 1
+  }
+});
+
 export const easeOut = cubicBezier(EASE_OUT_CURVE);
 export const EASE_OUT_CSS = cssOf(EASE_OUT_CURVE);

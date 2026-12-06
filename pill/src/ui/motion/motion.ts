@@ -9,6 +9,7 @@ export const Motion = {
   ENTER_MILLISECONDS: 400,
   EXIT_MILLISECONDS: 260,
   STANDARD_MILLISECONDS: 200,
+  STEPS_MILLISECONDS: 400,
   SWAP_OUT_MILLISECONDS: 100,
   FOLLOW_MILLISECONDS: 90,
   BOUNCE_MILLISECONDS: 100,
@@ -91,5 +92,11 @@ export const pillExit = sinkOutOf({
 });
 
 export const cardLift = liftOf({ rise: Motion.CARD_RISE });
+
+// How a card grows and shrinks to what it holds
+export const HEIGHT_GLIDE = {
+  duration: Motion.STANDARD_MILLISECONDS,
+  easing: "ease-out"
+} as const;
 
 export const lineLift = liftOf({ rise: Motion.LINE_RISE });
