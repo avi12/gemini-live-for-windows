@@ -386,6 +386,14 @@ describe("the extension steps", () => {
     assert.equal(view?.extensionSetup, null);
   });
 
+  it("opens the sign-in step without the sign-in window", async () => {
+    const pill = await started();
+    await pill.controller.apply({ kind: PillActionKind.OPEN_SIGN_IN_STEPS });
+    await settle();
+    assert.equal(pill.calls.includes("signInGoogle"), false);
+    assert.equal(pill.controller.view()?.isSigningIn, true);
+  });
+
   it("opens the in-app Google sign-in window on request", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.SIGN_IN_GOOGLE });

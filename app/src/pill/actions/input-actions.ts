@@ -13,6 +13,7 @@ import {
   hideKeyPanel,
   openConnection,
   openExtensionSteps,
+  openSignInSteps,
   signInGoogle
 } from "@/pill/menus/setup-panels.ts";
 
@@ -65,6 +66,9 @@ export async function applyInputAction({ context, action }: { context: PillConte
       return true;
     case PillActionKind.CLOSE_EXTENSION_STEPS:
       closeExtensionSteps(context);
+      return true;
+    case PillActionKind.OPEN_SIGN_IN_STEPS:
+      openSignInSteps(context);
       return true;
     case PillActionKind.SIGN_IN_GOOGLE:
       signInGoogle(context);

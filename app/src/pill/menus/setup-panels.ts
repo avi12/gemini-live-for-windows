@@ -146,16 +146,21 @@ async function openSignIn(context: PillContext) {
   }
 }
 
-export function signInGoogle(context: PillContext) {
+// The sign-in row pressed: only its step opens; the window opens when the person presses the step's button
+export function openSignInSteps(context: PillContext) {
   rememberGoogleWay({
     context,
     way: ConnectionMethod.SIGN_IN
   });
   // One way is open at a time: the sign-in step closes the others
   context.state.extensionFolder = null;
-  context.state.isKeyPromptShown = false;
+  hideKeyPanel(context);
   context.state.isSigningIn = true;
   context.changed();
+}
+
+export function signInGoogle(context: PillContext) {
+  openSignInSteps(context);
   runInBackground({
     context,
     task: openSignIn(context),

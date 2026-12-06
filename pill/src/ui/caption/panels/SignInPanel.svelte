@@ -8,14 +8,14 @@
 </script>
 
 {#snippet description()}
-  Finish signing in in the window that opened. This closes by itself when you are done.
+  Sign in to your Google account in a window beside the pill. It closes by itself when you are done.
 {/snippet}
 
 {#snippet actions()}
   <ChipButton
     glyph={Glyph.LAUNCH}
-    helpText="Brings the sign-in window to the front"
-    label="Show the window"
+    helpText="Opens the Google sign-in window, or brings it to the front"
+    label="Open the sign-in window"
     onclick={() => sendAction({ kind: PillActionKind.SIGN_IN_GOOGLE })}
   />
 {/snippet}

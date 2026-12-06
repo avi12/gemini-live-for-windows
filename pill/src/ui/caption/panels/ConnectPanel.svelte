@@ -17,9 +17,9 @@
       method: ConnectionMethod.SIGN_IN,
       name: "Sign in with Google",
       detail: "Uses your Gemini subscription. No install.",
-      helpText: "Opens a Google sign-in window inside Gemini Live",
+      helpText: "Shows how signing in with Google works",
       action: {
-        kind: PillActionKind.SIGN_IN_GOOGLE
+        kind: PillActionKind.OPEN_SIGN_IN_STEPS
       },
       isChromiumNeeded: false,
       panel: SignInPanel,
