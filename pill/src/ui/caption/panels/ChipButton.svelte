@@ -1,9 +1,12 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type { Glyph } from "@/ui/glyph/glyphs.ts";
   import { Button, FontIcon, TextBlock } from "winui-svelte/components";
 
   interface Props {
     glyph: Glyph;
+    // Drawn in place of the glyph when the chip wears a picture (a logo)
+    icon?: Snippet;
     label: string;
     // What pressing it does, read after its name by a screen reader
     helpText: string;
@@ -26,7 +29,11 @@
   onclick={props.onclick}
 >
   <stack-panel class="chip-face">
-    <FontIcon class="live-icon chip-icon" automationAccessibilityView="Raw" glyph={props.glyph} verticalAlignment="Center" />
+    {#if props.icon}
+      {@render props.icon()}
+    {:else}
+      <FontIcon class="live-icon chip-icon" automationAccessibilityView="Raw" glyph={props.glyph} verticalAlignment="Center" />
+    {/if}
     <TextBlock automationLiveSetting="Polite" text={props.label} verticalAlignment="Center" />
   </stack-panel>
 </Button>

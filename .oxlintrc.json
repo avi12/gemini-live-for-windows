@@ -6,6 +6,12 @@
   ],
   "overrides": [
     {
+      "files": ["pill/src/raw-imports.d.ts"],
+      "rules": {
+        "no-restricted-exports": "off"
+      }
+    },
+    {
       "files": ["bridge/**/*.ts", "extension/src/**", "messaging/src/**"],
       "env": {
         "browser": true,
