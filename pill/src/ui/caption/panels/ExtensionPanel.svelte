@@ -4,6 +4,7 @@
   import { Glyph, GlyphPath } from "@/ui/glyph/glyphs.ts";
   import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
   import NumberedStep from "@/ui/caption/panels/NumberedStep.svelte";
+  import TermsNotice from "@/ui/caption/panels/TermsNotice.svelte";
   import { PathIcon, TextBlock } from "winui-svelte/components";
   import { draggable, EffectAllowed, nativeFileAt } from "winui-svelte/data-transfer";
 
@@ -96,6 +97,7 @@
         {@render folderTile(folder)}
       {/if}
     </NumberedStep>
+    <TermsNotice />
   </stack-panel>
 {/if}
 

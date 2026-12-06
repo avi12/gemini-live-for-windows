@@ -4,6 +4,7 @@
   import { Glyph } from "@/ui/glyph/glyphs.ts";
   import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
   import StepPanel from "@/ui/caption/panels/StepPanel.svelte";
+  import TermsNotice from "@/ui/caption/panels/TermsNotice.svelte";
 </script>
 
 {#snippet description()}
@@ -20,4 +21,6 @@
 {/snippet}
 
 <!-- The step of "Sign in with Google": the window opened beside the pill is where it happens -->
-<StepPanel {actions} {description} />
+<StepPanel {actions} {description}>
+  <TermsNotice />
+</StepPanel>
