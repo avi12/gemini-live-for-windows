@@ -25,6 +25,9 @@
   let checkedKey = $state("");
 
   const isAnswerCurrent = $derived(key.trim() === checkedKey && checkedKey !== "");
+  // Done waits for a key to press it on: not an empty box, not while a check runs, not once Gemini Live
+  // has refused what the box holds (invalid, out of quota, unreachable, any other error)
+  const canSubmit = $derived(key.trim() !== "" && !view.isCheckingKey && !(isAnswerCurrent && view.keyError));
 
   $effect(() => {
     const typed = key.trim();
@@ -78,8 +81,7 @@
   // is taken, so the box keeps what was typed (to fix a typo) and nothing is sent while the box is empty
   // or a check is running.
   function submitKey() {
-    const isEmpty = key.trim().length === 0;
-    if (isEmpty || view.isCheckingKey) {
+    if (!canSubmit) {
       return;
     }
 
@@ -134,6 +136,7 @@
       <ChipButton
         glyph={Glyph.CHECK}
         helpText="Checks the Gemini API key with Gemini Live, and starts it with the key once it is accepted"
+        isEnabled={canSubmit}
         label={view.isCheckingKey ? "Checking…" : "Done"}
         onclick={submitKey}
       />

@@ -8,6 +8,8 @@
     // What pressing it does, read after its name by a screen reader
     helpText: string;
     onclick: () => void;
+    // A chip that can't be pressed now (default: it can)
+    isEnabled?: boolean;
   }
 
   const props: Props = $props();
@@ -20,6 +22,7 @@
   automationHelpText={props.helpText}
   automationName={props.label}
   horizontalAlignment="Left"
+  isEnabled={props.isEnabled ?? true}
   onclick={props.onclick}
 >
   <stack-panel class="chip-face">

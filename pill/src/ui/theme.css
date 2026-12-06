@@ -33,6 +33,8 @@
   --live-muted: #f9dedc;
   --live-on-muted: #410e0b;
   --live-error: #b3261e;
+  --live-disabled-text: rgb(29 27 32 / 0.38);
+  --live-disabled-outline: rgb(29 27 32 / 0.12);
   --live-inverse-surface: #303030;
   --live-inverse-text: #f2f2f2;
   --live-hover-layer: rgb(31 31 31 / 0.08);
@@ -65,6 +67,8 @@
     --live-muted: #f2b8b5;
     --live-on-muted: #601410;
     --live-error: #f2b8b5;
+    --live-disabled-text: rgb(227 227 227 / 0.38);
+    --live-disabled-outline: rgb(227 227 227 / 0.12);
     --live-inverse-surface: #e3e3e3;
     --live-inverse-text: #303030;
     --live-hover-layer: rgb(227 227 227 / 0.08);
@@ -229,6 +233,9 @@ text-block {
   --button-foreground: var(--live-text);
   --button-foreground-pointer-over: var(--live-text);
   --button-foreground-pressed: var(--live-text);
+  --button-foreground-disabled: var(--live-disabled-text);
+  --button-border-brush-disabled: var(--live-disabled-outline);
+  --button-background-disabled: transparent;
 }
 
 /* One way among several, a whole row that is the button: a tinted icon, a name and its one line.
