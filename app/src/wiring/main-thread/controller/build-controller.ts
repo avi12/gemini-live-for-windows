@@ -78,6 +78,24 @@ type ControllerResources = ReturnType<typeof buildControllerResources>;
 
 // The logic over the resources: the pill controller, serving the pill's window. Made again on each
 // dev hot swap, so every closure in it is the newest code; `stop` lets go of its subscriptions.
+// Puts the controller in front of the window. Serving builds the first view, which fails while a file is
+// saved half way; the controller then lets go of what it already watches (the update events take one
+// listener only), or every later swap would fail on the listener this one left behind.
+function serveOrLetGo({
+  resources,
+  controller
+}: {
+  resources: ControllerResources;
+  controller: ReturnType<typeof createPillController>;
+}) {
+  try {
+    return resources.pillLink.serve(controller);
+  } catch (error) {
+    controller.dispose();
+    throw error;
+  }
+}
+
 function buildControllerLogic({
   options,
   resources,
@@ -97,7 +115,12 @@ function buildControllerLogic({
         carried
       })
     : createPillController(deps);
-  const serving = { stop: resources.pillLink.serve(controller) };
+  const serving = {
+    stop: serveOrLetGo({
+      resources,
+      controller
+    })
+  };
   return {
     controller,
     stop() {
@@ -134,7 +157,10 @@ function buildPillDeps({
 }) {
   const { media, google, overlays, pillLink, checker } = resources;
   return {
-    settings: createSettingsPort(settings),
+    settings: createSettingsPort({
+      settings,
+      log
+    }),
     engines: createEnginesPort({
       settings,
       media,
