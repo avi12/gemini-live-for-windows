@@ -16,8 +16,32 @@
   const FOCUS_RETRY_MILLISECONDS = 50;
   const API_KEY_PAGE = "https://aistudio.google.com/apikey";
 
+  // The key is checked once typing pauses this long, not on every keystroke
+  const TYPING_PAUSE_MILLISECONDS = 600;
+
   const box = elementRef<FocusableControl>();
   let key = $state("");
+  // The key the app was last asked about: its answer is shown only while the box still holds it
+  let checkedKey = $state("");
+
+  const isAnswerCurrent = $derived(key.trim() === checkedKey && checkedKey !== "");
+
+  $effect(() => {
+    const typed = key.trim();
+    const isAlreadyAsked = typed === checkedKey;
+    if (isAlreadyAsked) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      checkedKey = typed;
+      sendAction({
+        kind: PillActionKind.CHECK_KEY,
+        key: typed
+      });
+    }, TYPING_PAUSE_MILLISECONDS);
+    return () => clearTimeout(timer);
+  });
 
   $effect(() => {
     sendAction({
@@ -59,9 +83,11 @@
       return;
     }
 
+    // Its answer is the one the box shows next, so no second check is asked for what was just typed
+    checkedKey = key.trim();
     sendAction({
       kind: PillActionKind.SUBMIT_KEY,
-      key: key.trim()
+      key: checkedKey
     });
   }
 
@@ -113,14 +139,19 @@
       />
     </StackPanel>
   </grid>
-  {#if view.keyError}
-    <!-- Read out when it appears, so a key that is not taken is heard, not only seen -->
+  <!-- Under the box, as the key is typed: what Gemini Live said about what the box holds now. Read out when
+       it appears, so a key that is not taken is heard, not only seen. -->
+  {#if isAnswerCurrent && view.keyError}
     <TextBlock
       class="live-error-text"
       automationLiveSetting="Assertive"
       text={view.keyError}
       textWrapping="Wrap"
     />
+  {:else if isAnswerCurrent && view.isCheckingKey}
+    <TextBlock class="live-supporting-text" automationLiveSetting="Polite" text="Checking the key…" />
+  {:else if isAnswerCurrent && view.isKeyAccepted}
+    <TextBlock class="live-supporting-text" automationLiveSetting="Polite" text="Gemini Live accepts this key." />
   {/if}
 </StepPanel>
 
