@@ -32,6 +32,7 @@
   --live-on-share: #041e49;
   --live-muted: #f9dedc;
   --live-on-muted: #410e0b;
+  --live-error: #b3261e;
   --live-inverse-surface: #303030;
   --live-inverse-text: #f2f2f2;
   --live-hover-layer: rgb(31 31 31 / 0.08);
@@ -63,6 +64,7 @@
     --live-on-share: #062e6f;
     --live-muted: #f2b8b5;
     --live-on-muted: #601410;
+    --live-error: #f2b8b5;
     --live-inverse-surface: #e3e3e3;
     --live-inverse-text: #303030;
     --live-hover-layer: rgb(227 227 227 / 0.08);
@@ -138,6 +140,12 @@ text-block {
 }
 .live-label {
   font-size: 14px;
+}
+
+/* Why something was not taken, in Material 3's error colour */
+.live-error-text {
+  font-size: 14px;
+  color: var(--live-error);
 }
 
 .live-supporting-text {

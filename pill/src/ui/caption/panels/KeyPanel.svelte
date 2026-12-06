@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { sendAction } from "@/lib/view.svelte.ts";
+  import { sendAction, view } from "@/lib/view.svelte.ts";
   import { PillActionKind } from "@gemini-live/protocol/view";
   import { Glyph } from "@/ui/glyph/glyphs.ts";
   import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
@@ -7,7 +7,7 @@
   import { elementRef, focusElement } from "winui-svelte";
   import { projectAs } from "winui-svelte/bindings/lifetime";
   import { KeyRoutedEventArgs } from "winui-svelte/bindings/microsoft/ui/xaml/input/KeyRoutedEventArgs";
-  import { Hyperlink, PasswordBox, StackPanel } from "winui-svelte/components";
+  import { Hyperlink, PasswordBox, StackPanel, TextBlock } from "winui-svelte/components";
   import { VirtualKey } from "winui-svelte/enums";
 
   type FocusableControl = Parameters<typeof focusElement>[0]["control"];
@@ -50,10 +50,12 @@
     sendAction({ kind: PillActionKind.CANCEL_KEY });
   }
 
-  // Enter and the Save button both land here; nothing is saved while the box is empty
-  function saveKey() {
+  // Enter and the Done button both land here. The key is checked with Gemini Live and only kept once it
+  // is taken, so the box keeps what was typed (to fix a typo) and nothing is sent while the box is empty
+  // or a check is running.
+  function submitKey() {
     const isEmpty = key.trim().length === 0;
-    if (isEmpty) {
+    if (isEmpty || view.isCheckingKey) {
       return;
     }
 
@@ -61,7 +63,6 @@
       kind: PillActionKind.SUBMIT_KEY,
       key: key.trim()
     });
-    key = "";
   }
 
   function onKeyDown(args: object) {
@@ -79,7 +80,7 @@
     }
 
     event.handled = true;
-    saveKey();
+    submitKey();
   }
 </script>
 
@@ -89,7 +90,7 @@
     onclick={() => sendAction({
       kind: PillActionKind.OPEN_LINK,
       uri: API_KEY_PAGE
-    })}>aistudio.google.com/apikey</Hyperlink>), then press Enter or Save.
+    })}>aistudio.google.com/apikey</Hyperlink>), then press Enter or Done.
 {/snippet}
 
 <StepPanel {description}>
@@ -106,12 +107,21 @@
     <StackPanel gridColumn={1} verticalAlignment="Center">
       <ChipButton
         glyph={Glyph.CHECK}
-        helpText="Saves the Gemini API key and starts Gemini Live with it"
-        label="Save key"
-        onclick={saveKey}
+        helpText="Checks the Gemini API key with Gemini Live, and starts it with the key once it is accepted"
+        label={view.isCheckingKey ? "Checking…" : "Done"}
+        onclick={submitKey}
       />
     </StackPanel>
   </grid>
+  {#if view.keyError}
+    <!-- Read out when it appears, so a key that is not taken is heard, not only seen -->
+    <TextBlock
+      class="live-error-text"
+      automationLiveSetting="Assertive"
+      text={view.keyError}
+      textWrapping="Wrap"
+    />
+  {/if}
 </StepPanel>
 
 <style>
