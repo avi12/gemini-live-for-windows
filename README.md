@@ -170,7 +170,8 @@ The code follows the youtube-time-manager setup: oxlint for logic, ESLint for la
 ## Debugging
 
 - Log: `%LOCALAPPDATA%\GeminiLive\log.txt`.
-- Create `%LOCALAPPDATA%\GeminiLive\debug.flag` to turn on DevTools and CDP for the hidden pages, each on a free port the log names (`glic: devtools on localhost:<port>`), and to keep the overlays visible in screenshots.
+- Create `%LOCALAPPDATA%\GeminiLive\debug.flag` to turn on DevTools for the hidden pages and to keep the overlays visible in screenshots.
+- Also create `%LOCALAPPDATA%\GeminiLive\debug-port.flag` (or set `GEMINI_LIVE_DEBUG_PORT`) to open a CDP port on each hidden page, on a free port the log names (`glic: devtools on localhost:<port>`). Google refuses to sign in to a browser that exposes one, so sign in first, or leave it off.
 
 ## License
 

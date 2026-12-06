@@ -9,6 +9,8 @@ import type { LinkPublisher, Logger, MediaPort, SecretSealer } from "./ports.ts"
 import { createSessionStore, SESSION_FILE } from "./session/cookies.ts";
 import type { SessionStore } from "./session/cookies.ts";
 import { CLAIM_FILE, createClaimFile } from "./session/extension-claims.ts";
+import { createGoogleSignIn } from "./session/google-sign-in.ts";
+import { createSessionHub } from "./session/session-hub.ts";
 import { createSessionLink } from "./session/session-link.ts";
 import type { SessionSource } from "./session/session-link.ts";
 import { createSharedView } from "./shared-view.ts";
@@ -158,6 +160,13 @@ export async function createGoogleServices({
       log
     })
   });
+  const hub = createSessionHub(link.source);
+  const signIn = createGoogleSignIn({
+    profileDir: path.join(dataDir, GLIC_PROFILE),
+    isDebugging,
+    onSignedIn: cookies => hub.adoptLocalSession(cookies),
+    log
+  });
   const view = createSharedView({
     media,
     monitor,
@@ -166,7 +175,7 @@ export async function createGoogleServices({
   const { glic, home } = await createPages({
     parts: {
       dataDir,
-      link: link.source,
+      link: hub.source,
       store: createSessionStore({
         filePath: path.join(dataDir, SESSION_FILE),
         sealer,
@@ -181,6 +190,7 @@ export async function createGoogleServices({
 
   const parts = {
     link,
+    signIn,
     view,
     glic,
     home,
@@ -196,12 +206,14 @@ export async function createGoogleServices({
 
 function googleServices({
   link,
+  signIn,
   view,
   glic,
   home,
   log
 }: {
   link: ReturnType<typeof createSessionLink>;
+  signIn: ReturnType<typeof createGoogleSignIn>;
   view: ReturnType<typeof createSharedView>;
   glic: Awaited<ReturnType<typeof createPages>>["glic"];
   home: Awaited<ReturnType<typeof createPages>>["home"];
@@ -214,6 +226,7 @@ function googleServices({
       await Promise.all([glic.warmUp(), home.warmUp()]);
     },
     stop: () => link.stop(),
+    signIn: () => signIn.open(),
     // One engine per Live session, on the shared long-lived pages, sharing `shared` to begin with
     createEngine(shared: Monitor) {
       view.monitor = shared;

@@ -99,7 +99,7 @@ function createFakeCore({
     async runScript(code) {
       ran.push(code);
     },
-    blockRequests(filter) {
+    blockRequests({ filter }) {
       blocked.push(filter);
     },
     setCookies(saved) {

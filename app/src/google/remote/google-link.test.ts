@@ -25,6 +25,7 @@ function setup() {
   const engines: FakeEngine[] = [];
   const extensionListeners = new Set<(isNeeded: boolean) => void>();
   const microphoneIds: (string | null)[] = [];
+  const signIns: number[] = [];
   const lines: string[] = [];
   const services: GoogleHostServices = {
     createEngine(monitor) {
@@ -35,6 +36,10 @@ function setup() {
       });
       engines.push(fake);
       return fake.engine;
+    },
+    signIn() {
+      signIns.push(1);
+      return Promise.resolve();
     },
     setMicrophone(id) {
       microphoneIds.push(id);
@@ -65,6 +70,7 @@ function setup() {
     engines,
     extensionListeners,
     microphoneIds,
+    signIns,
     lines,
     services,
     server
@@ -175,6 +181,12 @@ describe("the Google link", () => {
     client.microphones.select(null);
     await settle();
     assert.deepEqual(microphoneIds, ["mic-1", null]);
+  });
+
+  it("opens in-app Google sign-in on the UI worker", async () => {
+    const { client, signIns } = setup();
+    await client.signIn();
+    assert.equal(signIns.length, 1);
   });
 
   it("serves newer services after a dev hot swap, keeping the engines in use", async () => {

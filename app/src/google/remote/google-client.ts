@@ -194,6 +194,7 @@ export function connectGoogle({ transport, log }: { transport: Transport; log: L
 
   return {
     createEngine,
+    signIn: () => messaging.sendMessage(GoogleMessage.SIGN_IN),
     microphones: {
       async list() {
         const listed = await messaging.sendMessage(GoogleMessage.LIST_MICROPHONES);

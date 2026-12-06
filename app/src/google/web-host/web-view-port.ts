@@ -21,6 +21,12 @@ interface CallDevToolsRequest {
   params: object;
 }
 
+export interface BlockRequestsOptions {
+  readonly filter: string;
+  // When absent, every matching request is blocked; when provided, only while it returns true
+  readonly shouldBlock?: () => boolean;
+}
+
 export type PermissionKind = (typeof PermissionKind)[keyof typeof PermissionKind];
 
 export const PermissionDecision = {
@@ -43,9 +49,11 @@ export interface WebViewCore {
   injectScript(code: string): Promise<void>;
   // Runs a script in the document loaded now
   runScript(code: string): Promise<void>;
-  // Answers every request matching the filter with an empty 204
-  blockRequests(filter: string): void;
+  // Answers every request matching the filter with an empty 204 while shouldBlock allows it
+  blockRequests(options: BlockRequestsOptions): void;
   setCookies(cookies: readonly BrowserCookie[]): void;
+  // Reads Google auth cookies currently held by this WebView2 profile; absent on fakes that don't seed any
+  readGoogleCookies?: () => Promise<readonly BrowserCookie[]>;
   // A DevTools protocol call; its result is not needed by any caller
   callDevTools(request: CallDevToolsRequest): Promise<void>;
 }

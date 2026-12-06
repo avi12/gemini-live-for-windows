@@ -20,6 +20,7 @@ export const GoogleMessage = {
   USE_CAMERA: "google/useCamera",
   LIST_MICROPHONES: "google/listMicrophones",
   SELECT_MICROPHONE: "google/selectMicrophone",
+  SIGN_IN: "google/signIn",
   // UI worker to the main thread
   EVENT: "google/event",
   EXTENSION_NEEDED: "google/extensionNeeded"
@@ -97,6 +98,7 @@ export interface GoogleProtocol {
   [GoogleMessage.USE_CAMERA]: ProtocolWithReturn<UseCamera, boolean>;
   [GoogleMessage.LIST_MICROPHONES]: ProtocolWithReturn<void, Microphones>;
   [GoogleMessage.SELECT_MICROPHONE]: ProtocolWithReturn<SelectMicrophone, void>;
+  [GoogleMessage.SIGN_IN]: ProtocolWithReturn<void, void>;
   [GoogleMessage.EVENT]: ProtocolWithReturn<EngineEvent, void>;
   [GoogleMessage.EXTENSION_NEEDED]: ProtocolWithReturn<ExtensionNeeded, void>;
 }

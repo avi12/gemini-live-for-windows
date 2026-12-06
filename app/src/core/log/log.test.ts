@@ -4,7 +4,7 @@ import operatingSystem from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { createLog, formatTimestamp, isDebugging } from "./log.ts";
+import { createLog, formatTimestamp, isDebugging, isDebugPortEnabled } from "./log.ts";
 
 describe("log", () => {
   let dir = "";
@@ -44,6 +44,36 @@ describe("log", () => {
       now: () => new Date()
     });
     assert.doesNotThrow(() => log.write("lost"));
+  });
+
+  it("opens the debug port only on its own variable or debug-port.flag, never on debugging alone", async () => {
+    await fileSystem.writeFile(path.join(dir, "debug.flag"), "");
+    assert.equal(
+      isDebugPortEnabled({
+        dir,
+        env: {
+          GEMINI_LIVE_DEBUG: ""
+        }
+      }),
+      false
+    );
+    assert.equal(
+      isDebugPortEnabled({
+        dir,
+        env: {
+          GEMINI_LIVE_DEBUG_PORT: ""
+        }
+      }),
+      true
+    );
+    await fileSystem.writeFile(path.join(dir, "debug-port.flag"), "");
+    assert.equal(
+      isDebugPortEnabled({
+        dir,
+        env: {}
+      }),
+      true
+    );
   });
 
   it("debugs on the env variable or a debug.flag file", async () => {

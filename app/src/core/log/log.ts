@@ -6,6 +6,8 @@ import { appDataDir } from "@gemini-live/protocol/app-data";
 const LOG_FILE = "log.txt";
 const DEBUG_FLAG_FILE = "debug.flag";
 const DEBUG_VARIABLE = "GEMINI_LIVE_DEBUG";
+const DEBUG_PORT_FLAG_FILE = "debug-port.flag";
+const DEBUG_PORT_VARIABLE = "GEMINI_LIVE_DEBUG_PORT";
 const LINE_BREAK = "\r\n";
 
 const MILLISECOND_DIGITS = 3;
@@ -31,6 +33,12 @@ export function formatTimestamp(date: Date) {
 // can't carry env vars)
 export function isDebugging({ dir, env }: { dir: string; env: NodeJS.ProcessEnv }) {
   return env[DEBUG_VARIABLE] !== undefined || existsSync(path.join(dir, DEBUG_FLAG_FILE));
+}
+
+// A remote debugging port on the hidden browsers is its own opt-in, apart from debugging: Google
+// refuses to sign in to a browser that exposes one
+export function isDebugPortEnabled({ dir, env }: { dir: string; env: NodeJS.ProcessEnv }) {
+  return env[DEBUG_PORT_VARIABLE] !== undefined || existsSync(path.join(dir, DEBUG_PORT_FLAG_FILE));
 }
 
 // Logging must never take the app down
@@ -62,6 +70,12 @@ function sharedLog() {
 export const log = {
   write(message: string) {
     sharedLog().write(message);
+  },
+  get isDebugPortEnabled() {
+    return isDebugPortEnabled({
+      dir: appDataDir(),
+      env: process.env
+    });
   },
   get isDebugging() {
     return isDebugging({

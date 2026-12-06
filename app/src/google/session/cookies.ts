@@ -8,6 +8,8 @@ import type { Logger, SecretSealer } from "@/google/ports.ts";
 import { isMissingFileError } from "@/lib/error-guards.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
+const GOOGLE_COOKIE_DOMAIN = "google.com";
+
 // The Google login/session family; the rest of a jar is analytics noise
 const AUTH_COOKIE_PREFIXES = ["__Secure-", "__Host-"];
 const AUTH_COOKIE_NAMES = new Set([
@@ -35,6 +37,12 @@ export const SameSite = {
 // The extension API's spelling of an explicit SameSite=None
 const NO_RESTRICTION = "no_restriction";
 
+export function isGoogleCookie(cookie: Pick<BrowserCookie, "domain">) {
+  // google.com itself or a subdomain (".google.com", "accounts.google.com"), never "notgoogle.com"
+  const domain = cookie.domain.replace(/^\./, "").toLowerCase();
+  return domain === GOOGLE_COOKIE_DOMAIN || domain.endsWith(`.${GOOGLE_COOKIE_DOMAIN}`);
+}
+
 export function isAuthCookie(name: string) {
   const hasAuthPrefix = AUTH_COOKIE_PREFIXES.some(prefix => name.startsWith(prefix));
   return hasAuthPrefix || AUTH_COOKIE_NAMES.has(name);
@@ -42,6 +50,18 @@ export function isAuthCookie(name: string) {
 
 export function authCookies(cookies: readonly BrowserCookie[]) {
   return cookies.filter(cookie => isAuthCookie(cookie.name));
+}
+
+// Unique Google auth cookies across multiple URL queries (same domain/path/name keeps the latest)
+export function googleAuthCookies(cookies: readonly BrowserCookie[]) {
+  const unique = new Map<string, BrowserCookie>();
+  for (const cookie of cookies) {
+    if (isGoogleCookie(cookie) && isAuthCookie(cookie.name)) {
+      unique.set(`${cookie.domain}|${cookie.path}|${cookie.name}`, cookie);
+    }
+  }
+
+  return [...unique.values()];
 }
 
 // True when the jar has a Google login at all

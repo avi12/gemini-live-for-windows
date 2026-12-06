@@ -8,10 +8,12 @@ const REFRESH_GRACE_MS = 25_000;
 const RECONNECT_GRACE_MS = 40_000;
 
 const SessionNotice = {
-  EXTENSION_SILENT: "Open your browser, or turn the extension back on",
+  // Said whichever way the session was made (in-app sign-in or the extension): the connect card that
+  // follows holds the ways to fix it
+  EXTENSION_SILENT: "Sign in again to continue",
   REFRESHING: "Refreshing your Google session…",
-  SIGN_IN: "Sign in to Google in your browser",
-  WAITING_FOR_BROWSER: "Waiting for your browser…",
+  SIGN_IN: "Sign in to Google",
+  RECONNECTING: "Reconnecting to Google…",
   SETUP: "One-time setup"
 } as const;
 
@@ -28,7 +30,7 @@ export function sessionNoticeFor({
     return isStale ? SessionNotice.REFRESHING : SessionNotice.SIGN_IN;
   }
 
-  return isInstalled ? SessionNotice.WAITING_FOR_BROWSER : SessionNotice.SETUP;
+  return isInstalled ? SessionNotice.RECONNECTING : SessionNotice.SETUP;
 }
 
 // No usable session yet: say why, and ask the extension for a fresh one

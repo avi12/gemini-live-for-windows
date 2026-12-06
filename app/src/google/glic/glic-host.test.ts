@@ -77,7 +77,7 @@ describe("starting Live", () => {
     mock.timers.tick(REFRESH_GRACE_MS);
     assert.deepEqual(events.at(-1), {
       kind: GlicHostEventKind.NOTICE,
-      notice: "Sign in to Google in your browser"
+      notice: "Sign in to Google"
     });
   });
 
@@ -123,5 +123,31 @@ describe("starting Live", () => {
       [0, 1]
     );
     assert.equal(factory.latest?.navigations.length, 2);
+  });
+
+  test("reloads a booted page when the signed-in Google account changes, not on routine rotation", async () => {
+    const { host, factory, adopt } = setup({ saved: [cookie("SID")] });
+    await host.warmUp();
+    pageSends({
+      view: factory.latest,
+      type: GlicMessage.BOOTED
+    });
+    await flush();
+    const loadsAfterBoot = factory.latest?.navigations.length ?? 0;
+
+    // Routine rotation: SID unchanged, short-lived token added
+    adopt([cookie("SID"), cookie("__Secure-1PSIDTS")]);
+    await flush();
+    assert.equal(factory.latest?.navigations.length, loadsAfterBoot);
+
+    // Account switch: SID value changed
+    adopt([
+      {
+        ...cookie("SID"),
+        value: "different-account"
+      }
+    ]);
+    await flush();
+    assert.equal(factory.latest?.navigations.length, loadsAfterBoot + 1);
   });
 });

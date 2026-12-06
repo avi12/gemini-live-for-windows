@@ -47,6 +47,7 @@ export function createGlicHost({
     factory,
     bridgeScript,
     link,
+    store,
     state,
     events,
     log,

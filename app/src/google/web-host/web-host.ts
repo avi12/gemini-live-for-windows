@@ -36,6 +36,8 @@ export interface WebHostOptions {
   readonly decidePermission: ((kind: PermissionKind) => PermissionDecision) | undefined;
   readonly log: Logger;
   readonly now: () => number;
+  // Whether to block Google's RotateCookies endpoint; defaults to always blocking (for extension-owned sessions)
+  readonly shouldBlockRotation?: () => boolean;
   // Wires up a freshly built engine: page-specific handlers, session, first navigation. Runs at
   // warm-up and after every rebuild.
   readonly onCoreReady: (core: WebViewCore) => void;
@@ -81,9 +83,14 @@ async function buildCore({
     next.onPermission(options.decidePermission);
   }
 
-  // This WebView2 only ever adopts the rotations the browser makes; two writers would
-  // invalidate each other's session
-  next.blockRequests(ROTATE_COOKIES_FILTER);
+  // While the companion extension owns the session, block RotateCookies so two writers can't
+  // invalidate each other; when signed in directly in WebView2, allow rotation so it stays fresh
+  next.blockRequests({
+    filter: ROTATE_COOKIES_FILTER,
+    ...(options.shouldBlockRotation && {
+      shouldBlock: options.shouldBlockRotation
+    })
+  });
   await next.injectScript(holder.bridgeScript);
   holder.core = next;
   options.onCoreReady(next);

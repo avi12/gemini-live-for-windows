@@ -22,6 +22,7 @@ import {
 // What the server needs of the Google services: createGoogleServices satisfies it
 export interface GoogleHostServices {
   createEngine(monitor: Monitor): LiveEngine;
+  signIn(): Promise<void>;
   setMicrophone(id: string | null): unknown;
   listMicrophones(): Promise<
     readonly {
@@ -95,7 +96,8 @@ function serveHandlers({
     ...serveMicrophones({
       messaging,
       services
-    })
+    }),
+    messaging.onMessage(GoogleMessage.SIGN_IN, () => services.signIn())
   ];
 }
 

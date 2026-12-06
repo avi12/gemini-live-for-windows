@@ -175,7 +175,7 @@ describe("the engine contract", () => {
     });
     hostSays({
       kind: GlicHostEventKind.NOTICE,
-      notice: "Waiting for your browser…"
+      notice: "Reconnecting to Google…"
     });
     gemini(String.raw`It is 17\.3 degrees`);
     hostSays({
@@ -189,7 +189,7 @@ describe("the engine contract", () => {
       },
       {
         kind: LiveEventKind.STATUS,
-        status: "Waiting for your browser…"
+        status: "Reconnecting to Google…"
       },
       {
         kind: LiveEventKind.TRANSCRIPT,

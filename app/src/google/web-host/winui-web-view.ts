@@ -5,8 +5,10 @@ import type { BrowserCookie } from "@gemini-live/protocol/link";
 import { createWebView2Environment, startWebView2 } from "winui-svelte/messaging/web-view2";
 import type { AppWindow } from "winui-svelte/window";
 
+import { log as debugLog } from "@/core/log/log.ts";
 import type { Logger } from "@/google/ports.ts";
 import { SameSite, sameSiteOf } from "@/google/session/cookies.ts";
+import { readGoogleCookies } from "@/google/session/web-view-cookies.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
 import {
@@ -29,6 +31,12 @@ const CHROMIUM_ARGUMENTS = [
 const DEBUG_ARGUMENT = "--remote-debugging-port=0";
 const PARKED_AT = -32_000;
 const NO_CONTENT = 204;
+
+// Shared by glic and the in-app sign-in window so both attach to the same WebView2 environment
+// Every page decides the debug port the same way, so they always agree on one environment
+export function chromiumArguments() {
+  return debugLog.isDebugPortEnabled ? [...CHROMIUM_ARGUMENTS, DEBUG_ARGUMENT] : CHROMIUM_ARGUMENTS;
+}
 
 type ValueOf<TObject> = TObject[keyof TObject];
 
@@ -162,11 +170,13 @@ function bindEvents({ core, bindings }: { core: Core; bindings: Bindings }) {
 }
 
 function bindActions({
+  control,
   core,
   environment,
   bindings,
   log
 }: {
+  control: InstanceType<Bindings["webViewClass"]>;
   core: Core;
   environment: Environment;
   bindings: Bindings;
@@ -196,9 +206,14 @@ function bindActions({
     async runScript(code) {
       await core.executeScriptAsync(code);
     },
-    blockRequests(filter) {
+    blockRequests({ filter, shouldBlock }) {
       core.addWebResourceRequestedFilter(filter, bindings.resourceContext.All);
       core.onWebResourceRequested((_sender, args) => {
+        const isBlocked = shouldBlock ? shouldBlock() : true;
+        if (!isBlocked) {
+          return;
+        }
+
         args.response = environment.createWebResourceResponse(new bindings.streamClass(), NO_CONTENT, "No Content", "");
       });
     },
@@ -207,6 +222,11 @@ function bindActions({
         setCookie(cookie);
       }
     },
+    readGoogleCookies: () =>
+      readGoogleCookies({
+        control,
+        log
+      }),
     async callDevTools({ method, params }) {
       await core.callDevToolsProtocolMethodAsync(method, JSON.stringify(params));
     }
@@ -329,7 +349,7 @@ export function createWinUiWebViewFactory({ spec, log }: { spec: WindowSpec; log
     // runtime that is missing) where the bare control only leaves a null core behind
     const environment = await createWebView2Environment({
       userDataFolder: spec.profileDir,
-      additionalBrowserArguments: isDebugging ? [...CHROMIUM_ARGUMENTS, DEBUG_ARGUMENT] : CHROMIUM_ARGUMENTS
+      additionalBrowserArguments: chromiumArguments()
     });
     await startWebView2({
       control,
@@ -346,7 +366,7 @@ export function createWinUiWebViewFactory({ spec, log }: { spec: WindowSpec; log
     core.settings.areDevToolsEnabled = isDebugging;
     core.settings.isStatusBarEnabled = false;
 
-    if (isDebugging) {
+    if (debugLog.isDebugPortEnabled) {
       void logDebugPort({
         spec,
         log
@@ -362,6 +382,7 @@ export function createWinUiWebViewFactory({ spec, log }: { spec: WindowSpec; log
         bindings
       }),
       ...bindActions({
+        control,
         core,
         environment,
         bindings,

@@ -19,7 +19,7 @@ describe("session notices", () => {
         isInstalled: true,
         isStale: false
       }),
-      "Sign in to Google in your browser"
+      "Sign in to Google"
     );
     assert.equal(
       sessionNoticeFor({
@@ -27,7 +27,7 @@ describe("session notices", () => {
         isInstalled: true,
         isStale: true
       }),
-      "Waiting for your browser…"
+      "Reconnecting to Google…"
     );
     assert.equal(
       sessionNoticeFor({

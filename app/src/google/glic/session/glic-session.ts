@@ -4,12 +4,22 @@ import { type GlicHostEvent, GlicHostEventKind } from "@/google/glic/glic-events
 import type { GlicState } from "@/google/glic/glic-state.ts";
 import { GLIC_URL, type GlicWebHost } from "@/google/glic/glic-web-host.ts";
 import type { Logger } from "@/google/ports.ts";
-import { fingerprint, type SessionStore } from "@/google/session/cookies.ts";
+import { fingerprint, hasSession, type SessionStore } from "@/google/session/cookies.ts";
 import type { SessionSource } from "@/google/session/session-link.ts";
 import type { createEmitter } from "@/lib/emitter.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
 import { createSessionWaiter } from "./glic-session-wait.ts";
+
+// Identifies the signed-in Google account; routine cookie rotations leave SID / __Secure-1PSID
+// intact, whereas switching accounts changes them
+function sessionIdentity(cookies: readonly BrowserCookie[]) {
+  return cookies
+    .filter(cookie => cookie.name === "SID" || cookie.name === "__Secure-1PSID")
+    .map(cookie => `${cookie.domain}|${cookie.name}|${cookie.value}`)
+    .toSorted()
+    .join("\n");
+}
 
 // The browser's Google session as the page sees it: waiting for one, and taking each rotation
 export function createGlicSession({
@@ -34,6 +44,7 @@ export function createGlicSession({
       return;
     }
 
+    const isAccountChanged = hasSession(state.session) && sessionIdentity(state.session) !== sessionIdentity(cookies);
     state.session = cookies;
     state.sessionPrint = print;
     store.save(cookies).catch(error => log.write(`glic: saving the session failed: ${errorMessage(error)}`));
@@ -44,10 +55,10 @@ export function createGlicSession({
     }
 
     core.setCookies(cookies);
-    log.write("glic: session updated from the browser");
+    log.write("glic: session updated");
 
-    // A page that loaded without a valid session has to start over with this one
-    const isPageUsable = state.isBooted && !state.isUnavailable;
+    // A page that loaded without a valid session, or whose account changed, has to start over
+    const isPageUsable = state.isBooted && !state.isUnavailable && !isAccountChanged;
     if (isPageUsable) {
       return;
     }
