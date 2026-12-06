@@ -3,12 +3,13 @@
   import { PillActionKind } from "@gemini-live/protocol/view";
   import { Hyperlink, TextBlock } from "winui-svelte/components";
 
-  const TERMS_PAGE = "https://policies.google.com/terms";
+  // Gemini's own terms: Google's Generative AI Additional Terms of Service
+  const TERMS_PAGE = "https://policies.google.com/terms/generative-ai";
 </script>
 
-<!-- Shown under every way that uses a Google account, which Google's terms may not allow for this -->
+<!-- Shown under every way that uses a Google account, which Gemini's terms may not allow for this -->
 <TextBlock class="live-supporting-text" textWrapping="Wrap">
-  This may go against Google's Terms of Service.
+  This may go against Gemini's Terms of Service.
   <Hyperlink
     onclick={() => sendAction({
       kind: PillActionKind.OPEN_LINK,
