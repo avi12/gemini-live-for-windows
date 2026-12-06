@@ -1,4 +1,4 @@
-import type { ExtensionSetup, PillNamed } from "@gemini-live/protocol/view";
+import { ConnectionMethod, type ExtensionSetup, type GoogleWay, type PillNamed } from "@gemini-live/protocol/view";
 
 import type { EngineKind } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
@@ -34,6 +34,7 @@ export interface NextEngine {
 interface FakeWorld {
   engineKind: EngineKind;
   hasApiKey: boolean;
+  googleWay: GoogleWay;
   microphoneId: string | null;
   isAutoUpdateOn: boolean;
   displays: readonly Monitor[];
@@ -51,6 +52,7 @@ export function createFakeWorld({ engineKind, hasApiKey }: { engineKind: EngineK
   const world: FakeWorld = {
     engineKind,
     hasApiKey,
+    googleWay: ConnectionMethod.SIGN_IN,
     microphoneId: null,
     isAutoUpdateOn: true,
     displays: [PRIMARY, SECONDARY],
@@ -101,6 +103,13 @@ function createFakeSettings({ world, calls }: { world: FakeWorld; calls: string[
     },
     get isAutoUpdateOn() {
       return world.isAutoUpdateOn;
+    },
+    get googleWay() {
+      return world.googleWay;
+    },
+    setGoogleWay(way) {
+      world.googleWay = way;
+      return Promise.resolve();
     },
     setEngine(kind) {
       world.engineKind = kind;

@@ -1,8 +1,17 @@
-import { PENDING_EXTENSION_FOLDER } from "@gemini-live/protocol/view";
+import { ConnectionMethod, type GoogleWay, PENDING_EXTENSION_FOLDER } from "@gemini-live/protocol/view";
 
 import { EngineKind, LiveStatus } from "@/contracts/live-engine.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { runInBackground } from "@/pill/context.ts";
+
+// The Google way the person picked is the one the connect card tags "In use" once it connects
+function rememberGoogleWay({ context, way }: { context: PillContext; way: GoogleWay }) {
+  runInBackground({
+    context,
+    task: context.deps.settings.setGoogleWay(way),
+    name: "remembering the Google way"
+  });
+}
 
 export function onExtensionNeeded({ context, isNeeded }: { context: PillContext; isNeeded: boolean }) {
   const { state, deps } = context;
@@ -87,6 +96,11 @@ function startExtensionSteps({ context, isPageOpened }: { context: PillContext; 
     return;
   }
 
+  rememberGoogleWay({
+    context,
+    way: ConnectionMethod.EXTENSION
+  });
+
   runInBackground({
     context,
     task: showExtensionSteps({
@@ -133,6 +147,10 @@ async function openSignIn(context: PillContext) {
 }
 
 export function signInGoogle(context: PillContext) {
+  rememberGoogleWay({
+    context,
+    way: ConnectionMethod.SIGN_IN
+  });
   // One way is open at a time: the sign-in step closes the others
   context.state.extensionFolder = null;
   context.state.isKeyPromptShown = false;

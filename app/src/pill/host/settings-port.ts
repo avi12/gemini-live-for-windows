@@ -1,4 +1,4 @@
-import type { EngineKind } from "@gemini-live/protocol/view";
+import type { EngineKind, GoogleWay } from "@gemini-live/protocol/view";
 
 import type { Settings } from "@/core/settings/settings-file.ts";
 import { apiKey, saveSettings, setApiKey } from "@/core/settings/settings.ts";
@@ -18,6 +18,13 @@ export function createSettingsPort(settings: Settings) {
     },
     get isAutoUpdateOn() {
       return settings.checkForUpdates;
+    },
+    get googleWay() {
+      return settings.googleWay;
+    },
+    setGoogleWay(way: GoogleWay) {
+      settings.googleWay = way;
+      return saveSettings(settings);
     },
     setEngine(kind: EngineKind) {
       settings.engine = kind;

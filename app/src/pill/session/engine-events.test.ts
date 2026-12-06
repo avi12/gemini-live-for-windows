@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { PillActionKind } from "@gemini-live/protocol/view";
+import { ConnectionMethod, PillActionKind } from "@gemini-live/protocol/view";
 
 import { EngineKind, LiveEventKind, LiveStatus } from "@/contracts/live-engine.ts";
 import { KeyTrigger } from "@/core/instance/key-trigger.ts";
@@ -163,6 +163,8 @@ describe("a start that fails", () => {
         status: LiveStatus.NEEDS_API_KEY,
         statusDetail: "",
         engine: EngineKind.API_KEY,
+        // A key is saved, though Gemini refused it
+        activeMethod: ConnectionMethod.API_KEY,
         isShown: true,
         isKeyPromptShown: true,
         isFocusable: true,

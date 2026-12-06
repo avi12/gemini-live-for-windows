@@ -4,7 +4,7 @@ import operatingSystem from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { EngineKind } from "@gemini-live/protocol/view";
+import { ConnectionMethod, EngineKind } from "@gemini-live/protocol/view";
 
 import type { UserSecret } from "@/core/secret/user-secret.ts";
 
@@ -55,7 +55,8 @@ describe("settings store", () => {
       voice: "Kore",
       protectedApiKey: null,
       microphoneId: null,
-      checkForUpdates: true
+      checkForUpdates: true,
+      googleWay: ConnectionMethod.SIGN_IN
     });
   });
 
@@ -72,7 +73,8 @@ describe("settings store", () => {
       voice: "Puck",
       protectedApiKey: "c2VhbGVk",
       microphoneId: null,
-      checkForUpdates: false
+      checkForUpdates: false,
+      googleWay: ConnectionMethod.SIGN_IN
     });
   });
 
@@ -110,7 +112,8 @@ describe("settings store", () => {
         '  "Voice": "Kore",',
         '  "ProtectedApiKey": null,',
         '  "MicrophoneId": null,',
-        '  "CheckForUpdates": true',
+        '  "CheckForUpdates": true,',
+        '  "GoogleWay": "signIn"',
         "}"
       ].join("\n")
     );

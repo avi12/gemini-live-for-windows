@@ -1,4 +1,4 @@
-import type { ClipToData, PillNamed } from "@gemini-live/protocol/view";
+import type { ClipToData, GoogleWay, PillNamed } from "@gemini-live/protocol/view";
 
 import type { EngineKind, LiveEngine } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
@@ -18,7 +18,10 @@ export interface SettingsPort {
   readonly microphoneId: string | null;
   readonly hasApiKey: boolean;
   readonly isAutoUpdateOn: boolean;
+  // The Google way last chosen: signing in inside the app, or the extension
+  readonly googleWay: GoogleWay;
   setEngine(kind: EngineKind): Promise<void>;
+  setGoogleWay(way: GoogleWay): Promise<void>;
   setMicrophoneId(id: string | null): Promise<void>;
   setApiKey(key: string): Promise<void>;
   setAutoUpdate(isOn: boolean): Promise<void>;

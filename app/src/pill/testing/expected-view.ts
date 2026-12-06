@@ -1,4 +1,4 @@
-import { BREATHING_GLOW, EMPTY_PILL_VIEW } from "@gemini-live/protocol/view";
+import { BREATHING_GLOW, ConnectionMethod, EMPTY_PILL_VIEW, EngineKind } from "@gemini-live/protocol/view";
 import type { PillView } from "@gemini-live/protocol/view";
 
 import { LiveStatus } from "@/contracts/live-engine.ts";
@@ -15,13 +15,27 @@ const CHECK_UPDATE: NonNullable<PillView["update"]> = {
   isAutoUpdateOn: true
 };
 
+// What a fake pill tags "In use": on the Google engine, the way tried first; on the key engine, the key
+// once it is given (while its prompt waits, nothing is)
+function activeMethodOf({ engine, isKeyPromptShown }: Pick<PillView, "engine" | "isKeyPromptShown">) {
+  if (engine === EngineKind.API_KEY) {
+    return isKeyPromptShown ? null : ConnectionMethod.API_KEY;
+  }
+
+  return ConnectionMethod.SIGN_IN;
+}
+
 export function expectedView(overrides: Partial<PillView> = {}) {
-  const view: PillView = {
+  const base: PillView = {
     ...EMPTY_PILL_VIEW,
     displays: [displayView(PRIMARY), displayView(SECONDARY)],
     pillDisplay: PRIMARY.deviceName,
     update: CHECK_UPDATE,
     ...overrides
+  };
+  const view: PillView = {
+    ...base,
+    activeMethod: overrides.activeMethod === undefined ? activeMethodOf(base) : overrides.activeMethod
   };
   return view;
 }

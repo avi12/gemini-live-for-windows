@@ -1,3 +1,5 @@
+import { ConnectionMethod, EngineKind } from "@gemini-live/protocol/view";
+
 import type { Monitor } from "@/contracts/monitor.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { describeUpdate } from "@/pill/menus/update-menu.ts";
@@ -16,6 +18,17 @@ export function displayView(monitor: Monitor) {
     workRight: monitor.workRight,
     workBottom: monitor.workBottom
   };
+}
+
+// The one way Gemini Live is connected by, for the connect card to tag. A key engine is the key; a
+// Google one is the Google way last chosen. Nothing is in use while a Google session is still missing
+// or a key not yet given.
+function activeMethodOf({ state, deps }: PillContext) {
+  if (deps.settings.engine === EngineKind.API_KEY) {
+    return deps.settings.hasApiKey ? ConnectionMethod.API_KEY : null;
+  }
+
+  return state.isExtensionNeeded ? null : deps.settings.googleWay;
 }
 
 // The whole pill as one snapshot for the Svelte window; nothing in it is stored twice
@@ -42,6 +55,7 @@ export function buildView(context: PillContext) {
           },
     isKeyPromptShown: state.isKeyPromptShown,
     isSigningIn: state.isSigningIn,
+    activeMethod: activeMethodOf(context),
     engine: deps.settings.engine,
     microphones: [...state.microphones],
     microphoneId: deps.settings.microphoneId,

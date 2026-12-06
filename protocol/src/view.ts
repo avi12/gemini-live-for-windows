@@ -50,6 +50,18 @@ export const EngineKind = {
 
 export type EngineKind = (typeof EngineKind)[keyof typeof EngineKind];
 
+// The way Gemini Live is connected right now, one at a time: the connect card tags its row "In use"
+export const ConnectionMethod = {
+  SIGN_IN: "signIn",
+  EXTENSION: "extension",
+  API_KEY: "apiKey"
+} as const;
+
+export type ConnectionMethod = (typeof ConnectionMethod)[keyof typeof ConnectionMethod];
+
+// The two ways a Google account is connected by; the key is the other engine
+export type GoogleWay = typeof ConnectionMethod.SIGN_IN | typeof ConnectionMethod.EXTENSION;
+
 export const LiveStatus = {
   CONNECTING: "Connecting…",
   LISTENING: "Listening",
@@ -119,6 +131,8 @@ export const pillViewSchema = z.object({
   isKeyPromptShown: z.boolean(),
   // The Google sign-in window is open: the connect card shows its step until it closes or is left
   isSigningIn: z.boolean(),
+  // Null while nothing is connected yet
+  activeMethod: z.enum(ConnectionMethod).nullable(),
   engine: z.enum(EngineKind),
   microphones: z.array(namedSchema),
   microphoneId: z.string().nullable(),
@@ -169,6 +183,7 @@ export const EMPTY_PILL_VIEW: PillView = {
   extensionSetup: null,
   isKeyPromptShown: false,
   isSigningIn: false,
+  activeMethod: null,
   engine: EngineKind.GOOGLE,
   microphones: [],
   microphoneId: null,
