@@ -54,6 +54,8 @@ export function buildView(context: PillContext) {
             isPathFirst: state.isScreenReaderOn
           },
     isKeyPromptShown: state.isKeyPromptShown,
+    isCheckingKey: state.isCheckingKey,
+    keyError: state.keyError,
     isSigningIn: state.isSigningIn,
     activeMethod: activeMethodOf(context),
     engine: deps.settings.engine,

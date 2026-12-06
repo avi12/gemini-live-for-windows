@@ -188,6 +188,7 @@ export function askForKey(context: PillContext) {
 
 export function hideKeyPanel(context: PillContext) {
   context.state.isKeyPromptShown = false;
+  context.state.keyError = null;
   context.state.isFocusable = false;
   context.changed();
 }

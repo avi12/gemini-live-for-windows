@@ -4,6 +4,7 @@ import type { EngineKind, LiveEngine } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
 import type { PeripheralKind } from "@/contracts/peripheral.ts";
 import type { UpdateCheck } from "@/core/updates/update-checker.ts";
+import type { KeyCheck } from "@/live/api/check-api-key.ts";
 
 // What the pill controller needs from the rest of the app, as the small interfaces it is tested
 // with: CORE, LIVE, GOOGLE, MEDIA and OVERLAYS satisfy these, and nothing here imports them.
@@ -24,6 +25,8 @@ export interface SettingsPort {
   setGoogleWay(way: GoogleWay): Promise<void>;
   setMicrophoneId(id: string | null): Promise<void>;
   setApiKey(key: string): Promise<void>;
+  // Asks Gemini Live whether it takes this key; never rejects, a failure is the answer
+  checkApiKey(key: string): Promise<KeyCheck>;
   setAutoUpdate(isOn: boolean): Promise<void>;
 }
 

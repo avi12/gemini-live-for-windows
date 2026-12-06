@@ -129,6 +129,10 @@ export const pillViewSchema = z.object({
   isChromiumMissing: z.boolean(),
   extensionSetup: extensionSetupSchema.nullable(),
   isKeyPromptShown: z.boolean(),
+  // The key given is being checked with Gemini Live: the box waits for the answer
+  isCheckingKey: z.boolean(),
+  // Why the key last given was not taken; null when there is nothing to say
+  keyError: z.string().nullable(),
   // The Google sign-in window is open: the connect card shows its step until it closes or is left
   isSigningIn: z.boolean(),
   // Null while nothing is connected yet
@@ -182,6 +186,8 @@ export const EMPTY_PILL_VIEW: PillView = {
   isChromiumMissing: false,
   extensionSetup: null,
   isKeyPromptShown: false,
+  isCheckingKey: false,
+  keyError: null,
   isSigningIn: false,
   activeMethod: null,
   engine: EngineKind.GOOGLE,

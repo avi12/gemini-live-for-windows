@@ -2,10 +2,11 @@ import type { EngineKind, GoogleWay } from "@gemini-live/protocol/view";
 
 import type { Settings } from "@/core/settings/settings-file.ts";
 import { apiKey, saveSettings, setApiKey } from "@/core/settings/settings.ts";
+import { checkApiKey } from "@/live/api/check-api-key.ts";
 import type { SettingsPort } from "@/pill/ports.ts";
 
 // The pill's view of the loaded settings: reads the live object, saves after each change
-export function createSettingsPort(settings: Settings) {
+export function createSettingsPort({ settings, log }: { settings: Settings; log: (message: string) => void }) {
   const port: SettingsPort = {
     get engine() {
       return settings.engine;
@@ -33,6 +34,14 @@ export function createSettingsPort(settings: Settings) {
     setMicrophoneId(id: string | null) {
       settings.microphoneId = id;
       return saveSettings(settings);
+    },
+    checkApiKey(key: string) {
+      return checkApiKey({
+        key,
+        model: settings.model,
+        voice: settings.voice,
+        log
+      });
     },
     setApiKey(key: string) {
       return setApiKey({

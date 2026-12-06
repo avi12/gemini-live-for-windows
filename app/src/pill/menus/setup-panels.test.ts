@@ -5,6 +5,8 @@ import { PillActionKind } from "@gemini-live/protocol/view";
 
 import { EngineKind, LiveEventKind, LiveStatus } from "@/contracts/live-engine.ts";
 import { KeyTrigger } from "@/core/instance/key-trigger.ts";
+import { KeyFailure } from "@/live/api/check-api-key.ts";
+import { KEY_FAILURE_MESSAGE } from "@/pill/menus/key-messages.ts";
 import { expectedView, LISTENING, started } from "@/pill/testing/expected-view.ts";
 import { DESK, FAKE_EXTENSION_SETUP, HEADSET } from "@/pill/testing/fake-deps.ts";
 import { createFakePill, settle } from "@/pill/testing/fake-pill.ts";
@@ -48,6 +50,69 @@ describe("the API key prompt", () => {
       })
     );
     assert.equal(pill.engine.engine.kind, EngineKind.API_KEY);
+  });
+
+  it("checks the key with Gemini Live before saving it", async () => {
+    const pill = await started({
+      engineKind: EngineKind.API_KEY,
+      hasApiKey: false
+    });
+    await pill.controller.apply({
+      kind: PillActionKind.SUBMIT_KEY,
+      key: "AIza-secret"
+    });
+    await settle();
+    const calls = pill.calls.filter(call => call.endsWith("AIza-secret"));
+    assert.deepEqual(calls, ["checkApiKey AIza-secret", "setApiKey AIza-secret"]);
+  });
+
+  it("keeps a key Gemini Live refuses out of the settings and says why in the box", async () => {
+    const pill = await started({
+      engineKind: EngineKind.API_KEY,
+      hasApiKey: false
+    });
+    pill.world.keyCheck = {
+      isUsable: false,
+      failure: KeyFailure.REFUSED,
+      detail: "Setup rejected: API key not valid"
+    };
+    await pill.controller.apply({
+      kind: PillActionKind.SUBMIT_KEY,
+      key: "AIza-wrong"
+    });
+    await settle();
+    const view = pill.controller.view();
+    assert.equal(pill.calls.includes("setApiKey AIza-wrong"), false);
+    assert.equal(view?.isKeyPromptShown, true);
+    assert.equal(view?.isCheckingKey, false);
+    assert.equal(view?.keyError, KEY_FAILURE_MESSAGE[KeyFailure.REFUSED]);
+    assert.equal(view?.activeMethod, null);
+  });
+
+  it("says it could not reach Gemini when the check cannot, and clears the note on a new try", async () => {
+    const pill = await started({
+      engineKind: EngineKind.API_KEY,
+      hasApiKey: false
+    });
+    pill.world.keyCheck = {
+      isUsable: false,
+      failure: KeyFailure.UNREACHABLE,
+      detail: "Could not reach the Live API"
+    };
+    await pill.controller.apply({
+      kind: PillActionKind.SUBMIT_KEY,
+      key: "AIza-offline"
+    });
+    await settle();
+    assert.equal(pill.controller.view()?.keyError, KEY_FAILURE_MESSAGE[KeyFailure.UNREACHABLE]);
+    pill.world.keyCheck = { isUsable: true };
+    await pill.controller.apply({
+      kind: PillActionKind.SUBMIT_KEY,
+      key: "AIza-online"
+    });
+    await settle();
+    assert.equal(pill.controller.view()?.keyError, null);
+    assert.equal(pill.calls.includes("setApiKey AIza-online"), true);
   });
 
   it("goes back to the choices when cancelled, leaving the engine as it is", async () => {

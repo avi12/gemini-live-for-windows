@@ -4,6 +4,7 @@ import type { EngineKind } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
 import type { PeripheralKind } from "@/contracts/peripheral.ts";
 import { UpdateCheck } from "@/core/updates/update-checker.ts";
+import type { KeyCheck } from "@/live/api/check-api-key.ts";
 import type { PillDeps } from "@/pill/ports.ts";
 import { createFakeEngine } from "@/pill/testing/fake-engine.ts";
 import type { FakeEngine } from "@/pill/testing/fake-engine.ts";
@@ -35,6 +36,8 @@ interface FakeWorld {
   engineKind: EngineKind;
   hasApiKey: boolean;
   googleWay: GoogleWay;
+  // What Gemini Live answers when the pill checks a key
+  keyCheck: KeyCheck;
   microphoneId: string | null;
   isAutoUpdateOn: boolean;
   displays: readonly Monitor[];
@@ -53,6 +56,9 @@ export function createFakeWorld({ engineKind, hasApiKey }: { engineKind: EngineK
     engineKind,
     hasApiKey,
     googleWay: ConnectionMethod.SIGN_IN,
+    keyCheck: {
+      isUsable: true
+    },
     microphoneId: null,
     isAutoUpdateOn: true,
     displays: [PRIMARY, SECONDARY],
@@ -118,6 +124,10 @@ function createFakeSettings({ world, calls }: { world: FakeWorld; calls: string[
     setMicrophoneId(id) {
       world.microphoneId = id;
       return Promise.resolve();
+    },
+    checkApiKey(key) {
+      calls.push(`checkApiKey ${key}`);
+      return Promise.resolve(world.keyCheck);
     },
     setApiKey(key) {
       calls.push(`setApiKey ${key}`);

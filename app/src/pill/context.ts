@@ -27,6 +27,10 @@ export interface PillState {
   // Why the camera last failed to switch on, until it works or the note is closed
   cameraProblem: PillCameraProblem | null;
   isKeyPromptShown: boolean;
+  // The key given is being checked with Gemini Live, and the box waits for the answer
+  isCheckingKey: boolean;
+  // Why the key last given was not taken, until it is changed or the prompt closes
+  keyError: string | null;
   // The Google sign-in window is open and the connect card waits for it
   isSigningIn: boolean;
   isFocusable: boolean;
@@ -56,6 +60,8 @@ export function createPillState() {
     isChromiumMissing: false,
     cameraProblem: null,
     isKeyPromptShown: false,
+    isCheckingKey: false,
+    keyError: null,
     isSigningIn: false,
     isFocusable: false
   };
