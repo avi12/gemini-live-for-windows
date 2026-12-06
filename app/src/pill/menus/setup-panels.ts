@@ -48,7 +48,8 @@ async function showExtensionSteps({ context, isPageOpened }: { context: PillCont
   const { state, deps } = context;
   // Asked again from the step itself ("Open the extensions page"): the folder shown stays
   state.extensionFolder ??= PENDING_EXTENSION_FOLDER;
-  context.changed();
+  // One way is open at a time: opening these closes the key box
+  hideKeyPanel(context);
 
   try {
     state.extensionFolder = await deps.google.beginExtensionSetup({ isPageOpened });
@@ -132,6 +133,9 @@ async function openSignIn(context: PillContext) {
 }
 
 export function signInGoogle(context: PillContext) {
+  // One way is open at a time: the sign-in step closes the others
+  context.state.extensionFolder = null;
+  context.state.isKeyPromptShown = false;
   context.state.isSigningIn = true;
   context.changed();
   runInBackground({
@@ -156,6 +160,8 @@ export function askForKey(context: PillContext) {
     state.statusDetail = "";
   }
 
+  // One way is open at a time: opening the key box closes the extension steps
+  state.extensionFolder = null;
   state.isKeyPromptShown = true;
   // Typing needs focus, so the window drops no-activate just for this
   state.isFocusable = true;

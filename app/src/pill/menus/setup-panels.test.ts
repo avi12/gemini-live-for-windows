@@ -184,6 +184,19 @@ describe("the extension steps", () => {
     assert.deepEqual(pill.controller.view()?.extensionSetup, FAKE_EXTENSION_SETUP);
   });
 
+  it("keeps one way open at a time: the extension steps close the key box, and the key box the steps", async () => {
+    const pill = await started();
+    await pill.controller.apply({ kind: PillActionKind.ASK_FOR_KEY });
+    assert.equal(pill.controller.view()?.isKeyPromptShown, true);
+    await pill.controller.apply({ kind: PillActionKind.OPEN_EXTENSION_STEPS });
+    await settle();
+    assert.equal(pill.controller.view()?.isKeyPromptShown, false);
+    assert.deepEqual(pill.controller.view()?.extensionSetup, FAKE_EXTENSION_SETUP);
+    await pill.controller.apply({ kind: PillActionKind.ASK_FOR_KEY });
+    assert.equal(pill.controller.view()?.isKeyPromptShown, true);
+    assert.equal(pill.controller.view()?.extensionSetup, null);
+  });
+
   it("opens the steps from the menu while connected, and closes them on request", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.CONNECT_EXTENSION });
