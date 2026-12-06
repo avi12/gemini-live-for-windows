@@ -20,14 +20,14 @@
   <stack-panel class="step-head">
     <border class="live-step-number" automationAccessibilityView="Raw" verticalAlignment="Center">
       <TextBlock
-        class="live-label"
+        class="live-step-number-text"
         horizontalAlignment="Center"
         text={String(props.position)}
         verticalAlignment="Center"
       />
     </border>
     <TextBlock
-      class="live-supporting-text"
+      class="live-step-text"
       text={props.text}
       textWrapping="Wrap"
       verticalAlignment="Center"

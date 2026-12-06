@@ -257,6 +257,19 @@ text-block {
   background-color: var(--live-share);
 }
 
+/* The number inside it, dark on the tint like the way's icon, and what the step asks in the main text
+   colour: it is the instruction, not a hint */
+.live-step-number-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--live-on-share);
+}
+
+.live-step-text {
+  font-size: 14px;
+  color: var(--live-text);
+}
+
 .live-choice-icon {
   font-size: 22px;
   color: var(--live-on-share);
