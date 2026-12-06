@@ -160,7 +160,7 @@ describe("a start that fails", () => {
     assert.deepEqual(
       pill.controller.view(),
       expectedView({
-        status: LiveStatus.NEEDS_API_KEY,
+        status: LiveStatus.NEEDS_SETUP,
         statusDetail: "",
         engine: EngineKind.API_KEY,
         // A key is saved, though Gemini refused it

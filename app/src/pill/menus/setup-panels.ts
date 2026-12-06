@@ -174,7 +174,7 @@ export function askForKey(context: PillContext) {
   // A running session keeps its status: changing the key can still be cancelled
   const isIdle = state.conversation === undefined;
   if (isIdle) {
-    state.status = LiveStatus.NEEDS_API_KEY;
+    state.status = LiveStatus.NEEDS_SETUP;
     state.statusDetail = "";
   }
 

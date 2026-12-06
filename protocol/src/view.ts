@@ -68,7 +68,7 @@ export const LiveStatus = {
   RECONNECTING: "Reconnecting…",
   RESUMING: "Resuming…",
   STOPPED: "Gemini Live stopped",
-  NEEDS_API_KEY: "Setup: Gemini needs an API key"
+  NEEDS_SETUP: "Setup: connect Gemini"
 } as const;
 
 const lineSchema = z.object({

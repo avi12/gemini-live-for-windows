@@ -12,7 +12,7 @@
   const isListening = $derived(view.status === LiveStatus.LISTENING);
   const middleKey = $derived(isListening ? "waveform" : view.status);
   // A stopped or unconfigured Gemini interrupts; every other change of status waits its turn
-  const isFailure = $derived(view.status === LiveStatus.STOPPED || view.status === LiveStatus.NEEDS_API_KEY);
+  const isFailure = $derived(view.status === LiveStatus.STOPPED || view.status === LiveStatus.NEEDS_SETUP);
   const statusPriority = $derived.by(() => {
     if (isFailure) {
       return LivePriority.ASSERTIVE;

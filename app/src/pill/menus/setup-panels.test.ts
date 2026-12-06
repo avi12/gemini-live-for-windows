@@ -21,7 +21,7 @@ describe("the API key prompt", () => {
     assert.deepEqual(
       pill.controller.view(),
       expectedView({
-        status: LiveStatus.NEEDS_API_KEY,
+        status: LiveStatus.NEEDS_SETUP,
         engine: EngineKind.API_KEY,
         isShown: true,
         isKeyPromptShown: true,
@@ -380,7 +380,7 @@ describe("the extension steps", () => {
     await settle();
     const view = pill.controller.view();
     assert.equal(view?.engine, EngineKind.API_KEY);
-    assert.equal(view?.status, LiveStatus.NEEDS_API_KEY);
+    assert.equal(view?.status, LiveStatus.NEEDS_SETUP);
     assert.equal(view?.isKeyPromptShown, true);
     assert.equal(view?.isExtensionNeeded, false);
     assert.equal(view?.extensionSetup, null);

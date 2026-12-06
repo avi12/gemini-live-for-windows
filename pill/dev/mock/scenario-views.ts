@@ -191,7 +191,7 @@ export const SCENARIO_VIEWS: Record<ScenarioName, PillView> = {
   },
   [ScenarioName.KEY_PROMPT]: {
     ...IDLE,
-    status: LiveStatus.NEEDS_API_KEY,
+    status: LiveStatus.NEEDS_SETUP,
     engine: EngineKind.API_KEY,
     isKeyPromptShown: true,
     isFocusable: true
