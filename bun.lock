@@ -64,7 +64,7 @@
     },
     "extension": {
       "name": "gemini-live-session",
-      "version": "0.4.0",
+      "version": "0.4.2",
       "dependencies": {
         "@gemini-live/messaging": "workspace:*",
         "@gemini-live/protocol": "workspace:*",
