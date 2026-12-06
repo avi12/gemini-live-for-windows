@@ -1,11 +1,13 @@
 <script lang="ts">
   import { sendAction } from "@/lib/view.svelte.ts";
   import { PillActionKind } from "@gemini-live/protocol/view";
+  import { Glyph } from "@/ui/glyph/glyphs.ts";
+  import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
   import StepPanel from "@/ui/caption/panels/StepPanel.svelte";
   import { elementRef, focusElement } from "winui-svelte";
   import { projectAs } from "winui-svelte/bindings/lifetime";
   import { KeyRoutedEventArgs } from "winui-svelte/bindings/microsoft/ui/xaml/input/KeyRoutedEventArgs";
-  import { Hyperlink, PasswordBox } from "winui-svelte/components";
+  import { Hyperlink, PasswordBox, StackPanel } from "winui-svelte/components";
   import { VirtualKey } from "winui-svelte/enums";
 
   type FocusableControl = Parameters<typeof focusElement>[0]["control"];
@@ -48,6 +50,20 @@
     sendAction({ kind: PillActionKind.CANCEL_KEY });
   }
 
+  // Enter and the Save button both land here; nothing is saved while the box is empty
+  function saveKey() {
+    const isEmpty = key.trim().length === 0;
+    if (isEmpty) {
+      return;
+    }
+
+    sendAction({
+      kind: PillActionKind.SUBMIT_KEY,
+      key: key.trim()
+    });
+    key = "";
+  }
+
   function onKeyDown(args: object) {
     const event = projectAs(args, KeyRoutedEventArgs);
     const isEscape = event.key === VirtualKey.Escape;
@@ -57,17 +73,13 @@
       return;
     }
 
-    const isSubmit = event.key === VirtualKey.Enter && key.trim().length > 0;
+    const isSubmit = event.key === VirtualKey.Enter;
     if (!isSubmit) {
       return;
     }
 
     event.handled = true;
-    sendAction({
-      kind: PillActionKind.SUBMIT_KEY,
-      key: key.trim()
-    });
-    key = "";
+    saveKey();
   }
 </script>
 
@@ -77,15 +89,39 @@
     onclick={() => sendAction({
       kind: PillActionKind.OPEN_LINK,
       uri: API_KEY_PAGE
-    })}>aistudio.google.com/apikey</Hyperlink>), then press Enter.
+    })}>aistudio.google.com/apikey</Hyperlink>), then press Enter or Save.
 {/snippet}
 
 <StepPanel {description}>
-  <PasswordBox
-    {@attach box.attach}
-    automationId="api-key-box"
-    automationName="Gemini API key"
-    onkeydown={(_sender, args) => onKeyDown(args)}
-    bind:password={key}
-  />
+  <!-- The box takes what is left of the row, and the button that does what Enter does sits after it -->
+  <grid class="key-row">
+    <PasswordBox
+      class="key-box"
+      {@attach box.attach}
+      automationId="api-key-box"
+      automationName="Gemini API key"
+      onkeydown={(_sender, args) => onKeyDown(args)}
+      bind:password={key}
+    />
+    <StackPanel gridColumn={1} verticalAlignment="Center">
+      <ChipButton
+        glyph={Glyph.CHECK}
+        helpText="Saves the Gemini API key and starts Gemini Live with it"
+        label="Save key"
+        onclick={saveKey}
+      />
+    </StackPanel>
+  </grid>
 </StepPanel>
+
+<style>
+  .key-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+  }
+
+  .key-box {
+    grid-column: 1;
+  }
+</style>
