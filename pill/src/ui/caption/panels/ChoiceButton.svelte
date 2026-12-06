@@ -12,6 +12,8 @@
     onclick: () => void;
     // Its steps are open beneath it
     isOpen: boolean;
+    // It is the way Gemini Live is connected by right now
+    isActive: boolean;
   }
 
   const props: Props = $props();
@@ -22,7 +24,7 @@
   class="live-choice"
   automationHelpText={props.helpText}
   automationLandmarkType="Custom"
-  automationName="{props.name}. {props.detail}"
+  automationName="{props.name}{props.isActive ? ', in use' : ''}. {props.detail}"
   horizontalAlignment="Stretch"
   horizontalContentAlignment="Stretch"
   isTabStop={true}
@@ -39,7 +41,14 @@
       />
     </border>
     <StackPanel gridColumn={1} verticalAlignment="Center">
-      <TextBlock class="live-choice-name" automationAccessibilityView="Raw" text={props.name} />
+      <stack-panel class="choice-title">
+        <TextBlock class="live-choice-name" automationAccessibilityView="Raw" text={props.name} />
+        {#if props.isActive}
+          <border class="live-in-use" automationAccessibilityView="Raw" verticalAlignment="Center">
+            <TextBlock class="live-in-use-text" text="In use" />
+          </border>
+        {/if}
+      </stack-panel>
       <TextBlock
         class="live-supporting-text"
         automationAccessibilityView="Raw"
@@ -69,5 +78,12 @@
 
   .choice-icon {
     grid-column: 1;
+  }
+
+  /* The name, and beside it the tag of the way in use */
+  .choice-title {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
   }
 </style>

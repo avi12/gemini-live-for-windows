@@ -1,6 +1,6 @@
 <script lang="ts">
   import { sendAction, view } from "@/lib/view.svelte.ts";
-  import { EngineKind, PillActionKind } from "@gemini-live/protocol/view";
+  import { ConnectionMethod, EngineKind, PillActionKind } from "@gemini-live/protocol/view";
   import { Glyph } from "@/ui/glyph/glyphs.ts";
   import ChoiceButton from "@/ui/caption/panels/ChoiceButton.svelte";
   import ExtensionPanel from "@/ui/caption/panels/ExtensionPanel.svelte";
@@ -14,6 +14,7 @@
   const OPTIONS = [
     {
       glyph: Glyph.ACCOUNT,
+      method: ConnectionMethod.SIGN_IN,
       name: "Sign in with Google",
       detail: "Uses your Gemini subscription. No install.",
       helpText: "Opens a Google sign-in window inside Gemini Live",
@@ -29,6 +30,7 @@
     },
     {
       glyph: Glyph.EXTENSION,
+      method: ConnectionMethod.EXTENSION,
       name: "Sideload the extension in a Chromium browser",
       detail: "Uses the account signed in to Chrome, Edge, etc.",
       helpText: "Shows how to add the companion extension to a Chromium browser",
@@ -44,6 +46,7 @@
     },
     {
       glyph: Glyph.KEY,
+      method: ConnectionMethod.API_KEY,
       name: "Use an API key",
       detail: "No Google account. You pay per use.",
       helpText: "Talks to Gemini with your own Gemini API key, without your Google account",
@@ -88,6 +91,7 @@
         detail={option.detail}
         glyph={option.glyph}
         helpText={option.helpText}
+        isActive={view.activeMethod === option.method}
         {isOpen}
         onclick={() => choose(option)}
       />

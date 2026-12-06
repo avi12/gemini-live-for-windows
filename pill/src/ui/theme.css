@@ -265,6 +265,19 @@ text-block {
   color: var(--live-on-share);
 }
 
+/* The tag on the way that is in use: a small tinted pill, dark on the tint like the icon */
+.live-in-use {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background-color: var(--live-share);
+}
+
+.live-in-use-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--live-on-share);
+}
+
 .live-step-text {
   font-size: 14px;
   color: var(--live-text);
