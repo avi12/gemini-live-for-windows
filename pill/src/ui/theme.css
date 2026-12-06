@@ -249,6 +249,14 @@ text-block {
   background-color: var(--live-share);
 }
 
+/* A step's number, in the same tint as a way's icon */
+.live-step-number {
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background-color: var(--live-share);
+}
+
 .live-choice-icon {
   font-size: 22px;
   color: var(--live-on-share);
