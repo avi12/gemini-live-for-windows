@@ -29,6 +29,10 @@ export interface PillState {
   isKeyPromptShown: boolean;
   // The key given is being checked with Gemini Live, and the box waits for the answer
   isCheckingKey: boolean;
+  // Gemini Live took the key last checked
+  isKeyAccepted: boolean;
+  // Counts the checks started, so an answer to an older one is passed over
+  keyCheckNumber: number;
   // Why the key last given was not taken, until it is changed or the prompt closes
   keyError: string | null;
   // The Google sign-in window is open and the connect card waits for it
@@ -61,6 +65,8 @@ export function createPillState() {
     cameraProblem: null,
     isKeyPromptShown: false,
     isCheckingKey: false,
+    isKeyAccepted: false,
+    keyCheckNumber: 0,
     keyError: null,
     isSigningIn: false,
     isFocusable: false

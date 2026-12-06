@@ -89,6 +89,60 @@ describe("the API key prompt", () => {
     assert.equal(view?.activeMethod, null);
   });
 
+  it("checks the key as it is typed, with no press of Done, and saves nothing", async () => {
+    const pill = await started({
+      engineKind: EngineKind.API_KEY,
+      hasApiKey: false
+    });
+    pill.world.keyCheck = {
+      isUsable: false,
+      failure: KeyFailure.REFUSED,
+      detail: "Setup rejected: API key not valid"
+    };
+    await pill.controller.apply({
+      kind: PillActionKind.CHECK_KEY,
+      key: "AIza-typed"
+    });
+    await settle();
+    assert.equal(pill.controller.view()?.keyError, KEY_FAILURE_MESSAGE[KeyFailure.REFUSED]);
+    assert.equal(pill.controller.view()?.isKeyAccepted, false);
+    pill.world.keyCheck = { isUsable: true };
+    await pill.controller.apply({
+      kind: PillActionKind.CHECK_KEY,
+      key: "AIza-typed-right"
+    });
+    await settle();
+    assert.equal(pill.controller.view()?.keyError, null);
+    assert.equal(pill.controller.view()?.isKeyAccepted, true);
+    assert.equal(
+      pill.calls.some(call => call.startsWith("setApiKey")),
+      false
+    );
+  });
+
+  it("clears the answer when the box is emptied", async () => {
+    const pill = await started({
+      engineKind: EngineKind.API_KEY,
+      hasApiKey: false
+    });
+    pill.world.keyCheck = {
+      isUsable: false,
+      failure: KeyFailure.REFUSED,
+      detail: "Setup rejected: API key not valid"
+    };
+    await pill.controller.apply({
+      kind: PillActionKind.CHECK_KEY,
+      key: "AIza-typed"
+    });
+    await settle();
+    await pill.controller.apply({
+      kind: PillActionKind.CHECK_KEY,
+      key: "  "
+    });
+    assert.equal(pill.controller.view()?.keyError, null);
+    assert.equal(pill.controller.view()?.isCheckingKey, false);
+  });
+
   it("says it could not reach Gemini when the check cannot, and clears the note on a new try", async () => {
     const pill = await started({
       engineKind: EngineKind.API_KEY,

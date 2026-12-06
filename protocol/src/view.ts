@@ -131,6 +131,8 @@ export const pillViewSchema = z.object({
   isKeyPromptShown: z.boolean(),
   // The key given is being checked with Gemini Live: the box waits for the answer
   isCheckingKey: z.boolean(),
+  // Gemini Live took the key last checked
+  isKeyAccepted: z.boolean(),
   // Why the key last given was not taken; null when there is nothing to say
   keyError: z.string().nullable(),
   // The Google sign-in window is open: the connect card shows its step until it closes or is left
@@ -187,6 +189,7 @@ export const EMPTY_PILL_VIEW: PillView = {
   extensionSetup: null,
   isKeyPromptShown: false,
   isCheckingKey: false,
+  isKeyAccepted: false,
   keyError: null,
   isSigningIn: false,
   activeMethod: null,
@@ -220,6 +223,7 @@ export const PillActionKind = {
   SET_ENGINE: "setEngine",
   ASK_FOR_KEY: "askForKey",
   SUBMIT_KEY: "submitKey",
+  CHECK_KEY: "checkKey",
   CANCEL_KEY: "cancelKey",
   CONNECT_EXTENSION: "connectExtension",
   OPEN_EXTENSION_STEPS: "openExtensionSteps",
@@ -266,6 +270,11 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal(PillActionKind.SUBMIT_KEY),
     key: z.string().trim().min(1)
+  }),
+  // The key as typed so far, checked without a press of Done; an empty one clears the answer
+  z.object({
+    kind: z.literal(PillActionKind.CHECK_KEY),
+    key: z.string()
   }),
   z.object({ kind: z.literal(PillActionKind.CANCEL_KEY) }),
   z.object({ kind: z.literal(PillActionKind.CONNECT_EXTENSION) }),

@@ -55,6 +55,7 @@ export function buildView(context: PillContext) {
           },
     isKeyPromptShown: state.isKeyPromptShown,
     isCheckingKey: state.isCheckingKey,
+    isKeyAccepted: state.isKeyAccepted,
     keyError: state.keyError,
     isSigningIn: state.isSigningIn,
     activeMethod: activeMethodOf(context),
