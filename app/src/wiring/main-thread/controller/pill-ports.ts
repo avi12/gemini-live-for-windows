@@ -69,10 +69,21 @@ export function createMicrophonesPort(google: Pick<GoogleLink, "microphones">) {
   return port;
 }
 
-// The extension's setup: copy it out, open the browser, and answer the folder to drag onto it
-export function createGooglePort({ extensionDirectory }: { extensionDirectory: string }) {
+// Google account auth: in-app WebView2 sign-in, or the companion extension's setup steps
+export function createGooglePort({
+  extensionDirectory,
+  google
+}: {
+  extensionDirectory: string;
+  google: Pick<GoogleLink, "signIn">;
+}) {
   const port: GooglePort = {
-    beginExtensionSetup: () => connectExtension({ shippedDir: extensionDirectory })
+    beginExtensionSetup: ({ isPageOpened }) =>
+      connectExtension({
+        shippedDir: extensionDirectory,
+        isPageOpened
+      }),
+    signIn: () => google.signIn()
   };
   return port;
 }

@@ -1,12 +1,20 @@
 import { PillActionKind } from "@gemini-live/protocol/view";
 import type { PillAction } from "@gemini-live/protocol/view";
 
-import { EngineKind } from "@/contracts/live-engine.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { runInBackground } from "@/pill/context.ts";
 import { refreshMicrophones, setMicrophone } from "@/pill/menus/microphones.ts";
-import { askForKey, closeExtensionSteps, connectExtension, hideKeyPanel } from "@/pill/menus/setup-panels.ts";
-import { restartConversation, switchEngine } from "@/pill/session/conversation.ts";
+import {
+  askForKey,
+  cancelSignIn,
+  closeExtensionSteps,
+  connectExtension,
+  hideKeyPanel,
+  openConnection,
+  openExtensionSteps,
+  signInGoogle
+} from "@/pill/menus/setup-panels.ts";
+import { restartConversation } from "@/pill/session/conversation.ts";
 
 async function submitKey({ context, key }: { context: PillContext; key: string }) {
   await context.deps.settings.setApiKey(key);
@@ -18,22 +26,11 @@ async function submitKey({ context, key }: { context: PillContext; key: string }
   });
 }
 
-// Backs out of the prompt: with no key to fall back on, back to the subscription
+// Backs out of the prompt to the choices, where another way to connect can be picked; the engine
+// stays as it is until one is
 function cancelKey(context: PillContext) {
   hideKeyPanel(context);
-
-  if (context.deps.settings.hasApiKey) {
-    return;
-  }
-
-  runInBackground({
-    context,
-    task: switchEngine({
-      context,
-      kind: EngineKind.GOOGLE
-    }),
-    name: "switching back to Google"
-  });
+  openConnection(context);
 }
 
 // What the person feeds in: the microphone, the API key, the extension, a link or text to copy
@@ -67,8 +64,20 @@ export async function applyInputAction({ context, action }: { context: PillConte
     case PillActionKind.CONNECT_EXTENSION:
       connectExtension(context);
       return true;
+    case PillActionKind.OPEN_EXTENSION_STEPS:
+      openExtensionSteps(context);
+      return true;
     case PillActionKind.CLOSE_EXTENSION_STEPS:
       closeExtensionSteps(context);
+      return true;
+    case PillActionKind.SIGN_IN_GOOGLE:
+      signInGoogle(context);
+      return true;
+    case PillActionKind.CANCEL_SIGN_IN:
+      cancelSignIn(context);
+      return true;
+    case PillActionKind.OPEN_CONNECTION:
+      openConnection(context);
       return true;
     case PillActionKind.OPEN_LINK:
       context.deps.log(`open link: ${action.uri}`);

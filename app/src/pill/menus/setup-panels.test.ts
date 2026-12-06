@@ -50,15 +50,17 @@ describe("the API key prompt", () => {
     assert.equal(pill.engine.engine.kind, EngineKind.API_KEY);
   });
 
-  it("goes back to Google when cancelled with no key to fall back on", async () => {
+  it("goes back to the choices when cancelled, leaving the engine as it is", async () => {
     const pill = await started({
       engineKind: EngineKind.API_KEY,
       hasApiKey: false
     });
     await pill.controller.apply({ kind: PillActionKind.CANCEL_KEY });
     await settle();
-    assert.deepEqual(pill.controller.view(), expectedView(LISTENING));
-    assert.equal(pill.engine.engine.kind, EngineKind.GOOGLE);
+    const view = pill.controller.view();
+    assert.equal(view?.isKeyPromptShown, false);
+    assert.equal(view?.isExtensionNeeded, true);
+    assert.equal(view?.engine, EngineKind.API_KEY);
   });
 
   it("keeps the current key and engine when cancelled with a key saved", async () => {
@@ -173,6 +175,15 @@ describe("the extension steps", () => {
     assert.equal(pill.controller.view()?.extensionSetup, null);
   });
 
+  it("opens only the steps, not the browser's page, when the sideload row is pressed", async () => {
+    const pill = await started();
+    await pill.controller.apply({ kind: PillActionKind.OPEN_EXTENSION_STEPS });
+    await settle();
+    assert.equal(pill.calls.includes("beginExtensionSetup (no page)"), true);
+    assert.equal(pill.calls.includes("beginExtensionSetup"), false);
+    assert.deepEqual(pill.controller.view()?.extensionSetup, FAKE_EXTENSION_SETUP);
+  });
+
   it("opens the steps from the menu while connected, and closes them on request", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.CONNECT_EXTENSION });
@@ -241,6 +252,38 @@ describe("the extension steps", () => {
     assert.equal(view?.isKeyPromptShown, true);
     assert.equal(view?.isExtensionNeeded, false);
     assert.equal(view?.extensionSetup, null);
+  });
+
+  it("opens the in-app Google sign-in window on request", async () => {
+    const pill = await started();
+    await pill.controller.apply({ kind: PillActionKind.SIGN_IN_GOOGLE });
+    await settle();
+    assert.equal(pill.calls.includes("signInGoogle"), true);
+    assert.equal(pill.controller.view()?.isSigningIn, true);
+  });
+
+  it("leaves the sign-in step on Back, and when the session arrives", async () => {
+    const pill = await started();
+    await pill.controller.apply({ kind: PillActionKind.SIGN_IN_GOOGLE });
+    await settle();
+    await pill.controller.apply({ kind: PillActionKind.CANCEL_SIGN_IN });
+    assert.equal(pill.controller.view()?.isSigningIn, false);
+
+    await pill.controller.apply({ kind: PillActionKind.SIGN_IN_GOOGLE });
+    await settle();
+    for (const listener of pill.listeners.extension) {
+      listener(false);
+    }
+
+    assert.equal(pill.controller.view()?.isSigningIn, false);
+  });
+
+  it("opens the one connect card from the settings menu, also when already signed in", async () => {
+    const pill = await started();
+    assert.equal(pill.controller.view()?.isExtensionNeeded, false);
+    await pill.controller.apply({ kind: PillActionKind.OPEN_CONNECTION });
+    await settle();
+    assert.equal(pill.controller.view()?.isExtensionNeeded, true);
   });
 
   it("ignores the need from a Google session winding down after a switch", async () => {

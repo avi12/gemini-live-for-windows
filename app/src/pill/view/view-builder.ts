@@ -41,6 +41,7 @@ export function buildView(context: PillContext) {
             isPathFirst: state.isScreenReaderOn
           },
     isKeyPromptShown: state.isKeyPromptShown,
+    isSigningIn: state.isSigningIn,
     engine: deps.settings.engine,
     microphones: [...state.microphones],
     microphoneId: deps.settings.microphoneId,

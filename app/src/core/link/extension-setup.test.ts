@@ -142,6 +142,23 @@ describe("extension setup", () => {
     });
   });
 
+  it("copies the files and answers the folder without opening the page when told not to", async () => {
+    const opened: BrowserPageRequest[] = [];
+    const folder = await connectExtension({
+      shippedDir,
+      targetDir,
+      isPageOpened: false,
+      async openPage(request) {
+        opened.push(request);
+      },
+      async findBrowser() {
+        throw new Error("no browser is looked for");
+      }
+    });
+    assert.equal(folder, targetDir);
+    assert.deepEqual(opened, []);
+  });
+
   it("copies the files, opens the extensions page and answers the folder to drag", async () => {
     const opened: BrowserPageRequest[] = [];
     const folder = await connectExtension({

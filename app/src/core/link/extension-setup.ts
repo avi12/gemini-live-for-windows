@@ -61,11 +61,13 @@ function extensionsPageRequest({ browser, executable, profileDirectory }: Browse
 export async function connectExtension({
   shippedDir,
   targetDir = installedExtensionDir(),
+  isPageOpened = true,
   openPage = openBrowserPage,
   findBrowser = signedInBrowser
 }: {
   shippedDir: string;
   targetDir?: string;
+  isPageOpened?: boolean;
   openPage?: OpenBrowserPage;
   findBrowser?: () => Promise<BrowserProfile>;
 }) {
@@ -73,6 +75,11 @@ export async function connectExtension({
     shippedDir,
     targetDir
   });
+
+  if (!isPageOpened) {
+    return targetDir;
+  }
+
   // The steps show meanwhile; the page takes a moment to open
   openPage(extensionsPageRequest(await findBrowser())).catch((error: unknown) => {
     log.write(`opening the extensions page failed: ${errorMessage(error)}`);

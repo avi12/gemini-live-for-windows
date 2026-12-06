@@ -179,9 +179,13 @@ function createFakeUpdates({
 function createFakeShell({ world, calls }: { world: FakeWorld; calls: string[] }) {
   return {
     google: {
-      beginExtensionSetup() {
-        calls.push("beginExtensionSetup");
+      beginExtensionSetup({ isPageOpened }: { isPageOpened: boolean }) {
+        calls.push(isPageOpened ? "beginExtensionSetup" : "beginExtensionSetup (no page)");
         return Promise.resolve(FAKE_EXTENSION_SETUP.folder);
+      },
+      signIn() {
+        calls.push("signInGoogle");
+        return Promise.resolve();
       }
     },
     microphones: {

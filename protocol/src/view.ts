@@ -88,6 +88,9 @@ const updateSchema = z.object({
 
 // The extension's setup while its steps show: the folder to load, and whether copying its path for
 // "Load unpacked" comes first (a screen reader is on, so dragging is hard) or dragging it does
+/** The extension step's folder while it is still being prepared: the step shows, the folder does not yet. */
+export const PENDING_EXTENSION_FOLDER = "";
+
 const extensionSetupSchema = z.object({
   folder: z.string(),
   isPathFirst: z.boolean()
@@ -114,6 +117,8 @@ export const pillViewSchema = z.object({
   isChromiumMissing: z.boolean(),
   extensionSetup: extensionSetupSchema.nullable(),
   isKeyPromptShown: z.boolean(),
+  // The Google sign-in window is open: the connect card shows its step until it closes or is left
+  isSigningIn: z.boolean(),
   engine: z.enum(EngineKind),
   microphones: z.array(namedSchema),
   microphoneId: z.string().nullable(),
@@ -163,6 +168,7 @@ export const EMPTY_PILL_VIEW: PillView = {
   isChromiumMissing: false,
   extensionSetup: null,
   isKeyPromptShown: false,
+  isSigningIn: false,
   engine: EngineKind.GOOGLE,
   microphones: [],
   microphoneId: null,
@@ -195,7 +201,11 @@ export const PillActionKind = {
   SUBMIT_KEY: "submitKey",
   CANCEL_KEY: "cancelKey",
   CONNECT_EXTENSION: "connectExtension",
+  OPEN_EXTENSION_STEPS: "openExtensionSteps",
   CLOSE_EXTENSION_STEPS: "closeExtensionSteps",
+  SIGN_IN_GOOGLE: "signInGoogle",
+  CANCEL_SIGN_IN: "cancelSignIn",
+  OPEN_CONNECTION: "openConnection",
   OPEN_CAMERA_SETTINGS: "openCameraSettings",
   CLOSE_CAMERA_PROBLEM: "closeCameraProblem",
   OPEN_LINK: "openLink",
@@ -238,7 +248,11 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal(PillActionKind.CANCEL_KEY) }),
   z.object({ kind: z.literal(PillActionKind.CONNECT_EXTENSION) }),
+  z.object({ kind: z.literal(PillActionKind.OPEN_EXTENSION_STEPS) }),
   z.object({ kind: z.literal(PillActionKind.CLOSE_EXTENSION_STEPS) }),
+  z.object({ kind: z.literal(PillActionKind.SIGN_IN_GOOGLE) }),
+  z.object({ kind: z.literal(PillActionKind.CANCEL_SIGN_IN) }),
+  z.object({ kind: z.literal(PillActionKind.OPEN_CONNECTION) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_CAMERA_SETTINGS) }),
   z.object({ kind: z.literal(PillActionKind.CLOSE_CAMERA_PROBLEM) }),
   z.object({

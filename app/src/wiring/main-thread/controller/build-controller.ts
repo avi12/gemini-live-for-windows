@@ -141,7 +141,10 @@ function buildPillDeps({
       google,
       log
     }),
-    google: createGooglePort({ extensionDirectory: files.extensionDirectory }),
+    google: createGooglePort({
+      extensionDirectory: files.extensionDirectory,
+      google
+    }),
     displays: createDisplaysPort(media),
     microphones: createMicrophonesPort(google),
     shareBorder: overlays.shareBorder,

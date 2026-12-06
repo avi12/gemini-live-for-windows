@@ -22,6 +22,7 @@ export function showOn({ context, monitor }: { context: PillContext; monitor: Mo
   state.pillMonitor = monitor;
   state.isKeyPromptShown = false;
   state.isExtensionNeeded = false;
+  state.isSigningIn = false;
   state.extensionFolder = null;
   state.cameraProblem = null;
   state.isShown = true;

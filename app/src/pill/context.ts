@@ -27,6 +27,8 @@ export interface PillState {
   // Why the camera last failed to switch on, until it works or the note is closed
   cameraProblem: PillCameraProblem | null;
   isKeyPromptShown: boolean;
+  // The Google sign-in window is open and the connect card waits for it
+  isSigningIn: boolean;
   isFocusable: boolean;
 }
 
@@ -54,6 +56,7 @@ export function createPillState() {
     isChromiumMissing: false,
     cameraProblem: null,
     isKeyPromptShown: false,
+    isSigningIn: false,
     isFocusable: false
   };
   return state;

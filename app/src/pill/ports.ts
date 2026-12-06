@@ -34,8 +34,11 @@ interface ReconcileOptions {
 }
 
 export interface GooglePort {
-  // Opens the browser's extensions page; resolves to the extension folder to load
-  beginExtensionSetup(): Promise<string>;
+  // Puts the extension in its folder, and opens the browser's extensions page unless told not to;
+  // resolves to the folder to load
+  beginExtensionSetup(options: { isPageOpened: boolean }): Promise<string>;
+  // Opens the in-app WebView2 Google sign-in window
+  signIn(): Promise<void>;
 }
 
 // Microphones, speakers and cameras being plugged in or out, for as long as the app runs

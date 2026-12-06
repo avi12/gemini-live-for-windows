@@ -1,3 +1,5 @@
+import { PENDING_EXTENSION_FOLDER } from "@gemini-live/protocol/view";
+
 import { EngineKind, LiveStatus } from "@/contracts/live-engine.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { runInBackground } from "@/pill/context.ts";
@@ -13,6 +15,7 @@ export function onExtensionNeeded({ context, isNeeded }: { context: PillContext;
 
   if (!isNeeded) {
     state.extensionFolder = null;
+    state.isSigningIn = false;
   }
 
   context.changed();
@@ -22,7 +25,7 @@ export function onExtensionNeeded({ context, isNeeded }: { context: PillContext;
 // give the card back to the transcript
 export function closeSetup(context: PillContext) {
   const { state } = context;
-  const isSettingUp = state.isExtensionNeeded || state.extensionFolder !== null;
+  const isSettingUp = state.isExtensionNeeded || state.extensionFolder !== null || state.isSigningIn;
   if (!isSettingUp) {
     return;
   }
@@ -39,9 +42,22 @@ export function closeSetup(context: PillContext) {
 
 // The steps show once the folder to drag is in place, also when asked for from the settings menu (to
 // add the extension to another browser), and hide once an extension connects or they are closed
-async function showExtensionSteps(context: PillContext) {
-  context.state.extensionFolder = await context.deps.google.beginExtensionSetup();
+// The step opens at once, with no folder yet (an empty path), so the card swaps the moment the option is
+// pressed; the folder fills in when it is ready, and a failure leaves the choices again
+async function showExtensionSteps({ context, isPageOpened }: { context: PillContext; isPageOpened: boolean }) {
+  const { state, deps } = context;
+  // Asked again from the step itself ("Open the extensions page"): the folder shown stays
+  state.extensionFolder ??= PENDING_EXTENSION_FOLDER;
   context.changed();
+
+  try {
+    state.extensionFolder = await deps.google.beginExtensionSetup({ isPageOpened });
+  } catch (error) {
+    state.extensionFolder = null;
+    throw error;
+  } finally {
+    context.changed();
+  }
 }
 
 // Closing the steps leaves the plain prompt to add the extension only while it is still missing
@@ -65,16 +81,70 @@ export function onChromiumChanged({ context, isInstalled }: { context: PillConte
   context.changed();
 }
 
-export function connectExtension(context: PillContext) {
+function startExtensionSteps({ context, isPageOpened }: { context: PillContext; isPageOpened: boolean }) {
   if (context.state.isChromiumMissing) {
     return;
   }
 
   runInBackground({
     context,
-    task: showExtensionSteps(context),
+    task: showExtensionSteps({
+      context,
+      isPageOpened
+    }),
     name: "extension setup"
   });
+}
+
+// "Open the extensions page": the steps, and the browser's page beside them
+export function connectExtension(context: PillContext) {
+  startExtensionSteps({
+    context,
+    isPageOpened: true
+  });
+}
+
+// The sideload row pressed: only its steps open, the person opens the page when they choose to
+export function openExtensionSteps(context: PillContext) {
+  startExtensionSteps({
+    context,
+    isPageOpened: false
+  });
+}
+
+// The one entry to every way of connecting (sign in, extension, API key): the gear menu's
+// "Connection…" and the missing-session prompt both land on the same card
+export function openConnection(context: PillContext) {
+  context.state.isExtensionNeeded = true;
+  context.changed();
+}
+
+// The sign-in window opens at once and the card moves to its step; a window that fails to open
+// leaves the choices again
+async function openSignIn(context: PillContext) {
+  try {
+    await context.deps.google.signIn();
+  } catch (error) {
+    context.state.isSigningIn = false;
+    context.changed();
+    throw error;
+  }
+}
+
+export function signInGoogle(context: PillContext) {
+  context.state.isSigningIn = true;
+  context.changed();
+  runInBackground({
+    context,
+    task: openSignIn(context),
+    name: "Google sign-in"
+  });
+}
+
+// Back from the sign-in step to the choices; the window itself is closed by the person
+export function cancelSignIn(context: PillContext) {
+  context.state.isSigningIn = false;
+  context.changed();
 }
 
 export function askForKey(context: PillContext) {

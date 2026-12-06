@@ -91,7 +91,14 @@ export async function switchEngine({ context, kind }: { context: PillContext; ki
 
   await deps.settings.setEngine(kind);
   deps.log(`engine -> ${kind}`);
-  hideKeyPanel(context);
+  // A key is asked for in the same step the choices are left, so the card swaps to it with no blank
+  // frame between the two
+  const isKeyMissing = kind === EngineKind.API_KEY && !deps.settings.hasApiKey;
+  if (isKeyMissing) {
+    askForKey(context);
+  } else {
+    hideKeyPanel(context);
+  }
 
   const isLeavingGoogle = kind !== EngineKind.GOOGLE;
   if (isLeavingGoogle) {
