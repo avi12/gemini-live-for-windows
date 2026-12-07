@@ -4,7 +4,7 @@
   import { PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
   import { emphasizedDecelerate } from "@/ui/motion/easing.ts";
   import { glideWidth } from "@/ui/motion/glide-width.ts";
-  import { Motion } from "@/ui/motion/motion.ts";
+  import { Motion, REDUCED_MOTION_QUERY } from "@/ui/motion/motion.ts";
   import { GlowMode } from "@gemini-live/protocol/view";
   import type { Snippet } from "svelte";
   import { linear } from "svelte/easing";
@@ -19,15 +19,14 @@
   const BREATHE_HIGH = 1;
   const BREATHE_MILLISECONDS = 1400;
   const LEVEL_FLOOR = 0.45;
-  const LEVEL_BOOST = 3;
   const GEMINI_GAIN = 0.55;
   const USER_GAIN = 0.35;
 
-  const reducedMotion = mediaQuery("(prefers-reduced-motion: reduce)");
+  const reducedMotion = mediaQuery(REDUCED_MOTION_QUERY);
 
   const followedOpacity = $derived.by(() => {
     const gain = voice.isUser ? USER_GAIN : GEMINI_GAIN;
-    return LEVEL_FLOOR + Math.min(1, voice.level * LEVEL_BOOST) * gain;
+    return LEVEL_FLOOR + voice.loudness * gain;
   });
 
   const isBreathingMode = $derived(view.glow.mode === GlowMode.BREATHE);

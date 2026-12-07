@@ -37,6 +37,8 @@ export const Motion = {
   BOUNCE_SCALE: 0.9
 } as const;
 
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
 const SCALE_ORIGIN = "center bottom";
 export const MENU_EXIT_STEPS = 8;
 

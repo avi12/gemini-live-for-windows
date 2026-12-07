@@ -1,6 +1,6 @@
 <script lang="ts">
   import { voice } from "@/lib/voice-level.svelte.ts";
-  import { Motion } from "@/ui/motion/motion.ts";
+  import { Motion, REDUCED_MOTION_QUERY } from "@/ui/motion/motion.ts";
   import { linear } from "svelte/easing";
   import { Tween } from "svelte/motion";
   import { mediaQuery } from "winui-svelte/window";
@@ -8,7 +8,6 @@
   const BAR_COUNT = 12;
   const REST_HEIGHT = 4;
   const PEAK_HEIGHT = 40;
-  const LEVEL_BOOST = 3;
   const IDLE_ACTIVITY = 0.1;
   const TICK_MILLISECONDS = 60;
   const PHASE_STEP = 0.45;
@@ -17,7 +16,7 @@
   const TAPER = 0.55;
   const HALF_BAR = 0.5;
 
-  const reducedMotion = mediaQuery("(prefers-reduced-motion: reduce)");
+  const reducedMotion = mediaQuery(REDUCED_MOTION_QUERY);
 
   const envelope = Array.from({ length: BAR_COUNT }, (_, iBar) => {
     const centered = (iBar + HALF_BAR) / BAR_COUNT * 2 - 1;
@@ -37,7 +36,7 @@
   );
 
   $effect(() => {
-    void smoothLevel.set(Math.min(1, voice.level * LEVEL_BOOST), {
+    void smoothLevel.set(voice.loudness, {
       duration: Motion.FOLLOW_MILLISECONDS,
       easing: linear
     });

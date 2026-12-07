@@ -4,6 +4,7 @@ import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
 import { view } from "@/lib/view.svelte.ts";
 
 const QUIET_LEVEL = 0.02;
+const LEVEL_BOOST = 3;
 
 class HeldLevel {
   level = $state(0);
@@ -16,13 +17,14 @@ const held = keptAcrossSwaps({
 });
 
 export const voice = {
-  get level() {
+  // The level as the pill shows it: speech is quiet on the raw scale, so it is boosted
+  get loudness() {
     const isFollowing = view.glow.mode === GlowMode.LEVEL;
     if (!isFollowing) {
       return 0;
     }
 
-    return held.level;
+    return Math.min(1, held.level * LEVEL_BOOST);
   },
   get isUser() {
     return held.isUser;
