@@ -46,7 +46,7 @@ export const BlockKind = {
   PARAGRAPH: "paragraph"
 } as const;
 
-export const glicStateSchema = z.enum([GlicState.IDLE, GlicState.LISTENING, GlicState.RESUMING]);
+export const glicStateSchema = z.enum(GlicState);
 
 const microphoneSchema = z.object({
   id: z.string(),
@@ -57,7 +57,7 @@ export const microphonesSchema = z.array(microphoneSchema);
 // One utterance so far; a later line with the same index revises it
 export const transcriptLineSchema = z.object({
   text: z.string(),
-  direction: z.enum([Direction.ASSISTANT, Direction.USER]),
+  direction: z.enum(Direction),
   index: z.number().int()
 });
 
@@ -86,7 +86,7 @@ const screenViewSchema = z.object({
   app: z.string(),
   blocks: z.array(
     z.object({
-      kind: z.enum([BlockKind.HEADING, BlockKind.PARAGRAPH]),
+      kind: z.enum(BlockKind),
       text: z.string()
     })
   ),

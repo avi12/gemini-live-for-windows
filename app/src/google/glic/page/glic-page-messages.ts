@@ -6,7 +6,13 @@ import type { GlicState } from "@/google/glic/glic-state.ts";
 import type { GlicWebHost } from "@/google/glic/glic-web-host.ts";
 import type { GlicSession } from "@/google/glic/session/glic-session.ts";
 import type { Logger } from "@/google/ports.ts";
-import { Direction, GlicMessage, glicStateSchema, transcriptLineSchema } from "@/google/protocols/glic.ts";
+import {
+  Direction,
+  GlicMessage,
+  glicStateSchema,
+  GlicState as PageState,
+  transcriptLineSchema
+} from "@/google/protocols/glic.ts";
 import type { SessionSource } from "@/google/session/session-link.ts";
 import type { SharedView } from "@/google/shared-view.ts";
 import type { createEmitter } from "@/lib/emitter.ts";
@@ -91,7 +97,7 @@ export function registerGlicPageMessages({
 
     // Each change of Live's state is told once: a pause the bridge resumes shows as resuming, then listening
     log.write(`glic: state ${parsed.data}`);
-    const isListening = parsed.data === glicStateSchema.enum.listening;
+    const isListening = parsed.data === PageState.LISTENING;
     // Live opens the microphone again each time it starts listening, unmuted; the user's mute holds
     if (isListening && state.isMuted) {
       await commands.sendMuted(true);
