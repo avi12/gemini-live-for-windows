@@ -2,6 +2,7 @@ import { ConnectionMethod, EngineKind } from "@gemini-live/protocol/view";
 
 import type { Monitor } from "@/contracts/monitor.ts";
 import type { PillContext } from "@/pill/context.ts";
+import { isSignInDone } from "@/pill/context.ts";
 import { describeUpdate } from "@/pill/menus/update-menu.ts";
 
 // A display as the pill's view carries it
@@ -67,7 +68,7 @@ export function buildView(context: PillContext) {
     isKeyAccepted: state.isKeyAccepted,
     keyError: state.keyError,
     isSigningIn: state.isSigningIn,
-    isSignInDone: state.isSigningIn && state.isSignInDone,
+    isSignInDone: isSignInDone(context),
     canLeaveConnection: state.isConnectionOpenedByUser,
     googleAccount: deps.settings.googleAccount,
     activeMethod: activeMethodOf(context),
