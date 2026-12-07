@@ -1,11 +1,10 @@
 import { DEFAULT_REFRESH_RATE_HERTZ, displaySchema, regionSchema } from "./pill-display.ts";
 import { z } from "./zod.ts";
 
-// The pill's state, owned by the C# app and sent to the Svelte window as a `view` snapshot, then
-// `patch` lines (winui-svelte/state). This file, with the displays (pill-display.ts) and the
-// window's own messages (pill-window.ts), is the single source of truth: the window reads the
-// inferred types, the relay validates with the schemas, and src/GeminiLive/Pill/PillProtocol.cs
-// mirrors the names and shapes one for one. Importers read all of it through this entry.
+// The pill's state, owned by the app's controller and sent to the Svelte window as a `view` snapshot,
+// then `patch` messages (winui-svelte/state). This file, with the displays (pill-display.ts) and the
+// window's own messages (pill-window.ts), is the single source of truth: both ends read the inferred
+// types and validate with the schemas. Importers read all of it through this entry.
 export {
   DEFAULT_REFRESH_RATE_HERTZ,
   knownRefreshRate,
@@ -263,11 +262,10 @@ export const PillActionKind = {
   QUIT: "quit",
   SET_FOCUSABLE: "setFocusable",
   MOVE_BY: "moveBy",
-  CLIP_TO: "clipTo",
-  RESTORE_PREVIOUS_APP: "restorePreviousApp"
+  CLIP_TO: "clipTo"
 } as const;
 
-// The actions back to C#, one variant per kind. C# answers each with `null`, or an error text.
+// The actions back to the controller, one variant per kind, each answered with nothing or an error.
 export const pillActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(PillActionKind.MUTE) }),
   z.object({ kind: z.literal(PillActionKind.END) }),

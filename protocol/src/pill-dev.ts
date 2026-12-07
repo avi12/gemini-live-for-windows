@@ -7,8 +7,7 @@ import { z } from "./zod.ts";
 
 // The dev marker: `bun run dev` writes it while it runs, and the installed app reads it each time it
 // starts the pill, so the pill's code comes from the repo's module server instead of the bundle.
-// This file is the single source of truth: src/GeminiLive/Pill/Sidecar/PillDevMarker.cs mirrors
-// the file's name and shape one for one.
+// This file is the single source of truth for the marker's name and shape.
 
 export const PILL_DEV_MARKER_FILE = "dev.json";
 
