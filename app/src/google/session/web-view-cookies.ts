@@ -4,7 +4,7 @@ import { CookieSameSite, getCookies } from "winui-svelte/messaging/web-view2";
 
 import type { Logger } from "@/google/ports.ts";
 
-import { googleAuthCookies, SameSite } from "./cookies.ts";
+import { googleAuthCookies, NO_RESTRICTION, SameSite } from "./cookies.ts";
 
 // Every origin the browser sends Google auth cookies to; matches extension/src/lib/google-cookies.ts
 const GOOGLE_COOKIE_URLS = [
@@ -13,9 +13,6 @@ const GOOGLE_COOKIE_URLS = [
   "https://www.google.com/",
   "http://www.google.com/"
 ];
-
-// The WebExtension spelling of an explicit SameSite=None, which cookies.ts's sameSiteOf expects
-const NO_RESTRICTION = "no_restriction";
 
 const SAME_SITE_TO_EXTENSION = {
   [CookieSameSite.NONE]: NO_RESTRICTION,

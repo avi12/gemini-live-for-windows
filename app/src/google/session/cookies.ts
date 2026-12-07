@@ -35,7 +35,7 @@ export const SameSite = {
 } as const;
 
 // The extension API's spelling of an explicit SameSite=None
-const NO_RESTRICTION = "no_restriction";
+export const NO_RESTRICTION = "no_restriction";
 
 export function isGoogleCookie(cookie: Pick<BrowserCookie, "domain">) {
   // google.com itself or a subdomain (".google.com", "accounts.google.com"), never "notgoogle.com"
@@ -69,10 +69,23 @@ export function hasSession(cookies: readonly BrowserCookie[]) {
   return cookies.some(cookie => SESSION_COOKIE_NAMES.has(cookie.name));
 }
 
+// The same cookies give the same text, in whatever order they arrived
+function canonicalText(cookies: readonly BrowserCookie[]) {
+  return cookies
+    .map(cookie => `${cookie.domain}|${cookie.name}|${cookie.value}`)
+    .toSorted()
+    .join("\n");
+}
+
 // Stable fingerprint, to skip re-injecting an unchanged session
 export function fingerprint(cookies: readonly BrowserCookie[]) {
-  const lines = cookies.map(cookie => `${cookie.domain}|${cookie.name}|${cookie.value}`).toSorted();
-  return createHash("sha256").update(lines.join("\n")).digest("hex");
+  return createHash("sha256").update(canonicalText(cookies)).digest("hex");
+}
+
+// Identifies the signed-in Google account; routine cookie rotations leave SID / __Secure-1PSID
+// intact, whereas switching accounts changes them
+export function sessionIdentity(cookies: readonly BrowserCookie[]) {
+  return canonicalText(cookies.filter(cookie => SESSION_COOKIE_NAMES.has(cookie.name)));
 }
 
 // The browser reports "no_restriction" for an explicit SameSite=None and "unspecified" (or nothing)
