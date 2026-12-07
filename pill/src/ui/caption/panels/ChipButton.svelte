@@ -43,8 +43,8 @@
   .chip-row {
     display: flex;
     flex-direction: row;
-    align-items: center;
     gap: 8px;
+    align-items: center;
   }
 
   .chip-icon {

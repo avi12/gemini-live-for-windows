@@ -57,7 +57,7 @@
   <!-- Announced when it appears: the menu that was clicked has closed, so this is the only answer -->
   <StackPanel class="camera-problem" automationLiveSetting="Assertive">
     {#if props.isBelowConversation}
-      <border class="live-divider" automationAccessibilityView="Raw" />
+      <border class="live-divider" automationAccessibilityView="Raw"></border>
     {/if}
     <TextBlock class="live-label title" automationHeadingLevel="Level2" textWrapping="Wrap">{note.title}</TextBlock>
     <TextBlock class="live-supporting-text" textWrapping="Wrap">{note.detail}</TextBlock>
