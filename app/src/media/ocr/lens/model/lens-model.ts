@@ -17,6 +17,8 @@ const WASM_FOLDER = "wasm";
 const BUNDLED_WASM_FOLDER = "litert";
 const DYNAMIC_BATCH = -1;
 const BATCH_OF_ONE = 1;
+const GRAY_CHANNELS = 1;
+const INPUT_SHAPE = [BATCH_OF_ONE, STRIP_HEIGHT, STRIP_WIDTH, GRAY_CHANNELS];
 const INT32_BYTES = 4;
 const SCORE_RANK = 3;
 const MODEL_FILE = "hebr.tflite";
@@ -83,14 +85,12 @@ async function load(directory: string) {
     accelerator: "wasm"
   });
   const labels = parseLabelMap(await readFile(path.join(directory, LABELS_FILE)));
-  const probe = await model.run(
-    new litert.Tensor(new Uint8Array(STRIP_HEIGHT * STRIP_WIDTH), [BATCH_OF_ONE, STRIP_HEIGHT, STRIP_WIDTH, 1])
-  );
+  const probe = await model.run(new litert.Tensor(new Uint8Array(STRIP_HEIGHT * STRIP_WIDTH), INPUT_SHAPE));
   const shape = probe.map(tensor => tensor.type.layout.dimensions).find(dimensions => dimensions.length === SCORE_RANK);
   const [, stepCount = 0, classCount = 0] = shape ?? [];
 
   async function scores(pixels: Uint8Array) {
-    const input = new litert.Tensor(pixels, [BATCH_OF_ONE, STRIP_HEIGHT, STRIP_WIDTH, 1]);
+    const input = new litert.Tensor(pixels, INPUT_SHAPE);
     const outputs = await model.run(input);
     try {
       const output = outputs.find(tensor => tensor.type.layout.dimensions.length === SCORE_RANK);

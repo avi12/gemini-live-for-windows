@@ -146,17 +146,10 @@ function edgeDensity({ mask, width, area }: { mask: Uint8Array; width: number; a
   return edges / (area.width * area.height);
 }
 
-interface Band {
-  top: number;
-  bottom: number;
-  left: number;
-  right: number;
-}
-
 // Rows holding glyph edges, found block by block across the picture (so a picture beside the text, or a
 // divider line, does not swallow the rows) and joined where neighbouring blocks' rows line up
 function textBands({ mask, width, height }: { mask: Uint8Array; width: number; height: number }) {
-  const blocks: Band[][] = [];
+  const blocks: TextBand[][] = [];
   for (let from = 0; from < width; from += BLOCK_WIDTH) {
     const to = Math.min(width, from + BLOCK_WIDTH);
     blocks.push(
@@ -178,10 +171,10 @@ function textBands({ mask, width, height }: { mask: Uint8Array; width: number; h
     );
   }
 
-  const bands: Band[] = [];
-  const openByBlock = new Map<Band, Band>();
+  const bands: TextBand[] = [];
+  const openByBlock = new Map<TextBand, TextBand>();
   for (const runs of blocks) {
-    const next = new Map<Band, Band>();
+    const next = new Map<TextBand, TextBand>();
     for (const run of runs) {
       const joined = [...openByBlock.entries()].find(([previous]) => {
         const overlap = Math.min(previous.bottom, run.bottom) - Math.max(previous.top, run.top);

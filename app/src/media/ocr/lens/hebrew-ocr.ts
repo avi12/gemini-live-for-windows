@@ -3,6 +3,7 @@ import type { SoftwareBitmap } from "winui-svelte/bindings/windows/graphics/imag
 
 import { Bgra } from "@/media/bgra.ts";
 import type { OcrLine } from "@/media/ocr/ocr-geometry.ts";
+import type { PixelRect } from "@/media/screen/capture-geometry.ts";
 import { withBufferBytes } from "@/media/winrt/buffer-access.ts";
 
 import { snapToInk } from "./layout/column-ink.ts";
@@ -43,12 +44,7 @@ async function readLine({
   recognizer
 }: {
   image: GrayImage;
-  line: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  };
+  line: PixelRect;
   recognizer: LineRecognizer;
 }) {
   const words: PlacedWord[] = [];

@@ -112,6 +112,14 @@ export function groupWords({
   })) satisfies VisualWord[];
 }
 
+function countLetters(text: string) {
+  const letters = Array.from(text).filter(character => /\p{L}/u.test(character));
+  return {
+    letters: letters.length,
+    hebrew: letters.filter(character => hasHebrew(character)).length
+  };
+}
+
 function isLatinWord(text: string) {
   return LATIN_LETTER.test(text) && !hasHebrew(text);
 }
@@ -120,9 +128,8 @@ function isLatinWord(text: string) {
 // words, its numbers and its dividers come in reverse; only a run of English words keeps its own left to
 // right order
 export function readingOrder<Word extends VisualWord>(words: readonly Word[]) {
-  const letters = Array.from(words.map(word => word.text).join("")).filter(character => /\p{L}/u.test(character));
-  const hebrewLetters = letters.filter(character => hasHebrew(character)).length;
-  const isRightToLeft = hebrewLetters * 2 > letters.length;
+  const { letters, hebrew } = countLetters(words.map(word => word.text).join(""));
+  const isRightToLeft = hebrew * 2 > letters;
   if (!isRightToLeft) {
     return [...words];
   }
@@ -155,7 +162,6 @@ export function withoutSpecks<Word extends VisualWord>(words: readonly Word[]) {
 }
 
 export function isMostlyHebrew(text: string) {
-  const letters = Array.from(text).filter(character => /\p{L}/u.test(character));
-  const hebrew = letters.filter(character => hasHebrew(character));
-  return hebrew.length >= MIN_HEBREW_LETTERS && hebrew.length * 2 >= letters.length;
+  const { letters, hebrew } = countLetters(text);
+  return hebrew >= MIN_HEBREW_LETTERS && hebrew * 2 >= letters;
 }
