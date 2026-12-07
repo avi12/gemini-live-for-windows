@@ -67,13 +67,16 @@ export async function downloadRelease({
     filePath,
     release
   });
-  if (!isCached) {
-    await fetchPackage({
-      release,
-      filePath,
-      fetchPackage: request
-    });
+  // The package is large, so a cached one is hashed once
+  if (isCached) {
+    return filePath;
   }
+
+  await fetchPackage({
+    release,
+    filePath,
+    fetchPackage: request
+  });
 
   if (
     await matches({
