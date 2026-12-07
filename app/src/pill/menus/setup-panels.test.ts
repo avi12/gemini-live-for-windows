@@ -505,6 +505,28 @@ describe("the extension steps", () => {
     assert.equal(pill.controller.view()?.activeMethod, null);
   });
 
+  it("keeps one way open at a time, whichever order they are pressed in", async () => {
+    const opens = [
+      { kind: PillActionKind.OPEN_SIGN_IN_STEPS },
+      { kind: PillActionKind.OPEN_EXTENSION_STEPS },
+      // The key engine is already chosen here, so the panel asks for the key this way
+      { kind: PillActionKind.ASK_FOR_KEY }
+    ] as const;
+    const pill = await started();
+    for (const first of opens) {
+      // Pressing an open way again closes it: the panel does that, not these actions
+      for (const second of opens.filter(other => other !== first)) {
+        await pill.controller.apply(first);
+        await settle();
+        await pill.controller.apply(second);
+        await settle();
+        const view = pill.controller.view();
+        const isOpen = [view?.isSigningIn, view?.extensionSetup !== null, view?.isKeyPromptShown];
+        assert.equal(isOpen.filter(Boolean).length, 1);
+      }
+    }
+  });
+
   it("tags the method in use on a card the person opened, and Back leaves it", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.OPEN_CONNECTION });

@@ -104,8 +104,10 @@ async function showExtensionSteps({ context, isPageOpened }: { context: PillCont
   const { state, deps } = context;
   // Asked again from the step itself ("Open the extensions page"): the folder shown stays
   state.extensionFolder ??= PENDING_EXTENSION_FOLDER;
-  // One way is open at a time: opening these closes the key box
-  hideKeyPanel(context);
+  closeWaysExcept({
+    context,
+    kept: ConnectionMethod.EXTENSION
+  });
 
   try {
     state.extensionFolder = await deps.google.beginExtensionSetup({ isPageOpened });
@@ -197,6 +199,24 @@ export function closeConnection(context: PillContext) {
   hideKeyPanel(context);
 }
 
+// One way is open at a time, and this is the only place that says so: every way that opens calls it
+// with itself, so a new way cannot forget to close the others
+function closeWaysExcept({ context, kept }: { context: PillContext; kept: ConnectionMethod }) {
+  const { state } = context;
+  if (kept !== ConnectionMethod.SIGN_IN) {
+    state.isSigningIn = false;
+  }
+
+  if (kept !== ConnectionMethod.EXTENSION) {
+    state.extensionFolder = null;
+  }
+
+  const isKeyBoxToClose = kept !== ConnectionMethod.API_KEY && state.isKeyPromptShown;
+  if (isKeyBoxToClose) {
+    hideKeyPanel(context);
+  }
+}
+
 // The sign-in window opens at once and the card moves to its step; a window that fails to open
 // leaves the choices again
 async function openSignIn(context: PillContext) {
@@ -211,9 +231,10 @@ async function openSignIn(context: PillContext) {
 
 // The sign-in row pressed: only its step opens; the window opens when the person presses the step's button
 export function openSignInSteps(context: PillContext) {
-  // One way is open at a time: the sign-in step closes the others
-  context.state.extensionFolder = null;
-  hideKeyPanel(context);
+  closeWaysExcept({
+    context,
+    kept: ConnectionMethod.SIGN_IN
+  });
   context.state.isSigningIn = true;
   context.changed();
 }
@@ -242,8 +263,10 @@ export function askForKey(context: PillContext) {
     state.statusDetail = "";
   }
 
-  // One way is open at a time: opening the key box closes the extension steps
-  state.extensionFolder = null;
+  closeWaysExcept({
+    context,
+    kept: ConnectionMethod.API_KEY
+  });
   state.isKeyPromptShown = true;
   // Typing needs focus, so the window drops no-activate just for this
   state.isFocusable = true;

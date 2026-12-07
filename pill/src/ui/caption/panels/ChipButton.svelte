@@ -28,7 +28,7 @@
   isEnabled={props.isEnabled ?? true}
   onclick={props.onclick}
 >
-  <stack-panel class="chip-face">
+  <stack-panel class="chip-row">
     {#if props.icon}
       {@render props.icon()}
     {:else}
@@ -40,7 +40,7 @@
 
 <style>
   /* An icon 8 px from its label */
-  .chip-face {
+  .chip-row {
     display: flex;
     flex-direction: row;
     align-items: center;
