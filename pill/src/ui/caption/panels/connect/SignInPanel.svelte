@@ -3,10 +3,10 @@
   import { PillActionKind } from "@gemini-live/protocol/view";
   import { Glyph } from "@/ui/glyph/glyphs.ts";
   import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
-  import { CONTINUE_LABEL } from "@/ui/caption/panels/labels.ts";
-  import GoogleLogo from "@/ui/caption/panels/GoogleLogo.svelte";
-  import StepPanel from "@/ui/caption/panels/StepPanel.svelte";
-  import TermsNotice from "@/ui/caption/panels/TermsNotice.svelte";
+  import { CONTINUE_LABEL } from "@/ui/caption/panels/connect/steps/labels.ts";
+  import GoogleLogo from "@/ui/caption/panels/connect/steps/GoogleLogo.svelte";
+  import StepPanel from "@/ui/caption/panels/connect/steps/StepPanel.svelte";
+  import TermsNotice from "@/ui/caption/panels/connect/steps/TermsNotice.svelte";
   import { PersonPicture, TextBlock } from "winui-svelte/components";
 
   const PICTURE_SIZE = 40;

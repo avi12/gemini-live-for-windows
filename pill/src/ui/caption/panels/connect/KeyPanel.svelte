@@ -3,7 +3,7 @@
   import { PillActionKind } from "@gemini-live/protocol/view";
   import { Glyph } from "@/ui/glyph/glyphs.ts";
   import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
-  import StepPanel from "@/ui/caption/panels/StepPanel.svelte";
+  import StepPanel from "@/ui/caption/panels/connect/steps/StepPanel.svelte";
   import { elementRef, focusElement } from "winui-svelte";
   import { projectAs } from "winui-svelte/bindings/lifetime";
   import { KeyRoutedEventArgs } from "winui-svelte/bindings/microsoft/ui/xaml/input/KeyRoutedEventArgs";

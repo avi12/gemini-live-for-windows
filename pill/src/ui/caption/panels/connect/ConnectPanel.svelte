@@ -3,11 +3,11 @@
   import { ConnectionMethod, EngineKind, PillActionKind } from "@gemini-live/protocol/view";
   import { Glyph, GlyphPath } from "@/ui/glyph/glyphs.ts";
   import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
-  import ChoiceButton from "@/ui/caption/panels/ChoiceButton.svelte";
-  import ExtensionPanel from "@/ui/caption/panels/ExtensionPanel.svelte";
-  import KeyPanel from "@/ui/caption/panels/KeyPanel.svelte";
-  import SignInPanel from "@/ui/caption/panels/SignInPanel.svelte";
-  import Collapse from "@/ui/caption/panels/Collapse.svelte";
+  import ChoiceButton from "@/ui/caption/panels/connect/ChoiceButton.svelte";
+  import ExtensionPanel from "@/ui/caption/panels/connect/ExtensionPanel.svelte";
+  import KeyPanel from "@/ui/caption/panels/connect/KeyPanel.svelte";
+  import SignInPanel from "@/ui/caption/panels/connect/SignInPanel.svelte";
+  import Collapse from "@/ui/caption/panels/connect/Collapse.svelte";
   import { PathIcon, StackPanel, TextBlock } from "winui-svelte/components";
 
   // The three ways to authenticate, each with the one thing it is for, and the same look. Sign-in

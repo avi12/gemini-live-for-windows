@@ -3,9 +3,9 @@
   import { PENDING_EXTENSION_FOLDER, PillActionKind } from "@gemini-live/protocol/view";
   import { Glyph, GlyphPath } from "@/ui/glyph/glyphs.ts";
   import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
-  import { CONTINUE_LABEL } from "@/ui/caption/panels/labels.ts";
-  import NumberedStep from "@/ui/caption/panels/NumberedStep.svelte";
-  import TermsNotice from "@/ui/caption/panels/TermsNotice.svelte";
+  import { CONTINUE_LABEL } from "@/ui/caption/panels/connect/steps/labels.ts";
+  import NumberedStep from "@/ui/caption/panels/connect/steps/NumberedStep.svelte";
+  import TermsNotice from "@/ui/caption/panels/connect/steps/TermsNotice.svelte";
   import { PathIcon, TextBlock } from "winui-svelte/components";
   import { draggable, EffectAllowed, nativeFileAt } from "winui-svelte/data-transfer";
 

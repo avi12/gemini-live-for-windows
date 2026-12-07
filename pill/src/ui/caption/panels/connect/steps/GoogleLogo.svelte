@@ -1,5 +1,5 @@
 <script lang="ts">
-  import logo from "@/ui/caption/panels/google-logo.svg?raw";
+  import logo from "@/ui/caption/panels/connect/steps/google-logo.svg?raw";
   import { Image } from "winui-svelte/components";
 
   const SIZE = 18;

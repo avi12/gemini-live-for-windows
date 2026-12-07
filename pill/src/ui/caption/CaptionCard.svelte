@@ -4,7 +4,7 @@
   import LinkChips from "@/ui/caption/LinkChips.svelte";
   import { cardLift, HEIGHT_GLIDE } from "@/ui/motion/motion.ts";
   import CameraPanel from "@/ui/caption/panels/CameraPanel.svelte";
-  import ConnectPanel from "@/ui/caption/panels/ConnectPanel.svelte";
+  import ConnectPanel from "@/ui/caption/panels/connect/ConnectPanel.svelte";
   import Transcript from "@/ui/caption/Transcript.svelte";
   import { glideHeight } from "winui-svelte";
   import { StackPanel } from "winui-svelte/components";
