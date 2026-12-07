@@ -5,6 +5,8 @@ import path from "node:path";
 import { z } from "@gemini-live/protocol/zod";
 import { createGuard } from "@gemini-live/protocol/zod-guard";
 
+import { parseJson } from "@/lib/parse-json.ts";
+
 import {
   AppDataRoot,
   type Browser,
@@ -49,16 +51,7 @@ export async function readTextFile(file: string) {
 
 async function readJson({ file, readText }: { file: string; readText: ReadText }) {
   const text = await readText(file);
-  if (text === undefined) {
-    return undefined;
-  }
-
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return parsed;
-  } catch {
-    return undefined;
-  }
+  return text === undefined ? undefined : parseJson(text);
 }
 
 // A browser's profiles, the last used first

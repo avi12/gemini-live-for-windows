@@ -1,10 +1,8 @@
-import { isError } from "@gemini-live/protocol/zod-guard";
-
 import type { Logger } from "@/google/ports.ts";
 import { fingerprint, hasSession, type SessionStore } from "@/google/session/cookies.ts";
 import type { SessionSource } from "@/google/session/session-link.ts";
 import { createDeferred, type createEmitter } from "@/lib/emitter.ts";
-import { errorMessage } from "@/lib/error-message.ts";
+import { errorMessage, toError } from "@/lib/error-message.ts";
 
 import type { GlicCommands } from "./glic-commands.ts";
 import { type GlicHostEvent, GlicHostEventKind } from "./glic-events.ts";
@@ -81,7 +79,7 @@ export function createGlicLifecycle({
       // a crash recovery gave up earlier; this is the retry. Navigation, then Booted, starts Live
       webHost.ensureCore().catch(error => {
         log.write(`glic: rebuild failed: ${errorMessage(error)}`);
-        state.ready.reject(isError(error) ? error : new Error(errorMessage(error)));
+        state.ready.reject(toError(error));
       });
     } else if (state.isUnavailable || !hasSession(state.session)) {
       session.waitForSession();

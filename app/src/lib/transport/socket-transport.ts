@@ -3,14 +3,7 @@ import { createInterface } from "node:readline";
 
 import type { Transport } from "@gemini-live/messaging";
 
-function parseLine(line: string) {
-  try {
-    const parsed: unknown = JSON.parse(line);
-    return parsed;
-  } catch {
-    return undefined;
-  }
-}
+import { parseJson } from "@/lib/parse-json.ts";
 
 // One JSON envelope per line over a socket (a named pipe or TCP)
 export function socketTransport(socket: net.Socket) {
@@ -19,7 +12,7 @@ export function socketTransport(socket: net.Socket) {
       socket.write(`${JSON.stringify(envelope)}\n`);
     },
     listen(receive) {
-      createInterface({ input: socket }).on("line", line => receive(parseLine(line)));
+      createInterface({ input: socket }).on("line", line => receive(parseJson(line)));
     }
   } satisfies Transport;
   return transport;

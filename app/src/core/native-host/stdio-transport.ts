@@ -3,17 +3,9 @@ import type { Readable, Writable } from "node:stream";
 import type { Transport } from "@gemini-live/messaging";
 
 import { noop } from "@/lib/noop.ts";
+import { parseJson } from "@/lib/parse-json.ts";
 
 import { encodeFrame, readFrames } from "./frame.ts";
-
-function parseFrame(json: string) {
-  try {
-    const parsed: unknown = JSON.parse(json);
-    return parsed;
-  } catch {
-    return undefined;
-  }
-}
 
 // Envelopes as a browser's native messaging frames; `closed` settles once the browser lets go of
 // our input, with the reason when the input was not a valid stream of frames
@@ -29,7 +21,7 @@ export function stdioTransport({ input, output }: { input: Readable; output: Wri
     listen(receive) {
       void (async () => {
         for await (const json of readFrames(input)) {
-          receive(parseFrame(json));
+          receive(parseJson(json));
         }
       })().then(() => finish(undefined), finish);
     }

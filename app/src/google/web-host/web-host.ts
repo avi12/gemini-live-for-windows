@@ -1,9 +1,8 @@
 import { defineMessaging, type ProtocolMap } from "@gemini-live/messaging";
 import { ROTATE_COOKIES_URL } from "@gemini-live/protocol/google-session";
-import { isError } from "@gemini-live/protocol/zod-guard";
 
 import type { Logger } from "@/google/ports.ts";
-import { errorMessage } from "@/lib/error-message.ts";
+import { toError } from "@/lib/error-message.ts";
 
 import { CrashVerdict, createCrashGuard } from "./guards/crash-guard.ts";
 import { createSwitchableTransport } from "./transports.ts";
@@ -141,7 +140,7 @@ async function recoverFromFailure({
 
     failed?.reload();
   } catch (error) {
-    const cause = isError(error) ? error : new Error(errorMessage(error));
+    const cause = toError(error);
     options.log.write(`${options.name}: recovery failed: ${cause.message}`);
     options.onRecoveryFailed({
       reason: RecoveryFailure.REBUILD_FAILED,
