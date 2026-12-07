@@ -112,6 +112,9 @@ text-block {
 .live-chip-path-icon {
   width: 18px;
   height: 18px;
+
+  /* Lifts it 3 px: the label's capitals sit above its line's middle, so the middles would not match */
+  margin-bottom: 6px;
   color: var(--live-text);
 }
 
