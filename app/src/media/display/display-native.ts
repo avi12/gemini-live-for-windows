@@ -1,5 +1,5 @@
 import { argHandle, argPointer, argU32, argWideString, bindFunction, Win32Type } from "@/win32/bind.ts";
-import { Win32Bytes, withMemory } from "@/win32/memory.ts";
+import { RectOffset, Win32Bytes, withMemory } from "@/win32/memory.ts";
 import { foregroundWindowHandle, readCursorPosition } from "@/win32/user32.ts";
 
 import {
@@ -17,9 +17,6 @@ import type { DisplayNative } from "./monitors.ts";
 
 const MONITOR_DEFAULT_TO_NEAREST = 2;
 const MAX_DEVICES = 64;
-const RECT_TOP_OFFSET = 4;
-const RECT_RIGHT_OFFSET = 8;
-const RECT_BOTTOM_OFFSET = 12;
 const CURSOR_PROBE_PIXELS = 1;
 const NO_FLAGS = 0;
 
@@ -118,10 +115,10 @@ function monitorAtRect(bounds: ModeBounds) {
   return withMemory({
     size: Win32Bytes.RECT,
     use(memory) {
-      memory.writeI32(0, bounds.left);
-      memory.writeI32(RECT_TOP_OFFSET, bounds.top);
-      memory.writeI32(RECT_RIGHT_OFFSET, bounds.right);
-      memory.writeI32(RECT_BOTTOM_OFFSET, bounds.bottom);
+      memory.writeI32(RectOffset.LEFT, bounds.left);
+      memory.writeI32(RectOffset.TOP, bounds.top);
+      memory.writeI32(RectOffset.RIGHT, bounds.right);
+      memory.writeI32(RectOffset.BOTTOM, bounds.bottom);
       return monitorFromRect([argPointer(memory), argU32(MONITOR_DEFAULT_TO_NEAREST)]).address;
     }
   });

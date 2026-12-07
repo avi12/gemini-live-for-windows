@@ -1,12 +1,10 @@
-import { argBool, argHandle, argI32, argPointer, argU32, bindFunction, Win32Type } from "@/win32/bind.ts";
-import { readWideString, Win32Bytes, withMemory } from "@/win32/memory.ts";
+import type { PixelRect } from "@/media/screen/capture-geometry.ts";
+import { argBool, argHandle, argI32, argPointer, argU32, bindFunction, NO_HANDLE, Win32Type } from "@/win32/bind.ts";
+import { readWideString, RectOffset, Win32Bytes, withMemory } from "@/win32/memory.ts";
 import { foregroundWindowHandle, processIdOfWindow } from "@/win32/user32.ts";
 
 const TITLE_CHARS = 1024;
 const IMAGE_PATH_CHARS = 1024;
-const RECT_RIGHT_OFFSET = 8;
-const RECT_BOTTOM_OFFSET = 12;
-const NO_HANDLE = 0n;
 const DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 const NO_FLAGS = 0;
@@ -55,12 +53,7 @@ export interface ForegroundWindow {
   processId: number;
   appName: string;
   // Physical pixels in the virtual screen
-  bounds: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  };
+  bounds: PixelRect;
 }
 
 // "C:\Program Files\Microsoft VS Code\Code.exe" is "Code", as Process.ProcessName had it
@@ -133,13 +126,13 @@ function boundsOf(hwnd: bigint) {
         return undefined;
       }
 
-      const left = memory.readI32(0);
-      const top = memory.readI32(Win32Bytes.DWORD);
+      const left = memory.readI32(RectOffset.LEFT);
+      const top = memory.readI32(RectOffset.TOP);
       return {
         x: left,
         y: top,
-        width: memory.readI32(RECT_RIGHT_OFFSET) - left,
-        height: memory.readI32(RECT_BOTTOM_OFFSET) - top
+        width: memory.readI32(RectOffset.RIGHT) - left,
+        height: memory.readI32(RectOffset.BOTTOM) - top
       };
     }
   });

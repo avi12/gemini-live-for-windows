@@ -45,11 +45,12 @@ export const Win32Type = {
 
 export type Win32Type = (typeof Win32Type)[keyof typeof Win32Type];
 
-export type Win32Argument = DynWin32Value;
+type Win32Argument = DynWin32Value;
 
+// A null HWND, HDC or HANDLE
+export const NO_HANDLE = 0n;
 const NO_ADDRESS = 0n;
 const NO_NUMBER = 0;
-const NULLABLE_TYPES: readonly Win32Type[] = [Win32Type.POINTER, Win32Type.HANDLE];
 const NUMBER_TYPES: readonly Win32Type[] = [Win32Type.I32, Win32Type.U32, Win32Type.BOOL32];
 const BIGINT_TYPES: readonly Win32Type[] = [Win32Type.I64, Win32Type.U64];
 const ADDRESS_TYPES: readonly Win32Type[] = [Win32Type.POINTER, Win32Type.HANDLE];
@@ -106,7 +107,8 @@ export function bindFunction({
     parameters: parameters.map(type => ({
       type,
       direction: "in",
-      nullable: NULLABLE_TYPES.includes(type)
+      // Exactly the address types may be null
+      nullable: ADDRESS_TYPES.includes(type)
     })),
     returnType: returns,
     captureLastError: shouldCaptureLastError

@@ -1,8 +1,7 @@
-import { argHandle, argPointer, argU32 } from "@/win32/bind.ts";
+import { argHandle, argPointer, argU32, NO_HANDLE } from "@/win32/bind.ts";
 import { createDIBSection, deleteObject, selectObject } from "@/win32/gdi.ts";
 import { Win32Bytes, withMemory } from "@/win32/memory.ts";
 
-const NO_HANDLE = 0n;
 const BI_RGB = 0;
 const DIB_RGB_COLORS = 0;
 const BITS_PER_PIXEL = 32;

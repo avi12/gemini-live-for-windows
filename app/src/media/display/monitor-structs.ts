@@ -1,4 +1,4 @@
-import { Win32Bytes } from "@/win32/memory.ts";
+import { decodeWideString, Win32Bytes } from "@/win32/memory.ts";
 // Byte layouts of the Win32 structs the display calls fill (x64). Parsing is pure so it is tested with
 // hand-built buffers; the calls that fill them live in display-native.ts.
 
@@ -69,9 +69,7 @@ export interface ModeBounds {
 }
 
 export function wideStringAt({ bytes, offset, maxChars }: { bytes: Buffer; offset: number; maxChars: number }) {
-  const text = bytes.toString("utf16le", offset, offset + maxChars * Win32Bytes.WIDE_CHAR);
-  const end = text.indexOf("\0");
-  return end === -1 ? text : text.slice(0, end);
+  return decodeWideString(bytes.subarray(offset, offset + maxChars * Win32Bytes.WIDE_CHAR));
 }
 
 export function parseMonitorInfo(bytes: Buffer) {

@@ -20,6 +20,21 @@ export const Win32Bytes = {
   RECT: 16
 } as const;
 
+// Where each edge sits in a Win32 RECT
+export const RectOffset = {
+  LEFT: 0,
+  TOP: 4,
+  RIGHT: 8,
+  BOTTOM: 12
+} as const;
+
+// UTF-16 bytes as text, up to the first null terminator
+export function decodeWideString(bytes: Buffer) {
+  const text = bytes.toString("utf16le");
+  const end = text.indexOf("\0");
+  return end === -1 ? text : text.slice(0, end);
+}
+
 export function toPointer(memory: DynComRawMemory) {
   return memory.pointer();
 }
@@ -45,9 +60,7 @@ export function readWideString({
   maxChars: number;
 }) {
   const available = Math.floor((Number(memory.size) - offset) / Win32Bytes.WIDE_CHAR);
-  const text = memory.readBytes(offset, Math.min(maxChars, available) * Win32Bytes.WIDE_CHAR).toString("utf16le");
-  const end = text.indexOf("\0");
-  return end === -1 ? text : text.slice(0, end);
+  return decodeWideString(memory.readBytes(offset, Math.min(maxChars, available) * Win32Bytes.WIDE_CHAR));
 }
 
 export function withMemory<T>({

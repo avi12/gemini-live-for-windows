@@ -1,6 +1,6 @@
 import { Bgra } from "@/media/bgra.ts";
 import type { PixelRect, PixelSize } from "@/media/screen/capture-geometry.ts";
-import { argHandle, argI32, argU32, bindFunction, Win32Type } from "@/win32/bind.ts";
+import { argHandle, argI32, argU32, bindFunction, NO_HANDLE, Win32Type } from "@/win32/bind.ts";
 import { createCompatibleDC, deleteDC, getDC, releaseDC } from "@/win32/gdi.ts";
 
 import { createSurface, releaseSurface, type Surface } from "./dib-surface.ts";
@@ -8,7 +8,6 @@ import { createSurface, releaseSurface, type Surface } from "./dib-surface.ts";
 const SRCCOPY = 0x00cc0020;
 const CAPTUREBLT = 0x40000000;
 const HALFTONE = 4;
-const NO_HANDLE = 0n;
 
 const setStretchBltMode = bindFunction({
   library: "gdi32.dll",
