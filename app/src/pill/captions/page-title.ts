@@ -1,5 +1,4 @@
 import { z } from "@gemini-live/protocol/zod";
-import { createGuard } from "@gemini-live/protocol/zod-guard";
 
 // A web page's own title, read from the page itself, for links Gemini mentions as a bare URL. The
 // rules are metascraper's (metascraper-title): the title a page gives for sharing first (Open
@@ -110,7 +109,13 @@ function metaTitles(html: string) {
   return found;
 }
 
-const isRecord = createGuard(z.looseObject({}));
+// What is read off a structured-data node; a field of another type counts as absent
+const optionalText = z.string().optional().catch(undefined);
+const structuredDataSchema = z.object({
+  headline: optionalText,
+  name: optionalText,
+  "@graph": z.unknown().optional()
+});
 
 // Structured data's headline (an article's) anywhere in it, @graph lists included; failing that,
 // the first name it gives
@@ -124,21 +129,18 @@ function headlineOf(root: unknown) {
       continue;
     }
 
-    if (!isRecord(data)) {
+    const node = structuredDataSchema.safeParse(data);
+    if (!node.success) {
       continue;
     }
 
-    const { headline, name } = data;
-    const hasHeadline = typeof headline === "string";
-    if (hasHeadline) {
+    const { headline, name, "@graph": graph } = node.data;
+    if (headline !== undefined) {
       return headline;
     }
 
-    pending.push(data["@graph"]);
-    const isFirstName = firstName === undefined && typeof name === "string";
-    if (isFirstName) {
-      firstName = name;
-    }
+    pending.push(graph);
+    firstName ??= name;
   }
 
   return firstName;
