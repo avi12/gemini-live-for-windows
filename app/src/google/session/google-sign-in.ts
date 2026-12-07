@@ -3,12 +3,11 @@ import { setTimeout } from "node:timers/promises";
 import type { BrowserCookie } from "@gemini-live/protocol/link";
 import type { GoogleAccount } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
-import { createWebView2Environment, startWebView2 } from "winui-svelte/messaging/web-view2";
 import type { AppWindow } from "winui-svelte/window";
 import { bringWindowToFront } from "winui-svelte/window/foreground";
 
 import type { Logger } from "@/google/ports.ts";
-import { chromiumArguments } from "@/google/web-host/winui-web-view.ts";
+import { startGoogleWebView } from "@/google/web-host/start-web-view.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
 import { hasSession } from "./cookies.ts";
@@ -125,21 +124,12 @@ export function createGoogleSignIn({
     bringWindowToFront(host.window.appWindow.id.value);
 
     try {
-      const environment = await createWebView2Environment({
-        userDataFolder: profileDir,
-        additionalBrowserArguments: chromiumArguments()
-      });
-      await startWebView2({
+      const { core } = await startGoogleWebView({
         control,
-        environment
+        profileDir,
+        isDebugging,
+        name: "sign-in"
       });
-      const core = control.coreWebView2;
-      if (!core) {
-        throw new Error("sign-in WebView2 started without a core");
-      }
-
-      core.settings.areDevToolsEnabled = isDebugging;
-      core.settings.isStatusBarEnabled = false;
 
       // Asks Google who just signed in (its list of accounts, in this same window), then closes it and
       // hands the cookies and the account on; an answer that does not come leaves the account unknown

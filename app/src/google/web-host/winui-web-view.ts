@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { BrowserCookie } from "@gemini-live/protocol/link";
-import { createWebView2Environment, startWebView2 } from "winui-svelte/messaging/web-view2";
 import type { AppWindow } from "winui-svelte/window";
 
 import { log as debugLog } from "@/core/log/log.ts";
@@ -11,6 +10,7 @@ import { SameSite, sameSiteOf } from "@/google/session/cookies.ts";
 import { readGoogleCookies } from "@/google/session/web-view-cookies.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
+import { startGoogleWebView } from "./start-web-view.ts";
 import {
   PermissionDecision,
   PermissionKind,
@@ -19,24 +19,8 @@ import {
   type WebViewOptions
 } from "./web-view-port.ts";
 
-// Parked off-screen reads as occluded, which would throttle the page's timers; the voice must also
-// play without a click inside the page. Both matter for glic and are harmless for Home.
-const CHROMIUM_ARGUMENTS = [
-  "--autoplay-policy=no-user-gesture-required",
-  "--disable-features=CalculateNativeWinOcclusion",
-  "--disable-background-timer-throttling",
-  "--disable-renderer-backgrounding"
-];
-// Port 0: Chromium picks a free port, so debugging never collides with another app's
-const DEBUG_ARGUMENT = "--remote-debugging-port=0";
 const PARKED_AT = -32_000;
 const NO_CONTENT = 204;
-
-// Shared by glic and the in-app sign-in window so both attach to the same WebView2 environment
-// Every page decides the debug port the same way, so they always agree on one environment
-export function chromiumArguments() {
-  return debugLog.isDebugPortEnabled ? [...CHROMIUM_ARGUMENTS, DEBUG_ARGUMENT] : CHROMIUM_ARGUMENTS;
-}
 
 type ValueOf<TObject> = TObject[keyof TObject];
 
@@ -345,27 +329,12 @@ export function createWinUiWebViewFactory({ spec, log }: { spec: WindowSpec; log
     });
     previous = host;
 
-    // The library's start explains a failure (a profile folder another browser process holds, a
-    // runtime that is missing) where the bare control only leaves a null core behind
-    const environment = await createWebView2Environment({
-      userDataFolder: spec.profileDir,
-      additionalBrowserArguments: chromiumArguments()
-    });
-    await startWebView2({
+    const { core, environment } = await startGoogleWebView({
       control,
-      environment
+      profileDir: spec.profileDir,
+      isDebugging,
+      name: spec.logTag
     });
-    const core = control.coreWebView2;
-    const isStarted = core !== null;
-    if (!isStarted) {
-      throw new Error(
-        `${spec.logTag}: the browser started without a page (environment in ${environment.userDataFolder})`
-      );
-    }
-
-    core.settings.areDevToolsEnabled = isDebugging;
-    core.settings.isStatusBarEnabled = false;
-
     if (debugLog.isDebugPortEnabled) {
       void logDebugPort({
         spec,
