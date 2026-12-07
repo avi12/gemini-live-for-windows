@@ -21,12 +21,23 @@ export function displayView(monitor: Monitor) {
   };
 }
 
-// The one way Gemini Live is connected by, for the connect card to tag. A key engine is the key; a
+// The one way Gemini Live is connected by, for the connect card to tag. A key engine with a key is it; else a
 // Google one is the Google way last chosen. Nothing is in use while a Google session is still missing
 // or a key not yet given.
 function activeMethodOf({ state, deps }: PillContext) {
+  // A key engine without a key has nothing of its own: a Google way connected meanwhile is what is in
+  // use, as soon as it is connected and not only once the person continues to it
   if (deps.settings.engine === EngineKind.API_KEY) {
-    return deps.settings.hasApiKey ? ConnectionMethod.API_KEY : null;
+    if (deps.settings.hasApiKey) {
+      return ConnectionMethod.API_KEY;
+    }
+
+    // Connected, not merely chosen: someone signed in, or the extension's link is there
+    const { googleWay } = deps.settings;
+    const isSignedIn =
+      googleWay === ConnectionMethod.SIGN_IN && (state.isSignInDone || deps.settings.googleAccount !== null);
+    const isLinked = googleWay === ConnectionMethod.EXTENSION && state.isExtensionLinked;
+    return isSignedIn || isLinked ? googleWay : null;
   }
 
   // A card the person opened still says what is in use; one opened by a missing session has nothing yet
