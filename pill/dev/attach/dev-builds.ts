@@ -2,6 +2,8 @@ import { type ChildProcess, spawn } from "node:child_process";
 import fileSystem from "node:fs";
 import path from "node:path";
 
+import { report } from "#dev/report.ts";
+
 // The builds `bun run dev` keeps current for the installed app, which swaps each one in live
 // (app/src/wiring/dev/dev-swaps.ts): the page bridges, rebuilt by esbuild's own watcher, and the
 // browser extension, rebuilt with `wxt build` whenever one of its source files is saved
@@ -10,10 +12,6 @@ const EXTENSION_FOLDER = "extension";
 const EXTENSION_SOURCES = path.join(EXTENSION_FOLDER, "src");
 // Saving several files at once makes one build
 const SETTLE_MILLISECONDS = 300;
-
-function report(message: string) {
-  process.stderr.write(`dev: ${message}\n`);
-}
 
 // Rebuilds the extension, one build at a time: a save during a build makes one more after it
 function createExtensionBuilder(repoRoot: string) {

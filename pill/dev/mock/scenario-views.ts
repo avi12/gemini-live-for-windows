@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { BREATHING_GLOW, EMPTY_PILL_VIEW, EngineKind, GlowMode, LiveStatus } from "@gemini-live/protocol/view";
 import type { PillView } from "@gemini-live/protocol/view";
 
@@ -213,10 +215,7 @@ export const SCENARIO_VIEWS: Record<ScenarioName, PillView> = {
     ...EXTENSION_NEEDED,
     extensionSetup: {
       // Any folder that exists serves as the one to load
-      folder: `${import.meta.dirname}\\..\\..\\..\\extension\\.output\\chrome-mv3`.replace(
-        "\\pill\\dev\\mock\\..\\..\\..",
-        ""
-      ),
+      folder: path.resolve(import.meta.dirname, "../../../extension/.output/chrome-mv3"),
       isPathFirst: false
     }
   }

@@ -2,6 +2,7 @@ import path from "node:path";
 
 import { removePillDevMarker, writePillDevMarker } from "@gemini-live/protocol/pill-dev";
 
+import { report } from "#dev/report.ts";
 import { PILL_ROOT } from "#dev/window/module-server.ts";
 
 import { startDevBuilds } from "./dev-builds.ts";
@@ -9,10 +10,6 @@ import { startDevBuilds } from "./dev-builds.ts";
 const ATTACH_MODULE = path.join(import.meta.dirname, "attach.ts");
 const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGBREAK"] as const;
 const KEEP_ALIVE_MILLISECONDS = 60_000;
-
-function report(message: string) {
-  process.stderr.write(`dev: ${message}\n`);
-}
 
 // While this runs, the installed app starts its pill from this repo's module server: the marker
 // is what it looks for, and it is gone again the moment this ends

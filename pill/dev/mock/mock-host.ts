@@ -4,6 +4,8 @@ import { defineMessaging } from "winui-svelte/messaging";
 import { diff, MessageType } from "winui-svelte/state/host";
 import type { StateProtocol, Transport } from "winui-svelte/state/host";
 
+import { report } from "#dev/report.ts";
+
 import { ScenarioName } from "./scenario-views.ts";
 import { scenarioView } from "./scenarios.ts";
 
@@ -16,10 +18,6 @@ const LEVEL_SWING = 0.2;
 const LEVEL_BASE = 0.22;
 const SPEECH_PERIOD_TICKS = 40;
 const SPEECH_PAUSE_TICKS = 12;
-
-function report(message: string) {
-  process.stderr.write(`dev: ${message}\n`);
-}
 
 function levelAt(tick: number) {
   const isPause = tick % SPEECH_PERIOD_TICKS < SPEECH_PAUSE_TICKS;
