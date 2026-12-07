@@ -4,7 +4,7 @@ import type { PillContext } from "@/pill/context.ts";
 import { closeExtensionSteps, rememberGoogleWay } from "@/pill/menus/setup-panels.ts";
 import { useGoogleEngine } from "@/pill/menus/use-google-engine.ts";
 
-// "Continue to Gemini" on the extension's steps, once its link is there: the extension is the way in
+// "Continue to Gemini Live" on the extension's steps, once its link is there: the extension is the way in
 // use, the steps close and Gemini starts on the Google engine
 export function continueWithExtension(context: PillContext) {
   rememberGoogleWay({

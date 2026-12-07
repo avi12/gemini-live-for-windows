@@ -70,7 +70,7 @@ export function onSignedIn({ context, account }: { context: PillContext; account
   });
 }
 
-// "Continue to Gemini": the Google engine takes over and the step closes
+// "Continue to Gemini Live": the Google engine takes over and the step closes
 export function leaveSignInStep(context: PillContext) {
   context.state.isSigningIn = false;
   context.changed();

@@ -3,6 +3,7 @@
   import { PillActionKind } from "@gemini-live/protocol/view";
   import { Glyph } from "@/ui/glyph/glyphs.ts";
   import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
+  import { CONTINUE_LABEL } from "@/ui/caption/panels/labels.ts";
   import GoogleLogo from "@/ui/caption/panels/GoogleLogo.svelte";
   import StepPanel from "@/ui/caption/panels/StepPanel.svelte";
   import TermsNotice from "@/ui/caption/panels/TermsNotice.svelte";
@@ -42,7 +43,7 @@
     <ChipButton
       glyph={Glyph.CHECK}
       helpText="Uses this Google account with Gemini Live"
-      label="Continue to Gemini"
+      label={CONTINUE_LABEL}
       onclick={() => sendAction({ kind: PillActionKind.CONTINUE_WITH_GOOGLE })}
     />
     <ChipButton

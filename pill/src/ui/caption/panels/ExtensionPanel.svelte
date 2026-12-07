@@ -3,6 +3,7 @@
   import { PENDING_EXTENSION_FOLDER, PillActionKind } from "@gemini-live/protocol/view";
   import { Glyph, GlyphPath } from "@/ui/glyph/glyphs.ts";
   import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
+  import { CONTINUE_LABEL } from "@/ui/caption/panels/labels.ts";
   import NumberedStep from "@/ui/caption/panels/NumberedStep.svelte";
   import TermsNotice from "@/ui/caption/panels/TermsNotice.svelte";
   import { PathIcon, TextBlock } from "winui-svelte/components";
@@ -120,7 +121,7 @@
       <ChipButton
         glyph={Glyph.CHECK}
         helpText="Uses the browser extension's Google account with Gemini Live"
-        label="Continue to Gemini"
+        label={CONTINUE_LABEL}
         onclick={() => sendAction({ kind: PillActionKind.CONTINUE_WITH_EXTENSION })}
       />
     {/if}
