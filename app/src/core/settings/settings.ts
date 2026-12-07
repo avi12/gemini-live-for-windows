@@ -105,7 +105,6 @@ export function createSettingsStore({ dir, env, secret, writeLog }: SettingsDepe
     });
   }
 
-  // A missing file is a first run: the defaults are written right away, so only this launch counts as one
   async function load() {
     const { settings } = await loadFrom({
       filePath,

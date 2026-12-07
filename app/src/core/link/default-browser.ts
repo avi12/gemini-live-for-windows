@@ -29,6 +29,17 @@ export interface Browser {
   appPathName: string;
 }
 
+// The one every Windows has
+const EDGE: Browser = {
+  name: "Edge",
+  extensionsPage: "edge://extensions",
+  dataRoot: AppDataRoot.LOCAL,
+  userDataDir: path.join("Microsoft", "Edge", "User Data"),
+  progIdPrefix: "msedgehtm",
+  commandMatch: /\\msedge\.exe/,
+  appPathName: "msedge.exe"
+};
+
 // The popular Chromium browsers, in the order they are tried after the default one
 export const BROWSERS: readonly Browser[] = [
   {
@@ -40,15 +51,7 @@ export const BROWSERS: readonly Browser[] = [
     commandMatch: /\\chrome\.exe/,
     appPathName: "chrome.exe"
   },
-  {
-    name: "Edge",
-    extensionsPage: "edge://extensions",
-    dataRoot: AppDataRoot.LOCAL,
-    userDataDir: path.join("Microsoft", "Edge", "User Data"),
-    progIdPrefix: "msedgehtm",
-    commandMatch: /\\msedge\.exe/,
-    appPathName: "msedge.exe"
-  },
+  EDGE,
   {
     name: "Brave",
     extensionsPage: "brave://extensions",
@@ -87,8 +90,6 @@ export const BROWSERS: readonly Browser[] = [
   }
 ];
 
-const EDGE_INDEX = 1;
-
 export type ReadProgId = () => Promise<string>;
 // The start commands of the installed browsers
 export type ReadBrowserCommands = () => Promise<readonly string[]>;
@@ -115,19 +116,10 @@ export function executableOf({ browser, commands }: { browser: Browser; commands
   return command?.replaceAll('"', "");
 }
 
-function edge() {
-  const found = BROWSERS[EDGE_INDEX];
-  if (!found) {
-    throw new Error("Edge is missing from the browser list");
-  }
-
-  return found;
-}
-
 // The browser the user browses in; Edge, which every Windows has, when it isn't one of these
 export async function defaultBrowser(readProgId: ReadProgId = readProgIdWithRegExe) {
   const progId = (await readProgId()).toLowerCase();
-  return BROWSERS.find(browser => progId.startsWith(browser.progIdPrefix)) ?? edge();
+  return BROWSERS.find(browser => progId.startsWith(browser.progIdPrefix)) ?? EDGE;
 }
 
 export const readBrowserCommands: ReadBrowserCommands = readBrowserCommandsWithRegExe;

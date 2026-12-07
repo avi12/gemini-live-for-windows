@@ -21,14 +21,6 @@ export function writeLinkFile({ link, filePath = linkFilePath() }: { link: LinkI
   });
 }
 
-async function readLinkText(filePath: string) {
-  try {
-    return await fileSystem.readFile(filePath, "utf8");
-  } catch {
-    return undefined;
-  }
-}
-
 // The running app's link; undefined when it isn't running or left no readable file
 export async function readLinkFile({
   filePath = linkFilePath(),
@@ -41,14 +33,8 @@ export async function readLinkFile({
     return undefined;
   }
 
-  const text = await readLinkText(filePath);
-  const isMissing = text === undefined;
-  if (isMissing) {
-    return undefined;
-  }
-
   try {
-    const parsed = linkInfoSchema.safeParse(JSON.parse(text));
+    const parsed = linkInfoSchema.safeParse(JSON.parse(await fileSystem.readFile(filePath, "utf8")));
     return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;

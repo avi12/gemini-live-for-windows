@@ -26,7 +26,7 @@ export const BROWSER_KEYS = [
   String.raw`Software\Chromium`
 ] as const;
 
-export type SetDefaultValue = (command: SetDefaultValueCommand) => Promise<void>;
+type SetDefaultValue = (command: SetDefaultValueCommand) => Promise<void>;
 
 async function setDefaultValueWithRegExe({ key, value }: Parameters<SetDefaultValue>[0]) {
   await runRegExe(["add", key, "/ve", "/t", "REG_SZ", "/d", value, "/f"]);
