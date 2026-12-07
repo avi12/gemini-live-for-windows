@@ -8,6 +8,7 @@ import {
 import { EngineKind, LiveStatus } from "@/contracts/live-engine.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { isSignInDone, runInBackground } from "@/pill/context.ts";
+import { closeWaysExcept, hideKeyPanel } from "@/pill/menus/connect-ways.ts";
 
 // The Google way the person picked is the one the connect card tags "In use" once it connects
 export function rememberGoogleWay({ context, way }: { context: PillContext; way: GoogleWay }) {
@@ -70,12 +71,6 @@ export function onSignedIn({ context, account }: { context: PillContext; account
   });
 }
 
-// "Continue to Gemini Live": the Google engine takes over and the step closes
-export function leaveSignInStep(context: PillContext) {
-  context.state.isSigningIn = false;
-  context.changed();
-}
-
 // Gemini listening means the setup is done: the extension panel, and a key prompt opened beside it,
 // give the card back to the transcript
 export function closeSetup(context: PillContext) {
@@ -117,12 +112,6 @@ async function showExtensionSteps({ context, isPageOpened }: { context: PillCont
   } finally {
     context.changed();
   }
-}
-
-// Closing the steps leaves the plain prompt to add the extension only while it is still missing
-export function closeExtensionSteps(context: PillContext) {
-  context.state.extensionFolder = null;
-  context.changed();
 }
 
 // No Chromium browser left (none installed, or the last one uninstalled) means no extension: on the
@@ -189,32 +178,17 @@ export function closeConnection(context: PillContext) {
   const { state } = context;
   state.isConnectionOpenedByUser = false;
   state.isExtensionNeeded = false;
-  state.extensionFolder = null;
-  state.isSigningIn = false;
   const isStatusLeftOver = state.conversation === undefined && state.status === LiveStatus.NEEDS_SETUP;
   if (isStatusLeftOver) {
     state.status = "";
   }
 
+  closeWaysExcept({
+    context,
+    kept: ConnectionMethod.API_KEY
+  });
+  // The key box's way out also gives focus back and publishes, whether or not the box was open
   hideKeyPanel(context);
-}
-
-// One way is open at a time, and this is the only place that says so: every way that opens calls it
-// with itself, so a new way cannot forget to close the others
-function closeWaysExcept({ context, kept }: { context: PillContext; kept: ConnectionMethod }) {
-  const { state } = context;
-  if (kept !== ConnectionMethod.SIGN_IN) {
-    state.isSigningIn = false;
-  }
-
-  if (kept !== ConnectionMethod.EXTENSION) {
-    state.extensionFolder = null;
-  }
-
-  const isKeyBoxToClose = kept !== ConnectionMethod.API_KEY && state.isKeyPromptShown;
-  if (isKeyBoxToClose) {
-    hideKeyPanel(context);
-  }
 }
 
 // The sign-in window opens at once and the card moves to its step; a window that fails to open
@@ -249,12 +223,6 @@ export function signInGoogle(context: PillContext) {
   });
 }
 
-// Back from the sign-in step to the choices; the window itself is closed by the person
-export function cancelSignIn(context: PillContext) {
-  context.state.isSigningIn = false;
-  context.changed();
-}
-
 export function askForKey(context: PillContext) {
   const { state } = context;
   // A running session keeps its status: changing the key can still be cancelled
@@ -271,23 +239,6 @@ export function askForKey(context: PillContext) {
   state.isKeyPromptShown = true;
   // Typing needs focus, so the window drops no-activate just for this
   state.isFocusable = true;
-  context.changed();
-}
-
-// Clears what the key box says; a check still running is passed over
-export function forgetKeyCheck(state: PillContext["state"]) {
-  state.keyCheckNumber += 1;
-  state.isCheckingKey = false;
-  state.isKeyAccepted = false;
-  state.keyError = null;
-}
-
-export function hideKeyPanel(context: PillContext) {
-  const { state } = context;
-  state.isKeyPromptShown = false;
-  // What the box said goes with it
-  forgetKeyCheck(state);
-  state.isFocusable = false;
   context.changed();
 }
 

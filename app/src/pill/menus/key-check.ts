@@ -1,8 +1,8 @@
 import { errorMessage } from "@/lib/error-message.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { runInBackground } from "@/pill/context.ts";
+import { forgetKeyCheck, hideKeyPanel } from "@/pill/menus/connect-ways.ts";
 import { KEY_CHECK_BROKE_MESSAGE, KEY_FAILURE_MESSAGE } from "@/pill/menus/key-messages.ts";
-import { forgetKeyCheck, hideKeyPanel } from "@/pill/menus/setup-panels.ts";
 import { restartConversation } from "@/pill/session/conversation.ts";
 
 // Asks Gemini Live whether it takes the key: null when it does, else what to tell the person. Never

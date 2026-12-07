@@ -1,25 +1,22 @@
-import { PillActionKind } from "@gemini-live/protocol/view";
+import { ConnectionMethod, PillActionKind } from "@gemini-live/protocol/view";
 import type { PillAction } from "@gemini-live/protocol/view";
 
 import type { PillContext } from "@/pill/context.ts";
+import { closeSteps, hideKeyPanel } from "@/pill/menus/connect-ways.ts";
 import { continueWithExtension } from "@/pill/menus/extension-link.ts";
 import { checkKeyAsTyped, submitKey } from "@/pill/menus/key-check.ts";
 import { refreshMicrophones, setMicrophone } from "@/pill/menus/microphones.ts";
 import {
   askForKey,
-  cancelSignIn,
   closeConnection,
-  closeExtensionSteps,
   connectExtension,
-  hideKeyPanel,
-  leaveSignInStep,
   openConnection,
   openConnectionByUser,
   openExtensionSteps,
   openSignInSteps,
   signInGoogle
 } from "@/pill/menus/setup-panels.ts";
-import { useGoogleEngine } from "@/pill/menus/use-google-engine.ts";
+import { continueWithGoogle, useGoogleEngine } from "@/pill/menus/use-google-engine.ts";
 
 // Backs out of the prompt to the choices, where another way to connect can be picked; the engine
 // stays as it is until one is
@@ -69,7 +66,10 @@ export async function applyInputAction({ context, action }: { context: PillConte
       openExtensionSteps(context);
       return true;
     case PillActionKind.CLOSE_EXTENSION_STEPS:
-      closeExtensionSteps(context);
+      closeSteps({
+        context,
+        way: ConnectionMethod.EXTENSION
+      });
       return true;
     case PillActionKind.OPEN_SIGN_IN_STEPS:
       openSignInSteps(context);
@@ -78,11 +78,17 @@ export async function applyInputAction({ context, action }: { context: PillConte
       signInGoogle(context);
       return true;
     case PillActionKind.CONTINUE_WITH_GOOGLE:
-      leaveSignInStep(context);
-      useGoogleEngine(context);
+      continueWithGoogle({
+        context,
+        way: ConnectionMethod.SIGN_IN
+      });
       return true;
+    // Back from the sign-in step to the choices; the window itself is closed by the person
     case PillActionKind.CANCEL_SIGN_IN:
-      cancelSignIn(context);
+      closeSteps({
+        context,
+        way: ConnectionMethod.SIGN_IN
+      });
       return true;
     case PillActionKind.OPEN_CONNECTION:
       openConnectionByUser(context);

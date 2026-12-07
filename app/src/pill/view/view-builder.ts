@@ -2,7 +2,8 @@ import { ConnectionMethod, EngineKind } from "@gemini-live/protocol/view";
 
 import type { Monitor } from "@/contracts/monitor.ts";
 import type { PillContext } from "@/pill/context.ts";
-import { hasSignedIn, isSignInDone } from "@/pill/context.ts";
+import { isSignInDone } from "@/pill/context.ts";
+import { expandedWayOf, isConnected } from "@/pill/menus/connect-ways.ts";
 import { describeUpdate } from "@/pill/menus/update-menu.ts";
 
 // A display as the pill's view carries it
@@ -19,34 +20,6 @@ export function displayView(monitor: Monitor) {
     workRight: monitor.workRight,
     workBottom: monitor.workBottom
   };
-}
-
-// Whether a way is set up and working, not merely chosen: someone signed in; the extension's link is
-// detected and the session it brought is valid (one still missing is what asks for the extension); a key
-// is saved (only a key Gemini Live accepted is)
-function isConnected({ context, way }: { context: PillContext; way: ConnectionMethod }) {
-  const { state, deps } = context;
-  switch (way) {
-    case ConnectionMethod.SIGN_IN:
-      return hasSignedIn(context);
-    case ConnectionMethod.EXTENSION:
-      return state.isExtensionLinked && !state.isExtensionNeeded;
-    case ConnectionMethod.API_KEY:
-      return deps.settings.hasApiKey;
-  }
-}
-
-// The way whose steps are open on the connect card: one at a time
-function expandedWayOf(state: PillContext["state"]) {
-  if (state.isSigningIn) {
-    return ConnectionMethod.SIGN_IN;
-  }
-
-  if (state.extensionFolder !== null) {
-    return ConnectionMethod.EXTENSION;
-  }
-
-  return state.isKeyPromptShown ? ConnectionMethod.API_KEY : null;
 }
 
 // The one way Gemini Live is in use by, for the connect card to tag. The way the person has open is the
