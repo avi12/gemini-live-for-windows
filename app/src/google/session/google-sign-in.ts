@@ -40,7 +40,7 @@ export const signInCompleteUriSchema = z
     return parsed?.protocol === HTTPS_PROTOCOL && parsed.hostname === GEMINI_HOST;
   })
   .brand<"SignInCompleteUri">();
-export type SignInCompleteUri = z.infer<typeof signInCompleteUriSchema>;
+type SignInCompleteUri = z.infer<typeof signInCompleteUriSchema>;
 
 // True once Google redirects back to Gemini after a completed sign-in
 export function isSignInCompleteUri(uri: string): uri is SignInCompleteUri {

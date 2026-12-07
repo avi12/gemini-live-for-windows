@@ -1,12 +1,15 @@
 import type { Transport } from "@gemini-live/messaging";
 
-function parseJson(text: string) {
+// Hands a frame's envelope on; text that is not JSON is dropped
+function deliver({ json, receive }: { json: string; receive: ((envelope: unknown) => void) | undefined }) {
+  let envelope: unknown;
   try {
-    const parsed: unknown = JSON.parse(text);
-    return parsed;
+    envelope = JSON.parse(json);
   } catch {
-    return undefined;
+    return;
   }
+
+  receive?.(envelope);
 }
 
 // One messaging transport that outlives the channel under it. A host builds its WebView2 control
@@ -34,13 +37,10 @@ export function createSwitchableTransport() {
   }
 
   function receive(json: string) {
-    const envelope = parseJson(json);
-    const isUnreadable = envelope === undefined;
-    if (isUnreadable) {
-      return;
-    }
-
-    receiveEnvelope?.(envelope);
+    deliver({
+      json,
+      receive: receiveEnvelope
+    });
   }
 
   return {
@@ -64,15 +64,12 @@ export function createFrameTransport({
       send(JSON.stringify(envelope));
     },
     listen(receive) {
-      onFrame(text => {
-        const envelope = parseJson(text);
-        const isUnreadable = envelope === undefined;
-        if (isUnreadable) {
-          return;
-        }
-
-        receive(envelope);
-      });
+      onFrame(json =>
+        deliver({
+          json,
+          receive
+        })
+      );
     }
   };
   return transport;

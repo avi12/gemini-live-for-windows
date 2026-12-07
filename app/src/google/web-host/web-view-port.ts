@@ -21,7 +21,7 @@ interface CallDevToolsRequest {
   params: object;
 }
 
-export interface BlockRequestsOptions {
+interface BlockRequestsOptions {
   readonly filter: string;
   // When absent, every matching request is blocked; when provided, only while it returns true
   readonly shouldBlock?: () => boolean;
