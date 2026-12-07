@@ -2,8 +2,8 @@ import type { Readable, Writable } from "node:stream";
 
 import type { Transport } from "@gemini-live/messaging";
 
+import { parseJson } from "@/lib/json.ts";
 import { noop } from "@/lib/noop.ts";
-import { parseJson } from "@/lib/parse-json.ts";
 
 import { encodeFrame, readFrames } from "./frame.ts";
 

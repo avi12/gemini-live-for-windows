@@ -1,4 +1,3 @@
-import fileSystem from "node:fs/promises";
 import path from "node:path";
 
 import { appDataDir } from "@gemini-live/protocol/app-data";
@@ -6,6 +5,7 @@ import { type LinkInfo, linkInfoSchema } from "@gemini-live/protocol/link";
 
 import { isInstanceRunning } from "@/core/instance/instance.ts";
 import { writeFileAtomic } from "@/lib/atomic-file.ts";
+import { readJsonFile } from "@/lib/json.ts";
 
 const LINK_FILE = "link.json";
 
@@ -33,10 +33,8 @@ export async function readLinkFile({
     return undefined;
   }
 
-  try {
-    const parsed = linkInfoSchema.safeParse(JSON.parse(await fileSystem.readFile(filePath, "utf8")));
-    return parsed.success ? parsed.data : undefined;
-  } catch {
-    return undefined;
-  }
+  return readJsonFile({
+    filePath,
+    schema: linkInfoSchema
+  });
 }

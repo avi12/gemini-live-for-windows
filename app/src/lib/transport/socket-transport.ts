@@ -3,7 +3,7 @@ import { createInterface } from "node:readline";
 
 import type { Transport } from "@gemini-live/messaging";
 
-import { parseJson } from "@/lib/parse-json.ts";
+import { parseJson } from "@/lib/json.ts";
 
 // One JSON envelope per line over a socket (a named pipe or TCP)
 export function socketTransport(socket: net.Socket) {

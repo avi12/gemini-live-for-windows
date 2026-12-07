@@ -1,11 +1,10 @@
-import fileSystem from "node:fs/promises";
-
 import { type ExtensionInstance, InstanceVerdict } from "@gemini-live/protocol/link";
 import { z } from "@gemini-live/protocol/zod";
 
 import type { Logger } from "@/google/ports.ts";
 import { writeFileAtomic } from "@/lib/atomic-file.ts";
 import { errorMessage } from "@/lib/error-message.ts";
+import { readJsonFile } from "@/lib/json.ts";
 
 // Beside the app's settings, so the browser the user last added the extension to is remembered
 // across restarts
@@ -26,15 +25,12 @@ export interface ClaimStore {
 
 export function createClaimFile({ filePath, log }: { filePath: string; log: Logger }) {
   return {
-    async load() {
-      try {
-        const parsed = claimSchema.safeParse(JSON.parse(await fileSystem.readFile(filePath, "utf8")));
-        return parsed.success ? parsed.data : undefined;
-      } catch {
-        // No claim yet
-        return undefined;
-      }
-    },
+    // Undefined until a claim has been saved
+    load: () =>
+      readJsonFile({
+        filePath,
+        schema: claimSchema
+      }),
     async save(claim) {
       try {
         await writeFileAtomic({

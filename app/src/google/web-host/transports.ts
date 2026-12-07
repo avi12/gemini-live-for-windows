@@ -1,6 +1,6 @@
 import type { Transport } from "@gemini-live/messaging";
 
-import { parseJson } from "@/lib/parse-json.ts";
+import { parseJson } from "@/lib/json.ts";
 
 // Hands a frame's envelope on; text that is not JSON is dropped
 function deliver({ json, receive }: { json: string; receive: ((envelope: unknown) => void) | undefined }) {

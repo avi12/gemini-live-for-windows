@@ -5,7 +5,7 @@ import path from "node:path";
 import { z } from "@gemini-live/protocol/zod";
 import { createGuard } from "@gemini-live/protocol/zod-guard";
 
-import { parseJson } from "@/lib/parse-json.ts";
+import { parseJson } from "@/lib/json.ts";
 
 import {
   AppDataRoot,
