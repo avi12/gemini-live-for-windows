@@ -1,32 +1,81 @@
 <script lang="ts">
-  import { sendAction } from "@/lib/view.svelte.ts";
+  import { sendAction, view } from "@/lib/view.svelte.ts";
   import { PillActionKind } from "@gemini-live/protocol/view";
   import { Glyph } from "@/ui/glyph/glyphs.ts";
   import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
   import GoogleLogo from "@/ui/caption/panels/GoogleLogo.svelte";
   import StepPanel from "@/ui/caption/panels/StepPanel.svelte";
   import TermsNotice from "@/ui/caption/panels/TermsNotice.svelte";
+  import { PersonPicture, TextBlock } from "winui-svelte/components";
+
+  const PICTURE_SIZE = 40;
 </script>
 
 {#snippet description()}
-  Sign in to your Google account in a window beside the pill. It closes by itself when you are done.
+  {#if view.googleAccount}
+    You are signed in with Google. Continue to use this account with Gemini.
+  {:else}
+    Sign in to your Google account in a window beside the pill. It closes by itself when you are done.
+  {/if}
 {/snippet}
 
 {#snippet icon()}
   <GoogleLogo />
 {/snippet}
 
-{#snippet actions()}
-  <ChipButton
-    glyph={Glyph.LAUNCH}
-    helpText="Opens the Google sign-in window, or brings it to the front"
-    {icon}
-    label="Continue with Google"
-    onclick={() => sendAction({ kind: PillActionKind.SIGN_IN_GOOGLE })}
-  />
+{#snippet profile(account: NonNullable<typeof view.googleAccount>)}
+  <!-- Who signed in: their picture (their initials while it has none) and full name -->
+  <stack-panel class="profile">
+    <PersonPicture
+      automationAccessibilityView="Raw"
+      displayName={account.name}
+      height={PICTURE_SIZE}
+      width={PICTURE_SIZE}
+      {...account.pictureUri && { profilePicture: account.pictureUri }}
+    />
+    <TextBlock class="live-choice-name" text={account.name} verticalAlignment="Center" />
+  </stack-panel>
 {/snippet}
 
-<!-- The step of "Sign in with Google": the window opened beside the pill is where it happens -->
+{#snippet actions()}
+  {#if view.googleAccount}
+    <ChipButton
+      glyph={Glyph.CHECK}
+      helpText="Uses this Google account with Gemini Live"
+      label="Continue to Gemini"
+      onclick={() => sendAction({ kind: PillActionKind.CONTINUE_WITH_GOOGLE })}
+    />
+    <ChipButton
+      glyph={Glyph.ACCOUNT}
+      helpText="Opens the Google sign-in window to pick another account"
+      label="Switch account"
+      onclick={() => sendAction({ kind: PillActionKind.SIGN_IN_GOOGLE })}
+    />
+  {:else}
+    <ChipButton
+      glyph={Glyph.LAUNCH}
+      helpText="Opens the Google sign-in window, or brings it to the front"
+      {icon}
+      label="Continue with Google"
+      onclick={() => sendAction({ kind: PillActionKind.SIGN_IN_GOOGLE })}
+    />
+  {/if}
+{/snippet}
+
+<!-- The step of "Sign in with Google": the window opened beside the pill is where it happens; once
+     someone has signed in, the step shows who and waits for them to continue -->
 <StepPanel {actions} {description}>
+  {#if view.googleAccount}
+    {@render profile(view.googleAccount)}
+  {/if}
   <TermsNotice />
 </StepPanel>
+
+<style>
+  /* The picture and the name, 12 px apart */
+  .profile {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+  }
+</style>
