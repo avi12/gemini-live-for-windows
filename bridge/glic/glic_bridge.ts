@@ -36,7 +36,16 @@ import { BridgeKind, takeOverPage } from "@/shared/page_bridge";
 import { connectToApp } from "@/shared/webview_transport";
 
 import { type GlicHandover, readGlicHandover } from "./glic_handover";
-import { ErrorMessage, GlicMessage, type GlicProtocolMap, State } from "./glic_protocol";
+import {
+  ErrorMessage,
+  GlicMessage,
+  type GlicProtocolMap,
+  microphoneIdSchema,
+  mutedSchema,
+  pictureReplySchema,
+  screenViewReplySchema,
+  State
+} from "./glic_protocol";
 
 const REQUEST_TIMEOUT_MS = 3000;
 const UNAVAILABLE_POLL_MS = 500;
@@ -72,8 +81,16 @@ function installGlicBridge({ installation, handover }: { installation: Installat
   const glic = createGlicHost({
     session: {
       isActive: () => live.isActive(),
-      capture: () => app.sendMessage(GlicMessage.CAPTURE).catch(() => null),
-      read: () => app.sendMessage(GlicMessage.READ).catch(() => null),
+      capture: () =>
+        app
+          .sendMessage(GlicMessage.CAPTURE)
+          .then(reply => pictureReplySchema.parse(reply))
+          .catch(() => null),
+      read: () =>
+        app
+          .sendMessage(GlicMessage.READ)
+          .then(reply => screenViewReplySchema.parse(reply))
+          .catch(() => null),
       onClosePanel: () => reports.state(State.IDLE)
     },
     handover: handover.host
@@ -149,9 +166,9 @@ function installGlicBridge({ installation, handover }: { installation: Installat
 
   app.onMessage(GlicMessage.START, () => live.startCommand());
   app.onMessage(GlicMessage.STOP, () => live.stopCommand());
-  app.onMessage(GlicMessage.SET_MUTED, ({ data }) => mic.setMuted(data));
+  app.onMessage(GlicMessage.SET_MUTED, ({ data }) => mic.setMuted(mutedSchema.parse(data)));
   app.onMessage(GlicMessage.LIST_MICS, () => mic.listMics());
-  app.onMessage(GlicMessage.SET_MIC, ({ data }) => mic.setMic(data));
+  app.onMessage(GlicMessage.SET_MIC, ({ data }) => mic.setMic(microphoneIdSchema.parse(data)));
   app.onMessage(GlicMessage.BEGIN_ACTION, () => live.beginAction());
   app.onMessage(GlicMessage.SUBMIT_AND_READ, () => submitAndRead());
 
