@@ -226,6 +226,8 @@ text-block {
 }
 
 .live-chip {
+  /* An M3 assist chip is 32 dp tall whatever its icon is (a font glyph, a path, a logo) */
+  min-height: 32px;
   padding: 0 16px 0 8px;
   border-color: var(--live-outline-variant);
   border-width: 1px;
