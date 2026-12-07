@@ -41,6 +41,7 @@ function setup() {
       signIns.push(1);
       return Promise.resolve();
     },
+    onSignedIn: () => () => undefined,
     setMicrophone(id) {
       microphoneIds.push(id);
     },

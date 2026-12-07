@@ -1,3 +1,4 @@
+import type { GoogleAccount } from "@gemini-live/protocol/view";
 import { defineMessaging } from "winui-svelte/messaging";
 import type { Transport } from "winui-svelte/state/host";
 
@@ -9,7 +10,13 @@ import { createEmitter } from "@/lib/emitter.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import { unwrapParsed } from "@/lib/unwrap-parsed.ts";
 
-import { engineEventSchema, extensionNeededSchema, GoogleMessage, microphonesSchema } from "./protocol.ts";
+import {
+  engineEventSchema,
+  extensionNeededSchema,
+  GoogleMessage,
+  microphonesSchema,
+  signedInSchema
+} from "./protocol.ts";
 import type { GoogleProtocol } from "./protocol.ts";
 
 interface Route {
@@ -162,6 +169,12 @@ export function connectGoogle({ transport, log }: { transport: Transport; log: L
     routes.get(engineId)?.extensionNeeded.emit(isNeeded);
   });
 
+  const signedIn = createEmitter<GoogleAccount | null>();
+  messaging.onMessage(GoogleMessage.SIGNED_IN, message => {
+    const { account } = unwrapParsed(signedInSchema.safeParse(message.data));
+    signedIn.emit(account);
+  });
+
   function createEngine(monitor: Monitor) {
     lastEngineId += 1;
     const engineId = lastEngineId;
@@ -195,6 +208,7 @@ export function connectGoogle({ transport, log }: { transport: Transport; log: L
   return {
     createEngine,
     signIn: () => messaging.sendMessage(GoogleMessage.SIGN_IN),
+    onSignedIn: signedIn.subscribe,
     microphones: {
       async list() {
         const listed = await messaging.sendMessage(GoogleMessage.LIST_MICROPHONES);

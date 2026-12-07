@@ -88,6 +88,13 @@ const linkSchema = z.object({
   faviconUri: z.url()
 });
 
+// The Google account signed in with: its full name and picture (null when Google gave none)
+export const googleAccountSchema = z.object({
+  name: z.string(),
+  pictureUri: z.url().nullable()
+});
+export type GoogleAccount = z.infer<typeof googleAccountSchema>;
+
 export const namedSchema = z.object({
   id: z.string(),
   name: z.string()
@@ -137,6 +144,8 @@ export const pillViewSchema = z.object({
   keyError: z.string().nullable(),
   // The Google sign-in window is open: the connect card shows its step until it closes or is left
   isSigningIn: z.boolean(),
+  // Who signed in with Google; null until someone has
+  googleAccount: googleAccountSchema.nullable(),
   // Null while nothing is connected yet
   activeMethod: z.enum(ConnectionMethod).nullable(),
   engine: z.enum(EngineKind),
@@ -192,6 +201,7 @@ export const EMPTY_PILL_VIEW: PillView = {
   isKeyAccepted: false,
   keyError: null,
   isSigningIn: false,
+  googleAccount: null,
   activeMethod: null,
   engine: EngineKind.GOOGLE,
   microphones: [],
@@ -230,6 +240,7 @@ export const PillActionKind = {
   CLOSE_EXTENSION_STEPS: "closeExtensionSteps",
   OPEN_SIGN_IN_STEPS: "openSignInSteps",
   SIGN_IN_GOOGLE: "signInGoogle",
+  CONTINUE_WITH_GOOGLE: "continueWithGoogle",
   CANCEL_SIGN_IN: "cancelSignIn",
   OPEN_CONNECTION: "openConnection",
   OPEN_CAMERA_SETTINGS: "openCameraSettings",
@@ -283,6 +294,7 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(PillActionKind.CLOSE_EXTENSION_STEPS) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_SIGN_IN_STEPS) }),
   z.object({ kind: z.literal(PillActionKind.SIGN_IN_GOOGLE) }),
+  z.object({ kind: z.literal(PillActionKind.CONTINUE_WITH_GOOGLE) }),
   z.object({ kind: z.literal(PillActionKind.CANCEL_SIGN_IN) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_CONNECTION) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_CAMERA_SETTINGS) }),

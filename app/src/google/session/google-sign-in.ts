@@ -1,4 +1,5 @@
 import type { BrowserCookie } from "@gemini-live/protocol/link";
+import type { GoogleAccount } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
 import { createWebView2Environment, startWebView2 } from "winui-svelte/messaging/web-view2";
 import type { AppWindow } from "winui-svelte/window";
@@ -9,6 +10,7 @@ import { chromiumArguments } from "@/google/web-host/winui-web-view.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
 import { hasSession } from "./cookies.ts";
+import { ACCOUNT_LIST_URL, parseAccountList } from "./read-account.ts";
 import { readGoogleCookies } from "./web-view-cookies.ts";
 
 const SIGN_IN_URL = "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fgemini.google.com%2Fglic";
@@ -18,6 +20,15 @@ const SIGN_IN_HEIGHT = 760;
 const GEMINI_HOST = "gemini.google.com";
 
 const HTTPS_PROTOCOL = "https:";
+const ACCOUNT_WAIT_MILLISECONDS = 6000;
+
+// What reading the account needs of the sign-in window's page
+interface SignInPage {
+  readonly source: string;
+  navigate(url: string): void;
+  onNavigationCompleted(handler: () => void): unknown;
+  executeScriptAsync(code: string): Promise<string>;
+}
 
 // An https address on Gemini: where Google redirects back to after a completed sign-in
 export const signInCompleteUriSchema = z
@@ -32,6 +43,28 @@ export type SignInCompleteUri = z.infer<typeof signInCompleteUriSchema>;
 // True once Google redirects back to Gemini after a completed sign-in
 export function isSignInCompleteUri(uri: string): uri is SignInCompleteUri {
   return signInCompleteUriSchema.safeParse(uri).success;
+}
+
+// The window's page loads Google's list of signed-in accounts and reads its text. Google answering slowly
+// or not at all gives null after the wait, so the sign-in itself never hangs on it.
+async function readAccount(core: SignInPage) {
+  const { promise, resolve } = Promise.withResolvers<GoogleAccount | null>();
+  const timer = setTimeout(() => resolve(null), ACCOUNT_WAIT_MILLISECONDS);
+  core.onNavigationCompleted(() => {
+    const isList = core.source.startsWith(ACCOUNT_LIST_URL);
+    if (!isList) {
+      return;
+    }
+
+    core
+      .executeScriptAsync("document.body.innerText")
+      .then(result => resolve(parseAccountList(String(JSON.parse(result)))))
+      .catch(() => resolve(null));
+  });
+  core.navigate(ACCOUNT_LIST_URL);
+  const account = await promise;
+  clearTimeout(timer);
+  return account;
 }
 
 async function loadWindowBindings() {
@@ -57,7 +90,7 @@ export function createGoogleSignIn({
 }: {
   profileDir: string;
   isDebugging: boolean;
-  onSignedIn: (cookies: readonly BrowserCookie[]) => void;
+  onSignedIn: (cookies: readonly BrowserCookie[], account: GoogleAccount | null) => void;
   log: Logger;
 }) {
   let active: AppWindow<object> | undefined;
@@ -105,6 +138,14 @@ export function createGoogleSignIn({
       core.settings.areDevToolsEnabled = isDebugging;
       core.settings.isStatusBarEnabled = false;
 
+      // Asks Google who just signed in (its list of accounts, in this same window), then closes it and
+      // hands the cookies and the account on; an answer that does not come leaves the account unknown
+      async function finish(cookies: readonly BrowserCookie[]) {
+        const account = await readAccount(core);
+        host.close();
+        onSignedIn(cookies, account);
+      }
+
       let isFinished = false;
       core.onNavigationCompleted(() => {
         const isAtGemini = !isFinished && isSignInCompleteUri(core.source);
@@ -124,8 +165,7 @@ export function createGoogleSignIn({
 
             isFinished = true;
             log.write(`google sign-in: captured ${cookies.length} auth cookies`);
-            host.close();
-            onSignedIn(cookies);
+            return finish(cookies);
           })
           .catch(error => log.write(`google sign-in: reading cookies failed: ${errorMessage(error)}`));
       });

@@ -56,7 +56,8 @@ describe("settings store", () => {
       protectedApiKey: null,
       microphoneId: null,
       checkForUpdates: true,
-      googleWay: ConnectionMethod.SIGN_IN
+      googleWay: ConnectionMethod.SIGN_IN,
+      googleAccount: null
     });
   });
 
@@ -74,7 +75,8 @@ describe("settings store", () => {
       protectedApiKey: "c2VhbGVk",
       microphoneId: null,
       checkForUpdates: false,
-      googleWay: ConnectionMethod.SIGN_IN
+      googleWay: ConnectionMethod.SIGN_IN,
+      googleAccount: null
     });
   });
 
@@ -113,7 +115,8 @@ describe("settings store", () => {
         '  "ProtectedApiKey": null,',
         '  "MicrophoneId": null,',
         '  "CheckForUpdates": true,',
-        '  "GoogleWay": "signIn"',
+        '  "GoogleWay": "signIn",',
+        '  "GoogleAccount": null',
         "}"
       ].join("\n")
     );

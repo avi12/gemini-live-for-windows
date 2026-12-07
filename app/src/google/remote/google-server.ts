@@ -1,3 +1,4 @@
+import type { GoogleAccount } from "@gemini-live/protocol/view";
 import { defineMessaging } from "winui-svelte/messaging";
 import type { Transport } from "winui-svelte/state/host";
 
@@ -23,6 +24,7 @@ import {
 export interface GoogleHostServices {
   createEngine(monitor: Monitor): LiveEngine;
   signIn(): Promise<void>;
+  onSignedIn(listener: (account: GoogleAccount | null) => void): () => void;
   setMicrophone(id: string | null): unknown;
   listMicrophones(): Promise<
     readonly {
@@ -97,7 +99,12 @@ function serveHandlers({
       messaging,
       services
     }),
-    messaging.onMessage(GoogleMessage.SIGN_IN, () => services.signIn())
+    messaging.onMessage(GoogleMessage.SIGN_IN, () => services.signIn()),
+    services.onSignedIn(account =>
+      messaging.notify(GoogleMessage.SIGNED_IN, {
+        account
+      })
+    )
   ];
 }
 

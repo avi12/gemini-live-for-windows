@@ -1,6 +1,9 @@
 import path from "node:path";
 
+import type { GoogleAccount } from "@gemini-live/protocol/view";
+
 import type { Monitor } from "@/contracts/monitor.ts";
+import { createEmitter } from "@/lib/emitter.ts";
 
 import { createGoogleEngine } from "./engine/google-engine.ts";
 import { createGlicHost } from "./glic/glic-host.ts";
@@ -161,10 +164,14 @@ export async function createGoogleServices({
     })
   });
   const hub = createSessionHub(link.source);
+  const signedIn = createEmitter<GoogleAccount | null>();
   const signIn = createGoogleSignIn({
     profileDir: path.join(dataDir, GLIC_PROFILE),
     isDebugging,
-    onSignedIn: cookies => hub.adoptLocalSession(cookies),
+    onSignedIn(cookies, account) {
+      hub.adoptLocalSession(cookies);
+      signedIn.emit(account);
+    },
     log
   });
   const view = createSharedView({
@@ -191,6 +198,7 @@ export async function createGoogleServices({
   const parts = {
     link,
     signIn,
+    signedIn,
     view,
     glic,
     home,
@@ -207,6 +215,7 @@ export async function createGoogleServices({
 function googleServices({
   link,
   signIn,
+  signedIn,
   view,
   glic,
   home,
@@ -214,6 +223,7 @@ function googleServices({
 }: {
   link: ReturnType<typeof createSessionLink>;
   signIn: ReturnType<typeof createGoogleSignIn>;
+  signedIn: ReturnType<typeof createEmitter<GoogleAccount | null>>;
   view: ReturnType<typeof createSharedView>;
   glic: Awaited<ReturnType<typeof createPages>>["glic"];
   home: Awaited<ReturnType<typeof createPages>>["home"];
@@ -227,6 +237,8 @@ function googleServices({
     },
     stop: () => link.stop(),
     signIn: () => signIn.open(),
+    // Who signed in, each time the sign-in window finishes
+    onSignedIn: signedIn.subscribe,
     // One engine per Live session, on the shared long-lived pages, sharing `shared` to begin with
     createEngine(shared: Monitor) {
       view.monitor = shared;

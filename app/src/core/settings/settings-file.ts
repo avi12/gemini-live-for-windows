@@ -1,4 +1,4 @@
-import { ConnectionMethod, EngineKind } from "@gemini-live/protocol/view";
+import { ConnectionMethod, EngineKind, googleAccountSchema } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
 
 const DEFAULT_MODEL = "gemini-3.8-live";
@@ -13,7 +13,8 @@ const FILE_KEY = {
   PROTECTED_API_KEY: "ProtectedApiKey",
   MICROPHONE_ID: "MicrophoneId",
   CHECK_FOR_UPDATES: "CheckForUpdates",
-  GOOGLE_WAY: "GoogleWay"
+  GOOGLE_WAY: "GoogleWay",
+  GOOGLE_ACCOUNT: "GoogleAccount"
 } as const;
 
 // Which way a Google account was last connected by; the connect card tags it "In use"
@@ -46,7 +47,9 @@ export const settingsFileSchema = z
       .nullish()
       .transform(value => value ?? null),
     [FILE_KEY.CHECK_FOR_UPDATES]: z.boolean().default(true),
-    [FILE_KEY.GOOGLE_WAY]: googleWaySchema.default(ConnectionMethod.SIGN_IN)
+    [FILE_KEY.GOOGLE_WAY]: googleWaySchema.default(ConnectionMethod.SIGN_IN),
+    // Who signed in with Google, kept to show on the connect card
+    [FILE_KEY.GOOGLE_ACCOUNT]: googleAccountSchema.nullish().transform(value => value ?? null)
   })
   .transform(file => ({
     engine: file[FILE_KEY.ENGINE],
@@ -55,7 +58,8 @@ export const settingsFileSchema = z
     protectedApiKey: file[FILE_KEY.PROTECTED_API_KEY],
     microphoneId: file[FILE_KEY.MICROPHONE_ID],
     checkForUpdates: file[FILE_KEY.CHECK_FOR_UPDATES],
-    googleWay: file[FILE_KEY.GOOGLE_WAY]
+    googleWay: file[FILE_KEY.GOOGLE_WAY],
+    googleAccount: file[FILE_KEY.GOOGLE_ACCOUNT]
   }));
 
 export type Settings = z.infer<typeof settingsFileSchema>;
@@ -73,7 +77,8 @@ export function serializeSettings(settings: Settings) {
       [FILE_KEY.PROTECTED_API_KEY]: settings.protectedApiKey,
       [FILE_KEY.MICROPHONE_ID]: settings.microphoneId,
       [FILE_KEY.CHECK_FOR_UPDATES]: settings.checkForUpdates,
-      [FILE_KEY.GOOGLE_WAY]: settings.googleWay
+      [FILE_KEY.GOOGLE_WAY]: settings.googleWay,
+      [FILE_KEY.GOOGLE_ACCOUNT]: settings.googleAccount
     },
     null,
     INDENT

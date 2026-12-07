@@ -1,4 +1,4 @@
-import { namedSchema, regionSchema } from "@gemini-live/protocol/view";
+import { googleAccountSchema, namedSchema, regionSchema } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
 import type { ProtocolWithReturn } from "winui-svelte/messaging";
 
@@ -23,7 +23,8 @@ export const GoogleMessage = {
   SIGN_IN: "google/signIn",
   // UI worker to the main thread
   EVENT: "google/event",
-  EXTENSION_NEEDED: "google/extensionNeeded"
+  EXTENSION_NEEDED: "google/extensionNeeded",
+  SIGNED_IN: "google/signedIn"
 } as const;
 
 export const engineRefSchema = z.object({ engineId: z.number().int() });
@@ -86,6 +87,10 @@ export type EngineEvent = z.infer<typeof engineEventSchema>;
 export const extensionNeededSchema = engineRefSchema.extend({ isNeeded: z.boolean() });
 export type ExtensionNeeded = z.infer<typeof extensionNeededSchema>;
 
+// Sent when the sign-in window finishes: who signed in, or null when Google did not say
+export const signedInSchema = z.object({ account: googleAccountSchema.nullable() });
+export type SignedIn = z.infer<typeof signedInSchema>;
+
 export interface GoogleProtocol {
   [GoogleMessage.CREATE_ENGINE]: ProtocolWithReturn<CreateEngine, void>;
   // Answered once Gemini is listening, or rejected with why it is not
@@ -101,4 +106,5 @@ export interface GoogleProtocol {
   [GoogleMessage.SIGN_IN]: ProtocolWithReturn<void, void>;
   [GoogleMessage.EVENT]: ProtocolWithReturn<EngineEvent, void>;
   [GoogleMessage.EXTENSION_NEEDED]: ProtocolWithReturn<ExtensionNeeded, void>;
+  [GoogleMessage.SIGNED_IN]: ProtocolWithReturn<SignedIn, void>;
 }
