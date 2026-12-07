@@ -14,6 +14,7 @@ import {
   engineEventSchema,
   extensionLinkSchema,
   extensionNeededSchema,
+  flagReplySchema,
   GoogleMessage,
   microphonesSchema,
   signedInSchema
@@ -45,10 +46,11 @@ async function useRemoteCamera({
   state: EngineState;
   isOn: boolean;
 }) {
-  const isAchieved = await messaging.sendMessage(GoogleMessage.USE_CAMERA, {
+  const reply = await messaging.sendMessage(GoogleMessage.USE_CAMERA, {
     engineId,
     isOn
   });
+  const isAchieved = unwrapParsed(flagReplySchema.safeParse(reply));
   if (isAchieved) {
     state.isCameraShared = isOn;
   }
@@ -217,7 +219,10 @@ export function connectGoogle({ transport, log }: { transport: Transport; log: L
     signIn: () => messaging.sendMessage(GoogleMessage.SIGN_IN),
     onSignedIn: signedIn.subscribe,
     onExtensionLinkChanged: extensionLink.subscribe,
-    isExtensionLinked: () => messaging.sendMessage(GoogleMessage.EXTENSION_LINK_STATE),
+    async isExtensionLinked() {
+      const reply = await messaging.sendMessage(GoogleMessage.EXTENSION_LINK_STATE);
+      return unwrapParsed(flagReplySchema.safeParse(reply));
+    },
     microphones: {
       async list() {
         const listed = await messaging.sendMessage(GoogleMessage.LIST_MICROPHONES);

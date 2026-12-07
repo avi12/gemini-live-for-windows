@@ -31,25 +31,28 @@ export const GoogleMessage = {
 } as const;
 
 export const engineRefSchema = z.object({ engineId: z.number().int() });
-export type EngineRef = z.infer<typeof engineRefSchema>;
+type EngineRef = z.infer<typeof engineRefSchema>;
 
 export const createEngineSchema = engineRefSchema.extend({ monitor: monitorSchema });
-export type CreateEngine = z.infer<typeof createEngineSchema>;
+type CreateEngine = z.infer<typeof createEngineSchema>;
 
 export const setMutedSchema = engineRefSchema.extend({ isMuted: z.boolean() });
-export type SetMuted = z.infer<typeof setMutedSchema>;
+type SetMuted = z.infer<typeof setMutedSchema>;
 
 export const shareSchema = engineRefSchema.extend({ monitor: monitorSchema });
-export type Share = z.infer<typeof shareSchema>;
+type Share = z.infer<typeof shareSchema>;
 
 export const setRegionSchema = engineRefSchema.extend({ region: regionSchema.nullable() });
-export type SetRegion = z.infer<typeof setRegionSchema>;
+type SetRegion = z.infer<typeof setRegionSchema>;
 
 export const useCameraSchema = engineRefSchema.extend({ isOn: z.boolean() });
-export type UseCamera = z.infer<typeof useCameraSchema>;
+type UseCamera = z.infer<typeof useCameraSchema>;
 
 export const selectMicrophoneSchema = z.object({ id: z.string().nullable() });
-export type SelectMicrophone = z.infer<typeof selectMicrophoneSchema>;
+type SelectMicrophone = z.infer<typeof selectMicrophoneSchema>;
+
+// The yes or no a question is answered with
+export const flagReplySchema = z.boolean();
 
 export const microphonesSchema = z.array(namedSchema);
 export type Microphones = z.infer<typeof microphonesSchema>;
@@ -85,18 +88,18 @@ export const liveEventSchema = z.discriminatedUnion("kind", [
 ]) satisfies z.ZodType<LiveEvent>;
 
 export const engineEventSchema = engineRefSchema.extend({ event: liveEventSchema });
-export type EngineEvent = z.infer<typeof engineEventSchema>;
+type EngineEvent = z.infer<typeof engineEventSchema>;
 
 export const extensionNeededSchema = engineRefSchema.extend({ isNeeded: z.boolean() });
-export type ExtensionNeeded = z.infer<typeof extensionNeededSchema>;
+type ExtensionNeeded = z.infer<typeof extensionNeededSchema>;
 
 // Sent when the sign-in window finishes: who signed in, or null when Google did not say
 export const signedInSchema = z.object({ account: googleAccountSchema.nullable() });
-export type SignedIn = z.infer<typeof signedInSchema>;
+type SignedIn = z.infer<typeof signedInSchema>;
 
 // Sent when the browser extension links or unlinks
 export const extensionLinkSchema = z.object({ isLinked: z.boolean() });
-export type ExtensionLink = z.infer<typeof extensionLinkSchema>;
+type ExtensionLink = z.infer<typeof extensionLinkSchema>;
 
 export interface GoogleProtocol {
   [GoogleMessage.CREATE_ENGINE]: ProtocolWithReturn<CreateEngine, void>;
