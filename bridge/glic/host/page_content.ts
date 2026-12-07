@@ -2,7 +2,7 @@
 // reads a page's text in (schema: Chromium's common_quality_data.proto). Glic asks its host for it
 // alongside each screenshot, so Gemini gets exact words where the picture is a blur.
 // Ported from interview-prep's apps/gemini-live/src/lib/page-content.ts.
-import { type Block, BlockKind } from "@/glic/glic_protocol";
+import { type Block, BlockKind } from "@gemini-live/protocol/glic-payload";
 
 enum WireType {
   VARINT = 0,

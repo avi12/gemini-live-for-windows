@@ -1,3 +1,4 @@
+import type { Picture, ScreenView } from "@gemini-live/protocol/glic-payload";
 import { z } from "@gemini-live/protocol/zod";
 
 // The boundary between the app and the glic page's bridge (bridge/glic/glic_protocol.ts). That
@@ -41,11 +42,6 @@ export const Direction = {
   USER: "user"
 } as const;
 
-export const BlockKind = {
-  HEADING: "heading",
-  PARAGRAPH: "paragraph"
-} as const;
-
 export const glicStateSchema = z.enum(GlicState);
 
 const microphoneSchema = z.object({
@@ -61,15 +57,6 @@ export const transcriptLineSchema = z.object({
   index: z.number().int()
 });
 
-// A picture for Gemini; data is base64
-const pictureSchema = z.object({
-  data: z.string(),
-  mimeType: z.string(),
-  width: z.number().int(),
-  height: z.number().int()
-});
-export type Picture = z.infer<typeof pictureSchema>;
-
 export const textAnswerSchema = z.object({
   text: z.string(),
   links: z.array(
@@ -79,20 +66,6 @@ export const textAnswerSchema = z.object({
     })
   )
 });
-
-// The text of the window on screen
-const screenViewSchema = z.object({
-  title: z.string(),
-  app: z.string(),
-  blocks: z.array(
-    z.object({
-      kind: z.enum(BlockKind),
-      text: z.string()
-    })
-  ),
-  version: z.string()
-});
-export type ScreenView = z.infer<typeof screenViewSchema>;
 
 // Payloads the page sends or answers with are `unknown` here and checked with the schemas above
 export interface GlicProtocolMap {

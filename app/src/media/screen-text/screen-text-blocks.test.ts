@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { BlockKind } from "@/google/protocols/glic.ts";
+import { BlockKind } from "@gemini-live/protocol/glic-payload";
+
 import type { OcrLine } from "@/media/ocr/ocr-geometry.ts";
 
 import { buildScreenView, MAX_HEADING_CHARS, MAX_SCREEN_TEXT_CHARS } from "./screen-text-blocks.ts";

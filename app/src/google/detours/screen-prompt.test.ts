@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { BlockKind } from "@/google/protocols/glic.ts";
+import { BlockKind } from "@gemini-live/protocol/glic-payload";
 
 import { clip, describeScreen, unescapeMarkdown, webSearchPrompt } from "./screen-prompt.ts";
 

@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 
-import { BlockKind } from "@/google/protocols/glic.ts";
-import type { ScreenView } from "@/google/protocols/glic.ts";
+import { BlockKind } from "@gemini-live/protocol/glic-payload";
+import type { ScreenView } from "@gemini-live/protocol/glic-payload";
+
 import { lineText } from "@/media/ocr/ocr-geometry.ts";
 import type { OcrLine } from "@/media/ocr/ocr-geometry.ts";
 

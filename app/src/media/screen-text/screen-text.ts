@@ -1,9 +1,9 @@
+import { BlockKind } from "@gemini-live/protocol/glic-payload";
+import type { ScreenView } from "@gemini-live/protocol/glic-payload";
 import { TextBlockKind } from "winui-svelte/automation";
 import type { WindowText } from "winui-svelte/automation";
 
 import type { Monitor, Region } from "@/contracts/monitor.ts";
-import { BlockKind } from "@/google/protocols/glic.ts";
-import type { ScreenView } from "@/google/protocols/glic.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import type { OcrLine, ReadLinesRequest } from "@/media/ocr/ocr-geometry.ts";
 import { clipToSurface, ScreenDetail } from "@/media/screen/capture-geometry.ts";

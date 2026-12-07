@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { BlockKind } from "@gemini-live/protocol/glic-payload";
 import { TextBlockKind } from "winui-svelte/automation";
 import type { WindowText } from "winui-svelte/automation";
 
 import type { Monitor } from "@/contracts/monitor.ts";
-import { BlockKind } from "@/google/protocols/glic.ts";
 import type { OcrLine } from "@/media/ocr/ocr-geometry.ts";
 import { ScreenDetail } from "@/media/screen/capture-geometry.ts";
 

@@ -1,8 +1,8 @@
+import type { Picture, ScreenView } from "@gemini-live/protocol/glic-payload";
 // The GlicBrowserHost we hand Glic's web client (ported from Chrome's own dev host): what it reports
 // about the browser, and the shared screen it serves as the focused tab. bootstrap.ts hands it over.
 import { z } from "@gemini-live/protocol/zod";
 
-import type { Picture, ScreenView } from "@/glic/glic_protocol";
 import { withMethods } from "@/shared/handover";
 
 import { FormFactor, HostCapability, PANEL_STATE, Platform, TAB_ID } from "./glic_api";

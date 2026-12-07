@@ -1,8 +1,9 @@
+import type { Picture } from "@gemini-live/protocol/glic-payload";
+
 import type { Monitor, Region } from "@/contracts/monitor.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
 import { GrabDetail, type JpegFrame, type Logger, type MediaPort, MIME_JPEG, type WebcamPort } from "./ports.ts";
-import type { Picture } from "./protocols/glic.ts";
 
 async function attempt<T>({ label, work, log }: { label: string; work: () => Promise<T>; log: Logger }) {
   try {

@@ -1,8 +1,7 @@
+import type { ScreenView } from "@gemini-live/protocol/glic-payload";
 import type { LinkInfo } from "@gemini-live/protocol/link";
 
 import type { Monitor, Region } from "@/contracts/monitor.ts";
-
-import type { ScreenView } from "./protocols/glic.ts";
 
 // What the Google engine needs from the rest of the app, as small interfaces: MEDIA, CORE and the
 // shell provide the real ones, the tests hand in fakes.

@@ -1,6 +1,7 @@
 // Every message between the glic page's bridge and the app (GlicHost), as a protocol map keyed by
 // an enum. The app's side is app/src/google/protocols/glic.ts. What the app sends is checked with
 // the schemas here before the page uses it.
+import { type Picture, pictureSchema, type ScreenView, screenViewSchema } from "@gemini-live/protocol/glic-payload";
 import { z } from "@gemini-live/protocol/zod";
 
 export enum GlicMessage {
@@ -65,14 +66,6 @@ export const mutedSchema = z.boolean();
 /** The picked microphone's id; null is Windows' default. */
 export const microphoneIdSchema = z.string().nullable();
 
-const pictureSchema = z.object({
-  data: z.string(),
-  mimeType: z.string(),
-  width: z.number().int(),
-  height: z.number().int()
-});
-/** A picture for Gemini; data is base64. */
-export type Picture = z.infer<typeof pictureSchema>;
 export const pictureReplySchema = pictureSchema.nullable();
 
 /** A link in a text answer: a search result, a cited source, a page Gemini points at. */
@@ -87,26 +80,6 @@ export interface TextAnswer {
   links: AnswerLink[];
 }
 
-/** The kinds of block in the screen's text. */
-export enum BlockKind {
-  HEADING = "heading",
-  PARAGRAPH = "paragraph"
-}
-
-const blockSchema = z.object({
-  kind: z.enum(BlockKind),
-  text: z.string()
-});
-export type Block = z.infer<typeof blockSchema>;
-
-const screenViewSchema = z.object({
-  title: z.string(),
-  app: z.string(),
-  blocks: z.array(blockSchema),
-  version: z.string()
-});
-/** The text of the window on screen. */
-export type ScreenView = z.infer<typeof screenViewSchema>;
 export const screenViewReplySchema = screenViewSchema.nullable();
 
 export interface GlicProtocolMap {
