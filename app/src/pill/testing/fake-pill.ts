@@ -74,6 +74,13 @@ export function createFakePill({
   };
 }
 
+// Plays what a port reports to whoever subscribed to it
+export function report<T>({ listeners, value }: { listeners: ReadonlySet<(value: T) => void>; value: T }) {
+  for (const listener of listeners) {
+    listener(value);
+  }
+}
+
 // Lets every pending promise and microtask run
 export async function settle() {
   await new Promise(resolve => {

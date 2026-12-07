@@ -15,6 +15,7 @@ import type { PillDeps } from "@/pill/ports.ts";
 import { createFakeEngine } from "@/pill/testing/fake-engine.ts";
 import type { FakeEngine } from "@/pill/testing/fake-engine.ts";
 import { PRIMARY, SECONDARY } from "@/pill/testing/fake-monitors.ts";
+import { subscribe } from "@/pill/testing/subscribe.ts";
 
 export const FAKE_EXTENSION_SETUP: ExtensionSetup = {
   folder: "extension-folder",
@@ -170,10 +171,11 @@ function createFakeDisplays({ world, listeners }: { world: FakeWorld; listeners:
       const survivor = all.find(candidate => candidate.deviceName === display.deviceName);
       return survivor ?? world.active;
     },
-    onChanged(listener) {
-      listeners.displays.add(listener);
-      return () => listeners.displays.delete(listener);
-    }
+    onChanged: listener =>
+      subscribe({
+        listeners: listeners.displays,
+        listener
+      })
   } satisfies PillDeps["displays"];
 }
 
@@ -205,10 +207,11 @@ function createFakeUpdates({
       return Promise.resolve(world.checkResult);
     },
     install: () => world.isInstallOk,
-    onReadyChanged(listener) {
-      listeners.updates.add(listener);
-      return () => listeners.updates.delete(listener);
-    },
+    onReadyChanged: listener =>
+      subscribe({
+        listeners: listeners.updates,
+        listener
+      }),
     watch() {
       calls.push("watch");
       return () => calls.push("unwatch");
@@ -219,14 +222,16 @@ function createFakeUpdates({
 function createFakeShell({ world, calls, listeners }: { world: FakeWorld; calls: string[]; listeners: FakeListeners }) {
   return {
     google: {
-      onSignedIn(listener) {
-        listeners.signedIn.add(listener);
-        return () => listeners.signedIn.delete(listener);
-      },
-      onExtensionLinkChanged(listener) {
-        listeners.extensionLink.add(listener);
-        return () => listeners.extensionLink.delete(listener);
-      },
+      onSignedIn: listener =>
+        subscribe({
+          listeners: listeners.signedIn,
+          listener
+        }),
+      onExtensionLinkChanged: listener =>
+        subscribe({
+          listeners: listeners.extensionLink,
+          listener
+        }),
       isExtensionLinked: () => Promise.resolve(world.isExtensionLinked),
       beginExtensionSetup({ isPageOpened }: { isPageOpened: boolean }) {
         calls.push(isPageOpened ? "beginExtensionSetup" : "beginExtensionSetup (no page)");
@@ -339,23 +344,26 @@ export function createFakeDeps({
       usersNow: () => Promise.resolve(world.cameraUsers)
     },
     chromium: {
-      onChanged(listener) {
-        listeners.chromium.add(listener);
-        return () => listeners.chromium.delete(listener);
-      }
+      onChanged: listener =>
+        subscribe({
+          listeners: listeners.chromium,
+          listener
+        })
     },
     peripherals: {
-      onChanged(listener) {
-        listeners.peripherals.add(listener);
-        return () => listeners.peripherals.delete(listener);
-      }
+      onChanged: listener =>
+        subscribe({
+          listeners: listeners.peripherals,
+          listener
+        })
     },
     screenReader: {
       isOn: () => world.isScreenReaderOn,
-      onChanged(listener) {
-        listeners.screenReader.add(listener);
-        return () => listeners.screenReader.delete(listener);
-      }
+      onChanged: listener =>
+        subscribe({
+          listeners: listeners.screenReader,
+          listener
+        })
     },
     openExternal: uri => calls.push(`open ${uri}`),
     pageTitle: () => Promise.resolve(undefined),

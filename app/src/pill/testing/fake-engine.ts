@@ -1,5 +1,6 @@
 import type { EngineKind, LiveEngine, LiveEvent, LiveEventListener } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
+import { subscribe } from "@/pill/testing/subscribe.ts";
 
 // How the next start of a fake engine ends: held until `gate` settles, then failing with `fail`
 interface FakeStartControl {
@@ -32,16 +33,16 @@ function createFakeSubscriptions({
   extensionListeners: Set<(isNeeded: boolean) => void>;
 }) {
   return {
-    onEvent(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    onExtensionNeeded(listener) {
-      extensionListeners.add(listener);
-      return () => extensionListeners.delete(listener);
-    }
+    onEvent: listener =>
+      subscribe({
+        listeners,
+        listener
+      }),
+    onExtensionNeeded: listener =>
+      subscribe({
+        listeners: extensionListeners,
+        listener
+      })
   } satisfies Pick<LiveEngine, "onEvent" | "onExtensionNeeded">;
 }
 
