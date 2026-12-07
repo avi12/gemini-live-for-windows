@@ -10,6 +10,7 @@ import { hostState } from "winui-svelte/state";
 import type { HostChannel, HostState } from "winui-svelte/state";
 
 import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
+import { reportProblem } from "@/lib/report-problem.ts";
 
 type PillChannel = HostChannel<PillAction, WindowProtocol>;
 
@@ -29,10 +30,6 @@ const live = keptAcrossSwaps({
   name: "lib/view",
   create: () => new ViewConnection()
 });
-
-function reportProblem(message: string) {
-  process.stderr.write(`pill: ${message}\n`);
-}
 
 function readConnection() {
   const { current } = live;

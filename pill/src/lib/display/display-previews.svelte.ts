@@ -7,6 +7,7 @@ import { createCaptureManager } from "@/lib/capture/capture-manager.ts";
 import type { CaptureManager } from "@/lib/capture/capture-manager.ts";
 import type { PreviewFrame, PreviewSource } from "@/lib/capture/capture-schema.ts";
 import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
+import { reportProblem } from "@/lib/report-problem.ts";
 
 type PreviewImage = ReturnType<typeof writeableBitmapOf>;
 
@@ -46,10 +47,6 @@ const kept = keptAcrossSwaps<PreviewsState>({
   })
 });
 const { images, displayIdOfCapture, frameCounts, previewState } = kept;
-
-function reportProblem(message: string) {
-  process.stderr.write(`pill: ${message}\n`);
-}
 
 function countFrame(displayId: string) {
   frameCounts.set(displayId, (frameCounts.get(displayId) ?? 0) + 1);
