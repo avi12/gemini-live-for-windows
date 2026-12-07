@@ -26,6 +26,7 @@ describe("the API key prompt", () => {
         isShown: true,
         isKeyPromptShown: true,
         isFocusable: true,
+        activeMethod: null,
         microphones: [HEADSET, DESK]
       })
     );
@@ -488,7 +489,6 @@ describe("the extension steps", () => {
   it("counts the extension as in use only while its link is there", async () => {
     const pill = await started();
     pill.world.googleWay = ConnectionMethod.EXTENSION;
-    await pill.controller.apply({ kind: PillActionKind.OPEN_CONNECTION });
     await settle();
     assert.equal(pill.controller.view()?.activeMethod, null);
 
@@ -527,13 +527,33 @@ describe("the extension steps", () => {
     }
   });
 
-  it("tags the method in use on a card the person opened, and Back leaves it", async () => {
+  it("tags the open way only once it is connected, and the tag follows the open one", async () => {
+    const pill = await started();
+    await pill.controller.apply({ kind: PillActionKind.OPEN_SIGN_IN_STEPS });
+    await settle();
+    assert.equal(pill.controller.view()?.activeMethod, null);
+
+    pill.world.googleAccount = {
+      name: "Avi Example",
+      pictureUri: null
+    };
+    assert.equal(pill.controller.view()?.activeMethod, ConnectionMethod.SIGN_IN);
+
+    await pill.controller.apply({ kind: PillActionKind.OPEN_EXTENSION_STEPS });
+    await settle();
+    assert.equal(pill.controller.view()?.activeMethod, null);
+
+    await pill.controller.apply({ kind: PillActionKind.OPEN_SIGN_IN_STEPS });
+    await settle();
+    assert.equal(pill.controller.view()?.activeMethod, ConnectionMethod.SIGN_IN);
+  });
+
+  it("lets a card the person opened be left with Back", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.OPEN_CONNECTION });
     await settle();
     const opened = pill.controller.view();
     assert.equal(opened?.canLeaveConnection, true);
-    assert.equal(opened?.activeMethod, ConnectionMethod.SIGN_IN);
 
     await pill.controller.apply({ kind: PillActionKind.CLOSE_CONNECTION });
     const left = pill.controller.view();

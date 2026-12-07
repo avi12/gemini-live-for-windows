@@ -21,35 +21,49 @@ export function displayView(monitor: Monitor) {
   };
 }
 
-// The one way Gemini Live is connected by, for the connect card to tag. A key engine with a key is it; else a
-// Google one is the Google way last chosen. Nothing is in use while a Google session is still missing
-// or a key not yet given.
-function activeMethodOf({ state, deps }: PillContext) {
-  // A key engine without a key has nothing of its own: a Google way connected meanwhile is what is in
-  // use, as soon as it is connected and not only once the person continues to it
-  if (deps.settings.engine === EngineKind.API_KEY) {
-    if (deps.settings.hasApiKey) {
-      return ConnectionMethod.API_KEY;
-    }
+// Whether a way is set up and working, not merely chosen: someone signed in; the extension's link is
+// detected and the session it brought is valid (one still missing is what asks for the extension); a key
+// is saved (only a key Gemini Live accepted is)
+function isConnected({ context, way }: { context: PillContext; way: ConnectionMethod }) {
+  const { state, deps } = context;
+  switch (way) {
+    case ConnectionMethod.SIGN_IN:
+      return state.isSignInDone || deps.settings.googleAccount !== null;
+    case ConnectionMethod.EXTENSION:
+      return state.isExtensionLinked && !state.isExtensionNeeded;
+    case ConnectionMethod.API_KEY:
+      return deps.settings.hasApiKey;
+  }
+}
 
-    // Connected, not merely chosen: someone signed in, or the extension's link is there
-    const { googleWay } = deps.settings;
-    const isSignedIn =
-      googleWay === ConnectionMethod.SIGN_IN && (state.isSignInDone || deps.settings.googleAccount !== null);
-    const isLinked = googleWay === ConnectionMethod.EXTENSION && state.isExtensionLinked;
-    return isSignedIn || isLinked ? googleWay : null;
+// The way whose steps are open on the connect card: one at a time
+function expandedWayOf(state: PillContext["state"]) {
+  if (state.isSigningIn) {
+    return ConnectionMethod.SIGN_IN;
   }
 
-  // A card the person opened still says what is in use; one opened by a missing session has nothing yet
-  const isSessionMissing = state.isExtensionNeeded && !state.isConnectionOpenedByUser;
-  if (isSessionMissing) {
-    return null;
+  if (state.extensionFolder !== null) {
+    return ConnectionMethod.EXTENSION;
   }
 
-  // The extension is in use only while its link is there; with it gone, nothing is
-  const { googleWay } = deps.settings;
-  const isLinkMissing = googleWay === ConnectionMethod.EXTENSION && !state.isExtensionLinked;
-  return isLinkMissing ? null : googleWay;
+  return state.isKeyPromptShown ? ConnectionMethod.API_KEY : null;
+}
+
+// The one way Gemini Live is in use by, for the connect card to tag. The way the person has open is the
+// one in play, and it is in use only once it is connected: opening another moves the tag away, and
+// opening it again brings it back. With none open, it is the way the engine runs on.
+function activeMethodOf(context: PillContext) {
+  const expanded = expandedWayOf(context.state);
+  const { deps } = context;
+  const way =
+    expanded ?? (deps.settings.engine === EngineKind.API_KEY ? ConnectionMethod.API_KEY : deps.settings.googleWay);
+  const isInUse =
+    way !== null &&
+    isConnected({
+      context,
+      way
+    });
+  return isInUse ? way : null;
 }
 
 // The whole pill as one snapshot for the Svelte window; nothing in it is stored twice

@@ -15,14 +15,11 @@ const CHECK_UPDATE: NonNullable<PillView["update"]> = {
   isAutoUpdateOn: true
 };
 
-// What a fake pill tags "In use": on the Google engine, the way tried first; on the key engine, the key
-// once it is given (while its prompt waits, nothing is)
-function activeMethodOf({ engine, isKeyPromptShown }: Pick<PillView, "engine" | "isKeyPromptShown">) {
-  if (engine === EngineKind.API_KEY) {
-    return isKeyPromptShown ? null : ConnectionMethod.API_KEY;
-  }
-
-  return ConnectionMethod.SIGN_IN;
+// What a fake pill tags "In use": on the key engine, the key once it is given (while its prompt is open,
+// the key way is the open one and the fake has a key); on the Google engine nothing, as no fake has
+// signed in or linked an extension
+function activeMethodOf({ engine }: Pick<PillView, "engine">) {
+  return engine === EngineKind.API_KEY ? ConnectionMethod.API_KEY : null;
 }
 
 export function expectedView(overrides: Partial<PillView> = {}) {
