@@ -32,10 +32,12 @@ export const VariantType = {
   UINT: 23
 } as const;
 
-export interface PropertyKey {
+interface PropertyKey {
   formatId: string;
   propertyId: number;
 }
+
+type NumberVariantType = typeof VariantType.UINT | typeof VariantType.UINT32;
 
 /** A GUID as the 16 bytes Windows stores: the first three groups little-endian. */
 export function guidBytes(guid: string) {
@@ -62,13 +64,7 @@ export function propertyKeyBytes({ formatId, propertyId }: PropertyKey) {
 }
 
 /** A PROPVARIANT (24 bytes on x64) that holds one 32-bit unsigned number. */
-export function numberVariantBytes({
-  type,
-  value
-}: {
-  type: typeof VariantType.UINT | typeof VariantType.UINT32;
-  value: number;
-}) {
+export function numberVariantBytes({ type, value }: { type: NumberVariantType; value: number }) {
   const bytes = Buffer.alloc(PROPVARIANT_BYTES);
   bytes.writeUInt16LE(type, 0);
   bytes.writeUInt32LE(value, PROPVARIANT_VALUE_OFFSET);
@@ -159,15 +155,7 @@ function storeHandle(store: ReturnType<typeof DynComUnsafe.adoptOwnedComPointer>
   const methods = storeMethods();
 
   return {
-    setNumber({
-      key,
-      type,
-      value
-    }: {
-      key: PropertyKey;
-      type: typeof VariantType.UINT | typeof VariantType.UINT32;
-      value: number;
-    }) {
+    setNumber({ key, type, value }: { key: PropertyKey; type: NumberVariantType; value: number }) {
       withBytes({
         bytes: propertyKeyBytes(key),
         use: keyMemory =>

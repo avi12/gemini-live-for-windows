@@ -18,7 +18,7 @@ export interface ThreadMessage {
 }
 
 /** True when the hook handled the message, which is then not dispatched further. */
-export type MessageHook = (message: ThreadMessage) => boolean;
+type MessageHook = (message: ThreadMessage) => boolean;
 
 /** Adds a hook; the returned function takes it away again. */
 export type MessageHookSource = (hook: MessageHook) => () => void;

@@ -2,7 +2,7 @@ import { z } from "@gemini-live/protocol/zod";
 
 import { KeyTrigger } from "@/core/instance/key-trigger.ts";
 
-export const KEY_SCHEME = "geminilive-key";
+const KEY_SCHEME = "geminilive-key";
 export const RECOVERED_ARGUMENT = "--recovered";
 const STATE_PARAMETER = "state";
 
@@ -16,7 +16,6 @@ export const ActivationKind = {
   // The app started itself again after its window died: it only comes back up, like a sign-in start
   RECOVERED: "recovered"
 } as const;
-export type ActivationKind = (typeof ActivationKind)[keyof typeof ActivationKind];
 
 export type Activation =
   | { kind: typeof ActivationKind.LAUNCH }

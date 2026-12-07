@@ -7,10 +7,9 @@ import { KeyTrigger } from "@/core/instance/key-trigger.ts";
 // The link between the UI worker (which hears the Copilot key's fast path) and the main thread (which
 // owns the conversation). The same message also carries a trigger the main thread read itself from an
 // argument: a cold start, or a second process forwarded by the single-instance pipe.
-export const EntryMessage = {
+const EntryMessage = {
   KEY_TRIGGER: "entry/key-trigger"
 } as const;
-export type EntryMessage = (typeof EntryMessage)[keyof typeof EntryMessage];
 
 export const KeySource = {
   FAST_PATH: "fast-path",
@@ -25,7 +24,7 @@ export const keyTriggerSchema = z.object({
 });
 export type KeyTriggerPayload = z.infer<typeof keyTriggerSchema>;
 
-export interface EntryProtocolMap {
+interface EntryProtocolMap {
   [EntryMessage.KEY_TRIGGER](data: KeyTriggerPayload): void;
 }
 
