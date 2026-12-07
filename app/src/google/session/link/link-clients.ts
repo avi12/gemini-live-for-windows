@@ -10,10 +10,10 @@ import {
 import { WebSocket } from "ws";
 
 import type { Logger } from "@/google/ports.ts";
+import { authCookies, hasSession } from "@/google/session/cookies.ts";
 import { createFrameTransport } from "@/google/web-host/transports.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
-import { authCookies, hasSession } from "./cookies.ts";
 import type { createExtensionClaims } from "./extension-claims.ts";
 
 type Client = Messenger<LinkProtocolMap>;

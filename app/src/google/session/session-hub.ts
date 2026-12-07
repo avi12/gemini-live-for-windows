@@ -2,7 +2,7 @@ import type { BrowserCookie } from "@gemini-live/protocol/link";
 
 import { createEmitter } from "@/lib/emitter.ts";
 
-import type { SessionSource } from "./session-link.ts";
+import type { SessionSource } from "./link/session-link.ts";
 
 // Combines the companion browser extension's session link with in-app WebView2 sign-in behind one
 // SessionSource, so glic and Home receive cookies identically from either source.

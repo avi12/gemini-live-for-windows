@@ -2,7 +2,7 @@ import { LiveStatus } from "@/contracts/live-engine.ts";
 import type { Logger } from "@/google/ports.ts";
 import type { GlicProtocolMap } from "@/google/protocols/glic.ts";
 import { hasSession, type SessionStore } from "@/google/session/cookies.ts";
-import type { SessionSource } from "@/google/session/session-link.ts";
+import type { SessionSource } from "@/google/session/link/session-link.ts";
 import { decideHiddenPagePermission, isGoogleNavigation } from "@/google/web-host/guards/policies.ts";
 import { createWebHost, RecoveryFailure } from "@/google/web-host/web-host.ts";
 import type { WebViewCore, WebViewFactory } from "@/google/web-host/web-view-port.ts";

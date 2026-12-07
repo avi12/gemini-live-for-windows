@@ -13,7 +13,7 @@ import {
   GlicState as PageState,
   transcriptLineSchema
 } from "@/google/protocols/glic.ts";
-import type { SessionSource } from "@/google/session/session-link.ts";
+import type { SessionSource } from "@/google/session/link/session-link.ts";
 import type { SharedView } from "@/google/shared-view.ts";
 import type { createEmitter } from "@/lib/emitter.ts";
 

@@ -4,8 +4,7 @@ import { z } from "@gemini-live/protocol/zod";
 import { CookieSameSite, getCookies } from "winui-svelte/messaging/web-view2";
 
 import type { Logger } from "@/google/ports.ts";
-
-import { googleAuthCookies, NO_RESTRICTION, SameSite } from "./cookies.ts";
+import { googleAuthCookies, NO_RESTRICTION, SameSite } from "@/google/session/cookies.ts";
 
 const SAME_SITE_TO_EXTENSION = {
   [CookieSameSite.NONE]: NO_RESTRICTION,

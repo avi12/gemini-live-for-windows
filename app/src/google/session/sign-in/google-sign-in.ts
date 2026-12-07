@@ -7,10 +7,10 @@ import type { AppWindow } from "winui-svelte/window";
 import { bringWindowToFront } from "winui-svelte/window/foreground";
 
 import type { Logger } from "@/google/ports.ts";
+import { hasSession } from "@/google/session/cookies.ts";
 import { startGoogleWebView } from "@/google/web-host/start-web-view.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
-import { hasSession } from "./cookies.ts";
 import { parseAccountButton, READ_ACCOUNT_SCRIPT } from "./read-account.ts";
 import { readGoogleCookies } from "./web-view-cookies.ts";
 

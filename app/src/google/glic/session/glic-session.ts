@@ -5,7 +5,7 @@ import { type GlicState, keepSession } from "@/google/glic/glic-state.ts";
 import { GLIC_URL, type GlicWebHost } from "@/google/glic/glic-web-host.ts";
 import type { Logger } from "@/google/ports.ts";
 import { fingerprint, hasSession, sessionIdentity, type SessionStore } from "@/google/session/cookies.ts";
-import type { SessionSource } from "@/google/session/session-link.ts";
+import type { SessionSource } from "@/google/session/link/session-link.ts";
 import type { createEmitter } from "@/lib/emitter.ts";
 
 import { createSessionWaiter } from "./glic-session-wait.ts";

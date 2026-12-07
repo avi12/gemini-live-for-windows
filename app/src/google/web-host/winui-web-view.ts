@@ -7,7 +7,7 @@ import type { AppWindow } from "winui-svelte/window";
 import { log as debugLog } from "@/core/log/log.ts";
 import type { Logger } from "@/google/ports.ts";
 import { SameSite, sameSiteOf } from "@/google/session/cookies.ts";
-import { readGoogleCookies } from "@/google/session/web-view-cookies.ts";
+import { readGoogleCookies } from "@/google/session/sign-in/web-view-cookies.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
 import { startGoogleWebView } from "./start-web-view.ts";

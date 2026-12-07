@@ -5,10 +5,11 @@ import { isGoogleCookie } from "@gemini-live/protocol/google-session";
 import type { BrowserCookie } from "@gemini-live/protocol/link";
 import { CookieSameSite } from "winui-svelte/messaging/web-view2";
 
-import { googleAuthCookies } from "./cookies.ts";
+import { googleAuthCookies } from "@/google/session/cookies.ts";
+import type { SessionSource } from "@/google/session/link/session-link.ts";
+import { createSessionHub } from "@/google/session/session-hub.ts";
+
 import { isSignInCompleteUri, signInCompleteUriSchema } from "./google-sign-in.ts";
-import { createSessionHub } from "./session-hub.ts";
-import type { SessionSource } from "./session-link.ts";
 import { parseWebViewCookies } from "./web-view-cookies.ts";
 
 // A raw WebView2 cookie; overrides may be deliberately malformed

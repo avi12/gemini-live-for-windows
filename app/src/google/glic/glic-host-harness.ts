@@ -2,7 +2,7 @@ import type { BrowserCookie } from "@gemini-live/protocol/link";
 
 import type { MediaPort } from "@/google/ports.ts";
 import type { SessionStore } from "@/google/session/cookies.ts";
-import type { SessionSource } from "@/google/session/session-link.ts";
+import type { SessionSource } from "@/google/session/link/session-link.ts";
 import { createSharedView } from "@/google/shared-view.ts";
 import { createFakeWebViewFactory, type FakeWebView } from "@/google/web-host/fake-web-view.ts";
 

@@ -1,6 +1,6 @@
 import type { Logger } from "@/google/ports.ts";
 import { fingerprint, hasSession, type SessionStore } from "@/google/session/cookies.ts";
-import type { SessionSource } from "@/google/session/session-link.ts";
+import type { SessionSource } from "@/google/session/link/session-link.ts";
 import { createDeferred, type createEmitter } from "@/lib/emitter.ts";
 import { errorMessage, toError } from "@/lib/error-message.ts";
 
