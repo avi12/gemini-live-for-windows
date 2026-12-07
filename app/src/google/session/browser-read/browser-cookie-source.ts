@@ -1,4 +1,4 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -6,8 +6,9 @@ import type { BrowserCookie } from "@gemini-live/protocol/link";
 import { z } from "@gemini-live/protocol/zod";
 
 import { appDataFolders } from "@/core/link/signed-in-browser.ts";
-import { authCookies, hasSession } from "@/google/session/cookies.ts";
+import { googleAuthCookies, hasSession, NO_RESTRICTION, SameSite } from "@/google/session/cookies.ts";
 import { errorCode } from "@/lib/error-guards.ts";
+import { noop } from "@/lib/noop.ts";
 
 import type { ChosenBrowserProfile } from "./browser-choice.ts";
 import { openDebugSession } from "./debug-session.ts";
@@ -15,6 +16,23 @@ import { copyProfileForReading } from "./profile-copy.ts";
 
 const TEMP_PREFIX = "gemini-live-cookie-read-";
 const NO_COOKIES: readonly BrowserCookie[] = [];
+// A browser just ended can hold its files for a moment
+const REMOVE_RETRIES = 5;
+
+// CDP's own spelling of SameSite, and the browser-extension API's one that cookies.ts's sameSiteOf
+// expects; this is the one place that bridges them
+const CdpSameSite = {
+  STRICT: "Strict",
+  LAX: "Lax",
+  NONE: "None"
+} as const;
+type CdpSameSite = (typeof CdpSameSite)[keyof typeof CdpSameSite];
+
+const SAME_SITE_TO_EXTENSION = {
+  [CdpSameSite.NONE]: NO_RESTRICTION,
+  [CdpSameSite.STRICT]: SameSite.STRICT,
+  [CdpSameSite.LAX]: SameSite.LAX
+} as const satisfies Record<CdpSameSite, string>;
 
 // Chromium's Storage.getCookies shape; only what the app's own BrowserCookie needs. Parsed rather
 // than cast: it comes off the wire from the browser's own DevTools protocol, over send()'s own
@@ -26,27 +44,12 @@ const cdpCookieSchema = z.object({
   path: z.string(),
   secure: z.boolean(),
   httpOnly: z.boolean(),
-  sameSite: z.enum(["Strict", "Lax", "None"]).optional(),
+  sameSite: z.enum(CdpSameSite).optional(),
   expires: z.number()
 });
 type CdpCookie = z.infer<typeof cdpCookieSchema>;
 
 const getCookiesResultSchema = z.object({ cookies: z.array(cdpCookieSchema) });
-
-// CDP's own spelling of SameSite; cookies.ts's sameSiteOf expects the browser-extension API's
-// spelling, so this is the one place that bridges them
-function toExtensionSameSite(value: CdpCookie["sameSite"]) {
-  switch (value) {
-    case "None":
-      return "no_restriction";
-    case "Strict":
-      return "strict";
-    case "Lax":
-      return "lax";
-    default:
-      return undefined;
-  }
-}
 
 function toBrowserCookie(cookie: CdpCookie) {
   return {
@@ -56,7 +59,7 @@ function toBrowserCookie(cookie: CdpCookie) {
     path: cookie.path,
     secure: cookie.secure,
     httpOnly: cookie.httpOnly,
-    sameSite: toExtensionSameSite(cookie.sameSite),
+    sameSite: cookie.sameSite && SAME_SITE_TO_EXTENSION[cookie.sameSite],
     expirationDate: cookie.expires > 0 ? cookie.expires : null
   } satisfies BrowserCookie;
 }
@@ -82,29 +85,37 @@ async function readOneProfile({
   profileDirectory: string;
 }) {
   const targetDataDir = await mkdtemp(path.join(tmpdir(), TEMP_PREFIX));
-  await copyProfileForReading({
-    sourceDataDir,
-    profileFolder: profileDirectory,
-    targetDataDir
-  });
-
-  const session = await openDebugSession({
-    executable,
-    userDataDir: targetDataDir,
-    profileDirectory,
-    cleanupDir: targetDataDir
-  });
+  // The copy holds the account's details, so it goes even when copying or launching fails
   try {
-    const response = await session.cdp.send("Storage.getCookies", getCookiesResultSchema);
-    if (process.env["GEMINI_LIVE_COOKIE_DEBUG"]) {
-      console.log(`  [debug] ${profileDirectory}: ${response.cookies.length} total cookies, domains:`, [
-        ...new Set(response.cookies.map(cookie => cookie.domain))
-      ]);
-    }
+    await copyProfileForReading({
+      sourceDataDir,
+      profileFolder: profileDirectory,
+      targetDataDir
+    });
 
-    return authCookies(response.cookies.map(toBrowserCookie));
+    const session = await openDebugSession({
+      executable,
+      userDataDir: targetDataDir,
+      profileDirectory
+    });
+    try {
+      const response = await session.cdp.send("Storage.getCookies", getCookiesResultSchema);
+      if (process.env["GEMINI_LIVE_COOKIE_DEBUG"]) {
+        console.log(`  [debug] ${profileDirectory}: ${response.cookies.length} total cookies, domains:`, [
+          ...new Set(response.cookies.map(cookie => cookie.domain))
+        ]);
+      }
+
+      return googleAuthCookies(response.cookies.map(toBrowserCookie));
+    } finally {
+      await session.close();
+    }
   } finally {
-    await session.close();
+    await rm(targetDataDir, {
+      recursive: true,
+      force: true,
+      maxRetries: REMOVE_RETRIES
+    }).catch(noop);
   }
 }
 

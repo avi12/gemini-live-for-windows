@@ -103,5 +103,3 @@ export function connectCdp(webSocketUrl: string) {
     });
   });
 }
-
-export type CdpClient = Awaited<ReturnType<typeof connectCdp>>;

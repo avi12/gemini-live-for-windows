@@ -1,9 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { rm } from "node:fs/promises";
 import { createServer } from "node:net";
 
+import { z } from "@gemini-live/protocol/zod";
+
+import { delay } from "@/google/web-host/timeout.ts";
+
 import { connectCdp } from "./cdp-client.ts";
-import type { CdpClient } from "./cdp-client.ts";
 
 const READY_TIMEOUT_MS = 15_000;
 const READY_POLL_MS = 150;
@@ -29,13 +31,7 @@ function freePort() {
   });
 }
 
-interface VersionResponse {
-  webSocketDebuggerUrl?: string;
-}
-
-function isVersionResponse(value: unknown): value is VersionResponse {
-  return typeof value === "object" && value !== null;
-}
+const versionResponseSchema = z.object({ webSocketDebuggerUrl: z.string() });
 
 async function readWebSocketUrl(port: number) {
   const response = await fetch(`http://127.0.0.1:${port}/json/version`);
@@ -43,17 +39,12 @@ async function readWebSocketUrl(port: number) {
     throw new Error(`the browser's debug endpoint answered ${response.status}`);
   }
 
-  const parsed: unknown = await response.json();
-  if (!isVersionResponse(parsed)) {
-    throw new Error("the browser's debug endpoint answered in an unexpected shape");
-  }
-
-  const { webSocketDebuggerUrl } = parsed;
-  if (webSocketDebuggerUrl === undefined) {
+  const parsed = versionResponseSchema.safeParse(await response.json());
+  if (!parsed.success) {
     throw new Error("the browser's debug endpoint has no websocket URL yet");
   }
 
-  return webSocketDebuggerUrl;
+  return parsed.data.webSocketDebuggerUrl;
 }
 
 // Polls until the debug endpoint answers, or the child exits first (a bad profile copy, a crash)
@@ -72,32 +63,24 @@ async function waitForWebSocketUrl({ child, port }: { child: ChildProcess; port:
     try {
       return await readWebSocketUrl(port);
     } catch {
-      await new Promise(resolve => setTimeout(resolve, READY_POLL_MS));
+      await delay(READY_POLL_MS);
     }
   }
 
   throw new Error("the browser's debug port never answered");
 }
 
-export interface DebugSession {
-  cdp: CdpClient;
-  close(): Promise<void>;
-}
-
 // Launches one browser executable headlessly on a throwaway profile copy, with its own debug
-// port, and hands back a CDP client once it answers. `close()` ends the process and the profile
-// copy; it never touches the user's own running browser.
+// port, and hands back a CDP client once it answers. `close()` ends that process; it never touches
+// the user's own running browser.
 export async function openDebugSession({
   executable,
   userDataDir,
-  profileDirectory,
-  cleanupDir
+  profileDirectory
 }: {
   executable: string;
   userDataDir: string;
   profileDirectory: string;
-  // The directory to remove on close, once the child has exited; undefined skips cleanup
-  cleanupDir?: string;
 }) {
   const port = await freePort();
   const child = spawn(
@@ -119,33 +102,33 @@ export async function openDebugSession({
     }
   );
 
-  let webSocketUrl: string;
+  let cdp: Awaited<ReturnType<typeof connectCdp>>;
   try {
-    webSocketUrl = await waitForWebSocketUrl({
-      child,
-      port
-    });
+    cdp = await connectCdp(
+      await waitForWebSocketUrl({
+        child,
+        port
+      })
+    );
   } catch (error) {
     child.kill();
     throw error;
   }
 
-  const cdp = await connectCdp(webSocketUrl);
-
   return {
     cdp,
     async close() {
       cdp.close();
+
+      // One that already ended never says so again
+      const hasExited = child.exitCode !== null || child.signalCode !== null;
+      if (hasExited) {
+        return;
+      }
+
       const exited = new Promise<void>(resolve => child.once("exit", () => resolve()));
       child.kill();
       await exited;
-
-      if (cleanupDir !== undefined) {
-        await rm(cleanupDir, {
-          recursive: true,
-          force: true
-        });
-      }
     }
   };
 }

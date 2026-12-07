@@ -1,6 +1,7 @@
 import fileSystem from "node:fs/promises";
 import path from "node:path";
 
+import { delay } from "@/google/web-host/timeout.ts";
 import { errorCode } from "@/lib/error-guards.ts";
 
 const LOCAL_STATE_FILE = "Local State";
@@ -17,10 +18,6 @@ const PROFILE_FILES = [
 
 const COPY_ATTEMPTS = 5;
 const RETRY_DELAY_MS = 200;
-
-function sleep(delayMs: number) {
-  return new Promise(resolve => setTimeout(resolve, delayMs));
-}
 
 // The browser can keep its own cookie file open with a lock plain copy would trip; CopyFile-style
 // copies ordinarily still succeed against that (SQLite keeps its handle share-readable), so a
@@ -41,7 +38,7 @@ async function copyIfPresent({ from, to }: { from: string; to: string }) {
         throw error;
       }
 
-      await sleep(RETRY_DELAY_MS);
+      await delay(RETRY_DELAY_MS);
     }
   }
 }
