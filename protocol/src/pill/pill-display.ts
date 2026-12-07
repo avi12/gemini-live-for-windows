@@ -19,15 +19,17 @@ export const regionSchema = z.object({
   height: z.number().int().positive()
 });
 
-// The work edges are where the taskbar leaves the display free: they move when the taskbar comes back
-// after a graphics driver reset, and the pill docks again on that change
-export const displaySchema = regionSchema.extend({
-  id: z.string(),
+// A display the pill can dock on, however it is named. The work edges are where the taskbar leaves it
+// free: they move when the taskbar comes back after a graphics driver reset, and the pill docks again on
+// that change
+export const dockableDisplaySchema = regionSchema.extend({
   index: z.number().int().positive(),
   isPrimary: z.boolean(),
   workRight: z.number().int(),
   workBottom: z.number().int(),
   refreshRateHertz: refreshRateSchema
 });
+
+export const displaySchema = dockableDisplaySchema.extend({ id: z.string() });
 
 export type PillDisplay = z.infer<typeof displaySchema>;

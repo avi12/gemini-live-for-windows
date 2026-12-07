@@ -7,6 +7,7 @@ import { z } from "./zod.ts";
 // inferred types and validate with the schemas. Importers read all of it through this entry.
 export {
   DEFAULT_REFRESH_RATE_HERTZ,
+  dockableDisplaySchema,
   knownRefreshRate,
   type PillDisplay,
   refreshRateSchema,

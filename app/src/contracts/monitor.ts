@@ -1,16 +1,9 @@
-import { refreshRateSchema, regionSchema } from "@gemini-live/protocol/view";
+import { dockableDisplaySchema, type regionSchema } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
 
-// One physical display, in physical pixels (the process is per-monitor DPI aware). The work edges
-// are where the taskbar leaves the area free, where the pill docks. Mirrors MonitorInfo.cs.
-export const monitorSchema = regionSchema.extend({
-  deviceName: z.string(),
-  index: z.number().int().positive(),
-  isPrimary: z.boolean(),
-  workRight: z.number().int(),
-  workBottom: z.number().int(),
-  refreshRateHertz: refreshRateSchema
-});
+// One physical display, in physical pixels (the process is per-monitor DPI aware), under the name
+// Windows gives it
+export const monitorSchema = dockableDisplaySchema.extend({ deviceName: z.string() });
 
 export type Monitor = z.infer<typeof monitorSchema>;
 
