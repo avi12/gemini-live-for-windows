@@ -32,8 +32,8 @@
     {
       glyph: Glyph.EXTENSION,
       method: ConnectionMethod.EXTENSION,
-      name: "Sideload the extension in a Chromium browser",
-      detail: "Uses the account signed in to Chrome, Edge, etc.",
+      name: "Sideload the extension",
+      detail: "Uses a Chromium browser's signed-in account.",
       helpText: "Shows how to add the companion extension to a Chromium browser",
       action: {
         kind: PillActionKind.OPEN_EXTENSION_STEPS
