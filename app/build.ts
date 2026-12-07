@@ -40,6 +40,4 @@ const litertSource = path.join(
 );
 const litertTarget = path.join(import.meta.dirname, "dist", LITERT_FOLDER);
 await mkdir(litertTarget, { recursive: true });
-for (const file of LITERT_FILES) {
-  await copyFile(path.join(litertSource, file), path.join(litertTarget, file));
-}
+await Promise.all(LITERT_FILES.map(file => copyFile(path.join(litertSource, file), path.join(litertTarget, file))));

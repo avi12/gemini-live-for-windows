@@ -22,7 +22,6 @@ function nodeResolvePlugin(root: string) {
   };
 }
 
-// `entries` maps each output file's name to its source file, relative to the package's src folder
 function existingPlugins(config: object) {
   if (!("plugins" in config)) {
     return [];
@@ -31,6 +30,7 @@ function existingPlugins(config: object) {
   return Array.isArray(config.plugins) ? config.plugins : [];
 }
 
+// `entries` maps each output file's name to its source file, relative to the package's src folder
 export async function buildWinuiApp<Config extends object>({
   root,
   entries,
@@ -60,9 +60,7 @@ export async function buildWinuiApp<Config extends object>({
     }
   });
 
-  for (const font of FONT_FILES) {
-    await copyFile(path.join(FONT_DIRECTORY, font), path.join(outDirectory, font));
-  }
+  await Promise.all(FONT_FILES.map(font => copyFile(path.join(FONT_DIRECTORY, font), path.join(outDirectory, font))));
 
   process.stdout.write(`${[...files, ...FONT_FILES].join("\n")}\n`);
 }
