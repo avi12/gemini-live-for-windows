@@ -6,8 +6,7 @@
 //   interface GlicProtocolMap { [GlicMessage.CAPTURE](): Frame | null }
 //
 // and both ends call sendMessage(type, data) / onMessage(type, handler) as with the library. The
-// signatures use the library's own public types. The app's side is Messenger in
-// src/GeminiLive/Messaging.cs, speaking the same envelopes.
+// signatures use the library's own public types.
 
 import { z } from "@gemini-live/protocol/zod";
 import { createGuard, isError } from "@gemini-live/protocol/zod-guard";
@@ -54,7 +53,7 @@ interface MessagingConfig {
   timeoutMs: number;
 }
 
-// The two envelopes, shared with Messenger.cs: a request, and the reply to one
+// The two envelopes: a request, and the reply to one
 const isRequest = createGuard(
   z.looseObject({
     id: z.number(),
@@ -159,15 +158,22 @@ export function defineMessaging<TProtocolMap extends ProtocolMap>(transport: Tra
     const id = nextId++;
     return new Promise((resolve, reject) => {
       // The reply's value is the other end's word, unchecked, as in the library.
-      pending.set(id, {
-        resolve,
-        reject
-      });
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         if (pending.delete(id)) {
           reject(new Error(`No reply to "${String(type)}" in ${config.timeoutMs} ms`));
         }
       }, config.timeoutMs);
+      // An answered request drops its timer, which would otherwise hold memory (and a process) open
+      pending.set(id, {
+        resolve(res) {
+          clearTimeout(timer);
+          resolve(res);
+        },
+        reject(error) {
+          clearTimeout(timer);
+          reject(error);
+        }
+      });
       transport.post({
         id,
         type,
