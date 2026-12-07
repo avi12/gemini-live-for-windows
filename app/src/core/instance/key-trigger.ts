@@ -11,7 +11,9 @@ export const KeyTrigger = {
 } as const;
 export type KeyTrigger = (typeof KeyTrigger)[keyof typeof KeyTrigger];
 
-const isKeyTrigger = createGuard(z.enum(KeyTrigger));
+export const keyTriggerSchema = z.enum(KeyTrigger);
+
+const isKeyTrigger = createGuard(keyTriggerSchema);
 
 export function parseKeyTrigger(text: string) {
   return isKeyTrigger(text) ? text : undefined;

@@ -7,9 +7,9 @@ import { createGuard } from "@gemini-live/protocol/zod-guard";
 import { noop } from "@/lib/noop.ts";
 import { socketTransport } from "@/lib/transport/socket-transport.ts";
 
-import { ActivationMessage, keyTriggerSchema } from "./activation-protocol.ts";
+import { ActivationMessage } from "./activation-protocol.ts";
 import type { ActivationProtocolMap } from "./activation-protocol.ts";
-import { KeyTrigger } from "./key-trigger.ts";
+import { KeyTrigger, keyTriggerSchema } from "./key-trigger.ts";
 
 const ACTIVATE_PIPE = String.raw`\\.\pipe\GeminiLive.Activate`;
 const CONNECT_TIMEOUT_MS = 150;
