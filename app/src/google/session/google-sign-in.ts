@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises";
+
 import type { BrowserCookie } from "@gemini-live/protocol/link";
 import type { GoogleAccount } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
@@ -10,7 +12,7 @@ import { chromiumArguments } from "@/google/web-host/winui-web-view.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
 import { hasSession } from "./cookies.ts";
-import { ACCOUNT_LIST_URL, parseAccountList } from "./read-account.ts";
+import { parseAccountButton, READ_ACCOUNT_SCRIPT } from "./read-account.ts";
 import { readGoogleCookies } from "./web-view-cookies.ts";
 
 const SIGN_IN_URL = "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fgemini.google.com%2Fglic";
@@ -20,15 +22,11 @@ const SIGN_IN_HEIGHT = 760;
 const GEMINI_HOST = "gemini.google.com";
 
 const HTTPS_PROTOCOL = "https:";
-const ACCOUNT_WAIT_MILLISECONDS = 6000;
-// How much of the account list's text is logged, to tell its format: enough for its first tag
-const LOGGED_TEXT_LENGTH = 16;
+const ACCOUNT_WAIT_MILLISECONDS = 8000;
+const ACCOUNT_POLL_MILLISECONDS = 400;
 
 // What reading the account needs of the sign-in window's page
 interface SignInPage {
-  readonly source: string;
-  navigate(url: string): void;
-  onNavigationCompleted(handler: () => void): unknown;
   executeScriptAsync(code: string): Promise<string>;
 }
 
@@ -47,40 +45,25 @@ export function isSignInCompleteUri(uri: string): uri is SignInCompleteUri {
   return signInCompleteUriSchema.safeParse(uri).success;
 }
 
-// The window's page loads Google's list of signed-in accounts and reads its text. Google answering slowly
-// or not at all gives null after the wait, so the sign-in itself never hangs on it.
+// The Gemini page the window landed on draws an account button once it has loaded: asked until it is
+// there. A page that never shows one gives null after the wait, so the sign-in itself never hangs on it.
 async function readAccount({ core, log }: { core: SignInPage; log: Logger }) {
-  const { promise, resolve } = Promise.withResolvers<GoogleAccount | null>();
-  const timer = setTimeout(() => {
-    log.write("google sign-in: the account list did not load in time");
-    resolve(null);
-  }, ACCOUNT_WAIT_MILLISECONDS);
-  core.onNavigationCompleted(() => {
-    const isList = core.source.startsWith(ACCOUNT_LIST_URL);
-    if (!isList) {
-      return;
+  const deadline = Date.now() + ACCOUNT_WAIT_MILLISECONDS;
+  while (Date.now() < deadline) {
+    try {
+      const account = parseAccountButton(JSON.parse(await core.executeScriptAsync(READ_ACCOUNT_SCRIPT)));
+      if (account) {
+        return account;
+      }
+    } catch (error) {
+      log.write(`google sign-in: reading the account failed: ${errorMessage(error)}`);
     }
 
-    core
-      .executeScriptAsync("document.body.innerText")
-      .then(result => {
-        const text = String(JSON.parse(result));
-        const account = parseAccountList(text);
-        // Only its shape is logged: the text holds a name and an address
-        log.write(
-          `google sign-in: the account list is ${text.length} characters, ${account ? "with" : "without"} an account, starting ${JSON.stringify(text.slice(0, LOGGED_TEXT_LENGTH))}`
-        );
-        resolve(account);
-      })
-      .catch(error => {
-        log.write(`google sign-in: reading the account list failed: ${errorMessage(error)}`);
-        resolve(null);
-      });
-  });
-  core.navigate(ACCOUNT_LIST_URL);
-  const account = await promise;
-  clearTimeout(timer);
-  return account;
+    await setTimeout(ACCOUNT_POLL_MILLISECONDS);
+  }
+
+  log.write("google sign-in: the page showed no account button");
+  return null;
 }
 
 async function loadWindowBindings() {
