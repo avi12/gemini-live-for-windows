@@ -88,10 +88,15 @@ export function isCurrent({ context, engine }: { context: PillContext; engine: L
   return context.state.conversation === engine;
 }
 
-// The sign-in step has someone signed in to continue with: who just finished signing in, or who the app
-// remembers from before. The one answer the step, its view and the session's arrival all read.
-export function isSignInDone({ state, deps }: PillContext) {
-  return state.isSigningIn && (state.isSignInDone || deps.settings.googleAccount !== null);
+// Someone is signed in: who just finished signing in, or who the app remembers from before
+export function hasSignedIn({ state, deps }: PillContext) {
+  return state.isSignInDone || deps.settings.googleAccount !== null;
+}
+
+// The sign-in step has someone signed in to continue with. The one answer the step, its view and the
+// session's arrival all read.
+export function isSignInDone(context: PillContext) {
+  return context.state.isSigningIn && hasSignedIn(context);
 }
 
 // Slow work carries on after the action is answered; a failure is logged, never unhandled

@@ -2,7 +2,7 @@ import { ConnectionMethod, EngineKind } from "@gemini-live/protocol/view";
 
 import type { Monitor } from "@/contracts/monitor.ts";
 import type { PillContext } from "@/pill/context.ts";
-import { isSignInDone } from "@/pill/context.ts";
+import { hasSignedIn, isSignInDone } from "@/pill/context.ts";
 import { describeUpdate } from "@/pill/menus/update-menu.ts";
 
 // A display as the pill's view carries it
@@ -28,7 +28,7 @@ function isConnected({ context, way }: { context: PillContext; way: ConnectionMe
   const { state, deps } = context;
   switch (way) {
     case ConnectionMethod.SIGN_IN:
-      return state.isSignInDone || deps.settings.googleAccount !== null;
+      return hasSignedIn(context);
     case ConnectionMethod.EXTENSION:
       return state.isExtensionLinked && !state.isExtensionNeeded;
     case ConnectionMethod.API_KEY:
