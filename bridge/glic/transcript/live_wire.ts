@@ -47,38 +47,18 @@ enum ContentField {
   OUTPUT_TRANSCRIPTION = 5
 }
 
-/** The first string anywhere in a nested array, depth first. */
-function firstString(value: unknown) {
-  const pending: unknown[] = [value];
-  while (pending.length > 0) {
-    const current = pending.pop();
-    if (typeof current === "string") {
-      return current;
-    }
+/** Every string anywhere in a nested array, depth first. */
+function nestedStrings(value: unknown) {
+  return [value].flat(Infinity).filter(item => typeof item === "string");
+}
 
-    if (Array.isArray(current)) {
-      pending.push(...[...current].reverse());
-    }
-  }
-  return null;
+function firstString(value: unknown) {
+  return nestedStrings(value)[0] ?? null;
 }
 
 /** Whether any string in a nested array names a tool. */
 function namesTool(value: unknown) {
-  const pending: unknown[] = [value];
-  while (pending.length > 0) {
-    const current = pending.pop();
-    const isToolName = typeof current === "string" && TOOL_NAME.test(current);
-    if (isToolName) {
-      return true;
-    }
-
-    if (Array.isArray(current)) {
-      pending.push(...current);
-    }
-  }
-
-  return false;
+  return nestedStrings(value).some(text => TOOL_NAME.test(text));
 }
 
 /**
