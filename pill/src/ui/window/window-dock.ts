@@ -26,6 +26,7 @@ export function dockPillWindow(handle: WindowHandle | undefined) {
     });
   }
 
+  fillDisplayHeight(handle);
   handle.dock({
     anchor: WindowAnchor.bottomRight,
     inset: DOCK_INSET,
@@ -33,6 +34,22 @@ export function dockPillWindow(handle: WindowHandle | undefined) {
   });
   handle.presenter.isAlwaysOnTop = true;
   return true;
+}
+
+// As tall as the display's work area, whatever the card holds, with the card at the bottom. A window
+// that followed the card moved at once while WinUI drew the content a frame later, so the pill shook
+// as a step opened or closed. Only the part that shows is clipped (see clipToShownPart).
+function fillDisplayHeight({ appWindow }: WindowHandle) {
+  const display =
+    view.displays.find(({ id }) => id === view.pillDisplay) ?? view.displays.find(({ isPrimary }) => isPrimary);
+  if (!display) {
+    return;
+  }
+
+  appWindow.resize({
+    width: appWindow.size.width,
+    height: display.workBottom - display.y - DOCK_INSET * 2
+  });
 }
 
 /**
