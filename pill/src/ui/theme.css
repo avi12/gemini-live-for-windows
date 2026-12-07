@@ -108,6 +108,13 @@ text-block {
   font-family: "Material Symbols Rounded";
 }
 
+/* A path drawn where a chip's icon goes */
+.live-chip-path-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--live-text);
+}
+
 .live-glyph-round {
   color: var(--live-text);
 }

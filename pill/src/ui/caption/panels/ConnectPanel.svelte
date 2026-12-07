@@ -1,13 +1,14 @@
 <script lang="ts">
   import { sendAction, view } from "@/lib/view.svelte.ts";
   import { ConnectionMethod, EngineKind, PillActionKind } from "@gemini-live/protocol/view";
-  import { Glyph } from "@/ui/glyph/glyphs.ts";
+  import { Glyph, GlyphPath } from "@/ui/glyph/glyphs.ts";
+  import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
   import ChoiceButton from "@/ui/caption/panels/ChoiceButton.svelte";
   import ExtensionPanel from "@/ui/caption/panels/ExtensionPanel.svelte";
   import KeyPanel from "@/ui/caption/panels/KeyPanel.svelte";
   import SignInPanel from "@/ui/caption/panels/SignInPanel.svelte";
   import Collapse from "@/ui/caption/panels/Collapse.svelte";
-  import { StackPanel, TextBlock } from "winui-svelte/components";
+  import { PathIcon, StackPanel, TextBlock } from "winui-svelte/components";
 
   // The three ways to authenticate, each with the one thing it is for, and the same look. Sign-in
   // leads: it needs no browser and no key. The gear menu's "Set up Gemini authentication" opens it.
@@ -80,8 +81,26 @@
   }
 </script>
 
+{#snippet backIcon()}
+  <PathIcon class="live-chip-path-icon" automationAccessibilityView="Raw" data={GlyphPath.ARROW_BACK} />
+{/snippet}
+
 <StackPanel class="connect">
-  <TextBlock class="live-label title" automationHeadingLevel="Level2" text="Gemini Live" />
+  <!-- A card opened by the person can be left; one a missing session opened has nothing to go back to -->
+  <grid class="head">
+    <TextBlock class="live-label title" automationHeadingLevel="Level2" text="Gemini Live" verticalAlignment="Center" />
+    {#if view.canLeaveConnection}
+      <StackPanel gridColumn={1}>
+        <ChipButton
+          glyph={Glyph.CLOSE}
+          helpText="Closes this without changing how Gemini Live connects"
+          icon={backIcon}
+          label="Back"
+          onclick={() => sendAction({ kind: PillActionKind.CLOSE_CONNECTION })}
+        />
+      </StackPanel>
+    {/if}
+  </grid>
   {#each options as option (option.name)}
     {@const isOpen = option.isOpen()}
     {@const Steps = option.panel}
@@ -113,6 +132,13 @@
   .way {
     display: flex;
     flex-direction: column;
+  }
+
+  /* The title takes what is left of the row, Back sits at its end */
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
   }
 
   .title {
