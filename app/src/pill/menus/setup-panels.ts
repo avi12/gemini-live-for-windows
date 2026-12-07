@@ -28,6 +28,17 @@ export function onExtensionNeeded({ context, isNeeded }: { context: PillContext;
   state.isExtensionNeeded = isNeeded;
 
   if (!isNeeded) {
+    // The session arriving while the extension's steps were open is the extension connecting. A way is
+    // only remembered once it has connected, never by opening its steps: looking at a row must not change
+    // what is in use.
+    const isExtensionConnected = state.extensionFolder !== null;
+    if (isExtensionConnected) {
+      rememberGoogleWay({
+        context,
+        way: ConnectionMethod.EXTENSION
+      });
+    }
+
     state.isConnectionOpenedByUser = false;
     state.extensionFolder = null;
     // A sign-in step that shows who signed in stays until they continue; it is not closed by the session
@@ -42,6 +53,11 @@ export function onExtensionNeeded({ context, isNeeded }: { context: PillContext;
 // The sign-in window finished: who signed in is kept and shown on the step, which waits for them to
 // continue. An answer of nobody leaves what was shown as it is.
 export function onSignedIn({ context, account }: { context: PillContext; account: GoogleAccount | null }) {
+  rememberGoogleWay({
+    context,
+    way: ConnectionMethod.SIGN_IN
+  });
+
   if (account === null) {
     context.changed();
     return;
@@ -127,11 +143,6 @@ function startExtensionSteps({ context, isPageOpened }: { context: PillContext; 
     return;
   }
 
-  rememberGoogleWay({
-    context,
-    way: ConnectionMethod.EXTENSION
-  });
-
   runInBackground({
     context,
     task: showExtensionSteps({
@@ -200,10 +211,6 @@ async function openSignIn(context: PillContext) {
 
 // The sign-in row pressed: only its step opens; the window opens when the person presses the step's button
 export function openSignInSteps(context: PillContext) {
-  rememberGoogleWay({
-    context,
-    way: ConnectionMethod.SIGN_IN
-  });
   // One way is open at a time: the sign-in step closes the others
   context.state.extensionFolder = null;
   hideKeyPanel(context);

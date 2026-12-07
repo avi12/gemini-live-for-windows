@@ -461,6 +461,30 @@ describe("the extension steps", () => {
     assert.equal(pill.controller.view()?.isExtensionNeeded, true);
   });
 
+  it("does not change what is in use by opening a way's steps", async () => {
+    const pill = await started();
+    await pill.controller.apply({ kind: PillActionKind.OPEN_EXTENSION_STEPS });
+    await settle();
+    await pill.controller.apply({ kind: PillActionKind.OPEN_SIGN_IN_STEPS });
+    await settle();
+    assert.equal(pill.world.googleWay, ConnectionMethod.SIGN_IN);
+    await pill.controller.apply({ kind: PillActionKind.OPEN_EXTENSION_STEPS });
+    await settle();
+    assert.equal(pill.world.googleWay, ConnectionMethod.SIGN_IN);
+  });
+
+  it("remembers the extension only once it has connected", async () => {
+    const pill = await started();
+    await pill.controller.apply({ kind: PillActionKind.OPEN_EXTENSION_STEPS });
+    await settle();
+    for (const listener of pill.listeners.extension) {
+      listener(false);
+    }
+
+    await settle();
+    assert.equal(pill.world.googleWay, ConnectionMethod.EXTENSION);
+  });
+
   it("tags the method in use on a card the person opened, and Back leaves it", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.OPEN_CONNECTION });
