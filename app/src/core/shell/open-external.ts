@@ -1,5 +1,5 @@
-import { launchDetached } from "@/lib/launch.ts";
-import type { Launch } from "@/lib/launch.ts";
+import { launchDetached } from "@/lib/windows/launch.ts";
+import type { Launch } from "@/lib/windows/launch.ts";
 
 const OPENER = "explorer.exe";
 const URL_OPENER = "rundll32.exe";

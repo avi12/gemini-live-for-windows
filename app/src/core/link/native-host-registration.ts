@@ -6,7 +6,7 @@ import { log } from "@/core/log/log.ts";
 import { writeFileAtomic } from "@/lib/atomic-file.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import { browserDir } from "@/lib/paths.ts";
-import { runRegExe } from "@/lib/windows-commands.ts";
+import { runRegExe } from "@/lib/windows/windows-commands.ts";
 
 import { writeLinkFile } from "./link-file.ts";
 

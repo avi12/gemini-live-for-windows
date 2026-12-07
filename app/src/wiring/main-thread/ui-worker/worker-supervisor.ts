@@ -1,7 +1,7 @@
 import { z } from "@gemini-live/protocol/zod";
 
 import { RECOVERED_ARGUMENT } from "@/entry/activation/activation.ts";
-import type { Launch } from "@/lib/launch.ts";
+import type { Launch } from "@/lib/windows/launch.ts";
 
 export const RAPID_RESTARTS_VARIABLE = "GEMINI_LIVE_RAPID_RESTARTS";
 export const MAX_RAPID_RESTARTS = 5;

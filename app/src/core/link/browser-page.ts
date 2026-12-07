@@ -1,4 +1,4 @@
-import { runPowerShell } from "@/lib/windows-commands.ts";
+import { runPowerShell } from "@/lib/windows/windows-commands.ts";
 
 const REQUEST_VARIABLE = "GEMINI_LIVE_BROWSER_PAGE";
 

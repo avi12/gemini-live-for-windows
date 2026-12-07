@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 
-import { noop } from "./noop.ts";
+import { noop } from "@/lib/noop.ts";
 
 interface LaunchCommand {
   file: string;

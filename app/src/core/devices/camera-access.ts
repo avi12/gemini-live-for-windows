@@ -1,6 +1,6 @@
 import { DeviceAccessStatus, DeviceClass, getDeviceAccess } from "winui-svelte/devices/enumeration";
 
-import { queryRegistry } from "@/lib/windows-commands.ts";
+import { queryRegistry } from "@/lib/windows/windows-commands.ts";
 
 // Windows' camera privacy page, where the app's camera access is turned back on
 export const CAMERA_SETTINGS_URI = "ms-settings:privacy-webcam";

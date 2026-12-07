@@ -6,7 +6,7 @@ import { packagedHostPath } from "@/core/link/native-host-registration.ts";
 import { log } from "@/core/log/log.ts";
 import { delay } from "@/google/web-host/timeout.ts";
 import { errorMessage } from "@/lib/error-message.ts";
-import { launchDetached } from "@/lib/launch.ts";
+import { launchDetached } from "@/lib/windows/launch.ts";
 import { restartOnDevMarkerChange } from "@/wiring/dev/dev-restart.ts";
 import type { ShippedFiles } from "@/wiring/main-thread/shipped-files.ts";
 import type { Channels } from "@/wiring/main-thread/ui-worker/channels.ts";

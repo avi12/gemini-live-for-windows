@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { queryRegistry } from "@/lib/windows-commands.ts";
+import { queryRegistry } from "@/lib/windows/windows-commands.ts";
 
 const HTTPS_CHOICE_KEY = String.raw`HKCU\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice`;
 // Where every installed browser registers how to start it
