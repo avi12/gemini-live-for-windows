@@ -109,22 +109,22 @@ New-Item -ItemType Directory (Join-Path $layout 'bridges') | Out-Null
 Copy-Item (Join-Path $root 'bridge\dist\*.js') (Join-Path $layout 'bridges')
 Copy-Item (Join-Path $root 'extension\.output\chrome-mv3') (Join-Path $layout 'extension') -Recurse -Force
 $seaExe = & (Join-Path $PSScriptRoot 'Build-SeaExe.ps1') -OutDirectory $layout | Select-Object -Last 1
-foreach ($file in 'main.js', 'window.js', 'host.js', 'audio-worker.js', 'uia-worker.js', 'screen-capture-worker.js','bridges\glic_bridge.js', 'bridges\home_bridge.js', 'extension\manifest.json') {
+foreach ($file in 'main.js', 'window.js', 'host.js', 'audio-worker.js', 'uia-worker.js', 'screen-capture-worker.js', 'camera-worker.js', 'bridges\glic_bridge.js', 'bridges\home_bridge.js', 'extension\manifest.json') {
   if (-not (Test-Path (Join-Path $layout $file))) { throw "The package layout has no $file; the app build didn't reach the layout" }
 }
 # The host application's alias target. Shared keeps the manifest's one executable; Copy gives the
 # host its own file.
 if ($HostExe -eq 'Copy') { Copy-Item $seaExe (Join-Path $layout 'GeminiLiveHost.exe') }
 Copy-Item (Join-Path $root 'package\*') $layout -Recurse -Force -Exclude 'AppxManifest.xml', 'win2d-classes.txt', 'build-config.json'
-Copy-Item (Join-Path $root "package\$manifestFile") (Join-Path $layout 'AppxManifest.xml') -Force
+$layoutManifestPath = Join-Path $layout $manifestFile
+Copy-Item (Join-Path $root "package\$manifestFile") $layoutManifestPath -Force
 
 # Win2D's classes (glow blur, capture previews) aren't in any framework package's catalogue, so the
 # DLL winui-svelte ships is registered here, one entry for every class in package\win2d-classes.txt
 # (generated from Microsoft.Graphics.Canvas.winmd), beside the bundle.
 $win2dDll = 'bin\x64\Microsoft.Graphics.Canvas.dll'
 if (-not (Test-Path (Join-Path $layout $win2dDll))) { throw "The package layout has no $win2dDll; Win2D can't activate" }
-$layoutManifestFile = Join-Path $layout 'AppxManifest.xml'
-[xml] $withWin2D = Get-Content $layoutManifestFile
+[xml] $withWin2D = Get-Content $layoutManifestPath
 $foundation = $withWin2D.Package.NamespaceURI
 $server = $withWin2D.CreateElement('InProcessServer', $foundation)
 $server.AppendChild($withWin2D.CreateElement('Path', $foundation)).InnerText = $win2dDll
@@ -142,14 +142,14 @@ if (-not $packageExtensions) {
   $withWin2D.Package.InsertBefore($packageExtensions, $withWin2D.Package.Capabilities) | Out-Null
 }
 $packageExtensions.AppendChild($win2dExtension) | Out-Null
-$withWin2D.Save($layoutManifestFile)
+$withWin2D.Save($layoutManifestPath)
 if ($HostExe -eq 'Shared') {
-  [xml] $shared = Get-Content (Join-Path $layout 'AppxManifest.xml')
+  [xml] $shared = Get-Content $layoutManifestPath
   $hostApplication = $shared.Package.Applications.Application | Where-Object Id -eq 'NativeHost'
   $hostApplication.Executable = 'GeminiLive.exe'
   $hostApplication.SelectNodes("//*[local-name()='Extension'][@Category='windows.appExecutionAlias']") |
     ForEach-Object { $_.SetAttribute('Executable', 'GeminiLive.exe') }
-  $shared.Save((Join-Path $layout 'AppxManifest.xml'))
+  $shared.Save($layoutManifestPath)
 }
 
 # Update in place rather than remove + add: removing the package wipes the permissions Windows keeps
@@ -159,7 +159,6 @@ if ($HostExe -eq 'Shared') {
 # manifest's version as it is.
 $base   = [version] $manifest.Package.Identity.Version
 $now    = Get-Date
-$layoutManifestPath = Join-Path $layout 'AppxManifest.xml'
 if (-not $release) {
     [xml] $layoutManifest = Get-Content $layoutManifestPath
     $layoutManifest.Package.Identity.Version =
