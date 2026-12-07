@@ -1,13 +1,12 @@
 import type { BrowserCookie } from "@gemini-live/protocol/link";
 
 import { type GlicHostEvent, GlicHostEventKind } from "@/google/glic/glic-events.ts";
-import type { GlicState } from "@/google/glic/glic-state.ts";
+import { type GlicState, keepSession } from "@/google/glic/glic-state.ts";
 import { GLIC_URL, type GlicWebHost } from "@/google/glic/glic-web-host.ts";
 import type { Logger } from "@/google/ports.ts";
 import { fingerprint, hasSession, sessionIdentity, type SessionStore } from "@/google/session/cookies.ts";
 import type { SessionSource } from "@/google/session/session-link.ts";
 import type { createEmitter } from "@/lib/emitter.ts";
-import { errorMessage } from "@/lib/error-message.ts";
 
 import { createSessionWaiter } from "./glic-session-wait.ts";
 
@@ -35,9 +34,12 @@ export function createGlicSession({
     }
 
     const isAccountChanged = hasSession(state.session) && sessionIdentity(state.session) !== sessionIdentity(cookies);
-    state.session = cookies;
-    state.sessionPrint = print;
-    store.save(cookies).catch(error => log.write(`glic: saving the session failed: ${errorMessage(error)}`));
+    keepSession({
+      state,
+      store,
+      cookies,
+      log
+    });
 
     const core = webHost.core;
     if (!core) {

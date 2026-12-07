@@ -1,7 +1,7 @@
 import { LiveStatus } from "@/contracts/live-engine.ts";
 import type { Logger } from "@/google/ports.ts";
 import type { GlicProtocolMap } from "@/google/protocols/glic.ts";
-import { fingerprint, hasSession, type SessionStore } from "@/google/session/cookies.ts";
+import { hasSession, type SessionStore } from "@/google/session/cookies.ts";
 import type { SessionSource } from "@/google/session/session-link.ts";
 import { decideHiddenPagePermission, isGoogleNavigation } from "@/google/web-host/guards/policies.ts";
 import { createWebHost, RecoveryFailure } from "@/google/web-host/web-host.ts";
@@ -10,7 +10,7 @@ import type { createEmitter } from "@/lib/emitter.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
 import { type GlicHostEvent, GlicHostEventKind } from "./glic-events.ts";
-import type { GlicState } from "./glic-state.ts";
+import { type GlicState, keepSession } from "./glic-state.ts";
 
 export const GLIC_URL = "https://gemini.google.com/glic";
 export const SEND_TIMEOUT_MS = 3000;
@@ -33,9 +33,12 @@ async function seedFromProfileOrSaved({
   try {
     const existing = (await core.readGoogleCookies?.()) ?? [];
     if (hasSession(existing)) {
-      state.session = existing;
-      state.sessionPrint = fingerprint(existing);
-      store.save(existing).catch(error => log.write(`glic: saving profile session failed: ${errorMessage(error)}`));
+      keepSession({
+        state,
+        store,
+        cookies: existing,
+        log
+      });
       core.navigate(GLIC_URL);
       return;
     }
