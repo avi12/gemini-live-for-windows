@@ -394,14 +394,39 @@ describe("the extension steps", () => {
     assert.equal(pill.controller.view()?.isSigningIn, true);
   });
 
-  it("moves from the key engine to the Google engine when signing in", async () => {
+  it("shows who signed in and waits for them to continue before using Google", async () => {
     const pill = await started({
       engineKind: EngineKind.API_KEY,
       hasApiKey: true
     });
     await pill.controller.apply({ kind: PillActionKind.SIGN_IN_GOOGLE });
     await settle();
+    assert.equal(pill.controller.view()?.engine, EngineKind.API_KEY);
+
+    const account = {
+      name: "Avi Example",
+      pictureUri: "https://lh3.googleusercontent.com/avi"
+    };
+    for (const listener of pill.listeners.signedIn) {
+      listener(account);
+    }
+
+    await settle();
+    assert.deepEqual(pill.controller.view()?.googleAccount, account);
+    assert.equal(pill.controller.view()?.isSigningIn, true);
+    assert.equal(pill.controller.view()?.engine, EngineKind.API_KEY);
+  });
+
+  it("moves to the Google engine and closes the step on Continue", async () => {
+    const pill = await started({
+      engineKind: EngineKind.API_KEY,
+      hasApiKey: true
+    });
+    await pill.controller.apply({ kind: PillActionKind.OPEN_SIGN_IN_STEPS });
+    await pill.controller.apply({ kind: PillActionKind.CONTINUE_WITH_GOOGLE });
+    await settle();
     assert.equal(pill.controller.view()?.engine, EngineKind.GOOGLE);
+    assert.equal(pill.controller.view()?.isSigningIn, false);
   });
 
   it("opens the in-app Google sign-in window on request", async () => {

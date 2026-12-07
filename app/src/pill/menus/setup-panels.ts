@@ -1,4 +1,9 @@
-import { ConnectionMethod, type GoogleWay, PENDING_EXTENSION_FOLDER } from "@gemini-live/protocol/view";
+import {
+  ConnectionMethod,
+  type GoogleAccount,
+  type GoogleWay,
+  PENDING_EXTENSION_FOLDER
+} from "@gemini-live/protocol/view";
 
 import { EngineKind, LiveStatus } from "@/contracts/live-engine.ts";
 import type { PillContext } from "@/pill/context.ts";
@@ -24,9 +29,33 @@ export function onExtensionNeeded({ context, isNeeded }: { context: PillContext;
 
   if (!isNeeded) {
     state.extensionFolder = null;
-    state.isSigningIn = false;
+    // A sign-in step that shows who signed in stays until they continue; it is not closed by the session
+    // arriving
+    const isWaitingToContinue = state.isSigningIn && deps.settings.googleAccount !== null;
+    state.isSigningIn = isWaitingToContinue;
   }
 
+  context.changed();
+}
+
+// The sign-in window finished: who signed in is kept and shown on the step, which waits for them to
+// continue. An answer of nobody leaves what was shown as it is.
+export function onSignedIn({ context, account }: { context: PillContext; account: GoogleAccount | null }) {
+  if (account === null) {
+    context.changed();
+    return;
+  }
+
+  runInBackground({
+    context,
+    task: context.deps.settings.setGoogleAccount(account).then(() => context.changed()),
+    name: "remembering who signed in"
+  });
+}
+
+// "Continue to Gemini": the Google engine takes over and the step closes
+export function leaveSignInStep(context: PillContext) {
+  context.state.isSigningIn = false;
   context.changed();
 }
 
@@ -43,6 +72,7 @@ export function closeSetup(context: PillContext) {
     hideKeyPanel(context);
   }
 
+  state.isSigningIn = false;
   onExtensionNeeded({
     context,
     isNeeded: false

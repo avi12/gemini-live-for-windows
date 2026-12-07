@@ -11,7 +11,7 @@ import { createPillState, runInBackground } from "@/pill/context.ts";
 import type { PillContext, PillState } from "@/pill/context.ts";
 import { onDisplaysChanged } from "@/pill/menus/displays.ts";
 import { refreshMicrophones } from "@/pill/menus/microphones.ts";
-import { onChromiumChanged } from "@/pill/menus/setup-panels.ts";
+import { onChromiumChanged, onSignedIn } from "@/pill/menus/setup-panels.ts";
 import type { PillDeps } from "@/pill/ports.ts";
 import { startConversation } from "@/pill/session/conversation.ts";
 import { handleTrigger } from "@/pill/session/key-trigger.ts";
@@ -124,25 +124,61 @@ function onPeripheralChanged({ context, kind }: { context: PillContext; kind: Pe
   });
 }
 
+// Subscribes every watch. One that fails to subscribe (a port the running app doesn't have yet, after a
+// hot swap) lets go of the ones already taken, as the update events take one listener only and a leftover
+// would fail every later swap.
 function startWatching(context: PillContext) {
+  const taken: (() => void)[] = [];
+  try {
+    return subscribeAll({
+      context,
+      taken
+    });
+  } catch (error) {
+    for (const stop of taken) {
+      stop();
+    }
+
+    throw error;
+  }
+}
+
+function subscribeAll({ context, taken }: { context: PillContext; taken: (() => void)[] }) {
   const { deps, state, changed } = context;
+  function watch<Stop extends () => void>(stop: Stop) {
+    taken.push(stop);
+    return stop;
+  }
+
   const stops = [
-    deps.updates.onReadyChanged(changed),
-    deps.displays.onChanged(() => onDisplaysChanged(context)),
-    deps.screenReader.onChanged(() => onScreenReaderChanged(context)),
-    deps.peripherals.onChanged(kind =>
-      onPeripheralChanged({
-        context,
-        kind
-      })
+    watch(
+      deps.google.onSignedIn(account =>
+        onSignedIn({
+          context,
+          account
+        })
+      )
     ),
-    deps.chromium.onChanged(isInstalled =>
-      onChromiumChanged({
-        context,
-        isInstalled
-      })
+    watch(deps.updates.onReadyChanged(changed)),
+    watch(deps.displays.onChanged(() => onDisplaysChanged(context))),
+    watch(deps.screenReader.onChanged(() => onScreenReaderChanged(context))),
+    watch(
+      deps.peripherals.onChanged(kind =>
+        onPeripheralChanged({
+          context,
+          kind
+        })
+      )
     ),
-    deps.updates.watch()
+    watch(
+      deps.chromium.onChanged(isInstalled =>
+        onChromiumChanged({
+          context,
+          isInstalled
+        })
+      )
+    ),
+    watch(deps.updates.watch())
   ];
   deps.microphones.select(deps.settings.microphoneId);
   state.displays = deps.displays.all();

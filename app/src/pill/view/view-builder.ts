@@ -58,6 +58,7 @@ export function buildView(context: PillContext) {
     isKeyAccepted: state.isKeyAccepted,
     keyError: state.keyError,
     isSigningIn: state.isSigningIn,
+    googleAccount: deps.settings.googleAccount,
     activeMethod: activeMethodOf(context),
     engine: deps.settings.engine,
     microphones: [...state.microphones],

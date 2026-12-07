@@ -1,4 +1,10 @@
-import { ConnectionMethod, type ExtensionSetup, type GoogleWay, type PillNamed } from "@gemini-live/protocol/view";
+import {
+  ConnectionMethod,
+  type ExtensionSetup,
+  type GoogleAccount,
+  type GoogleWay,
+  type PillNamed
+} from "@gemini-live/protocol/view";
 
 import type { EngineKind } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
@@ -36,6 +42,7 @@ interface FakeWorld {
   engineKind: EngineKind;
   hasApiKey: boolean;
   googleWay: GoogleWay;
+  googleAccount: GoogleAccount | null;
   // What Gemini Live answers when the pill checks a key
   keyCheck: KeyCheck;
   microphoneId: string | null;
@@ -56,6 +63,7 @@ export function createFakeWorld({ engineKind, hasApiKey }: { engineKind: EngineK
     engineKind,
     hasApiKey,
     googleWay: ConnectionMethod.SIGN_IN,
+    googleAccount: null,
     keyCheck: {
       isUsable: true
     },
@@ -79,6 +87,7 @@ interface FakeListeners {
   displays: Set<() => void>;
   updates: Set<() => void>;
   extension: Set<(isNeeded: boolean) => void>;
+  signedIn: Set<(account: GoogleAccount | null) => void>;
   screenReader: Set<() => void>;
   peripherals: Set<(kind: PeripheralKind) => void>;
   chromium: Set<(isInstalled: boolean) => void>;
@@ -89,6 +98,7 @@ export function createFakeListeners() {
     displays: new Set(),
     updates: new Set(),
     extension: new Set(),
+    signedIn: new Set(),
     screenReader: new Set(),
     peripherals: new Set(),
     chromium: new Set()
@@ -115,6 +125,13 @@ function createFakeSettings({ world, calls }: { world: FakeWorld; calls: string[
     },
     setGoogleWay(way) {
       world.googleWay = way;
+      return Promise.resolve();
+    },
+    get googleAccount() {
+      return world.googleAccount;
+    },
+    setGoogleAccount(account) {
+      world.googleAccount = account;
       return Promise.resolve();
     },
     setEngine(kind) {
@@ -195,9 +212,13 @@ function createFakeUpdates({
   } satisfies PillDeps["updates"];
 }
 
-function createFakeShell({ world, calls }: { world: FakeWorld; calls: string[] }) {
+function createFakeShell({ world, calls, listeners }: { world: FakeWorld; calls: string[]; listeners: FakeListeners }) {
   return {
     google: {
+      onSignedIn(listener) {
+        listeners.signedIn.add(listener);
+        return () => listeners.signedIn.delete(listener);
+      },
       beginExtensionSetup({ isPageOpened }: { isPageOpened: boolean }) {
         calls.push(isPageOpened ? "beginExtensionSetup" : "beginExtensionSetup (no page)");
         return Promise.resolve(FAKE_EXTENSION_SETUP.folder);
@@ -278,7 +299,8 @@ export function createFakeDeps({
   return {
     ...createFakeShell({
       world,
-      calls
+      calls,
+      listeners
     }),
     settings: createFakeSettings({
       world,

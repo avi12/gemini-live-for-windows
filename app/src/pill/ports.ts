@@ -1,4 +1,4 @@
-import type { ClipToData, GoogleWay, PillNamed } from "@gemini-live/protocol/view";
+import type { ClipToData, GoogleAccount, GoogleWay, PillNamed } from "@gemini-live/protocol/view";
 
 import type { EngineKind, LiveEngine } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
@@ -23,6 +23,9 @@ export interface SettingsPort {
   readonly googleWay: GoogleWay;
   setEngine(kind: EngineKind): Promise<void>;
   setGoogleWay(way: GoogleWay): Promise<void>;
+  // Who signed in with Google, kept so the connect card can show them
+  readonly googleAccount: GoogleAccount | null;
+  setGoogleAccount(account: GoogleAccount | null): Promise<void>;
   setMicrophoneId(id: string | null): Promise<void>;
   setApiKey(key: string): Promise<void>;
   // Asks Gemini Live whether it takes this key; never rejects, a failure is the answer
@@ -45,6 +48,8 @@ export interface GooglePort {
   beginExtensionSetup(options: { isPageOpened: boolean }): Promise<string>;
   // Opens the in-app WebView2 Google sign-in window
   signIn(): Promise<void>;
+  // Called when the sign-in window finishes: who signed in, or null when Google did not say
+  onSignedIn(listener: (account: GoogleAccount | null) => void): () => void;
 }
 
 // Microphones, speakers and cameras being plugged in or out, for as long as the app runs

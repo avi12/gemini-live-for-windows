@@ -11,6 +11,7 @@ import {
   closeExtensionSteps,
   connectExtension,
   hideKeyPanel,
+  leaveSignInStep,
   openConnection,
   openExtensionSteps,
   openSignInSteps,
@@ -87,6 +88,9 @@ export async function applyInputAction({ context, action }: { context: PillConte
       return true;
     case PillActionKind.SIGN_IN_GOOGLE:
       signInGoogle(context);
+      return true;
+    case PillActionKind.CONTINUE_WITH_GOOGLE:
+      leaveSignInStep(context);
       useGoogleEngine(context);
       return true;
     case PillActionKind.CANCEL_SIGN_IN:
