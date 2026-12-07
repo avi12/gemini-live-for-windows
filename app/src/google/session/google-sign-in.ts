@@ -22,11 +22,13 @@ const SIGN_IN_HEIGHT = 760;
 const GEMINI_HOST = "gemini.google.com";
 
 const HTTPS_PROTOCOL = "https:";
+const ACCOUNT_PAGE_URL = "https://www.google.com/";
 const ACCOUNT_WAIT_MILLISECONDS = 8000;
 const ACCOUNT_POLL_MILLISECONDS = 400;
 
 // What reading the account needs of the sign-in window's page
 interface SignInPage {
+  navigate(url: string): void;
   executeScriptAsync(code: string): Promise<string>;
 }
 
@@ -45,9 +47,11 @@ export function isSignInCompleteUri(uri: string): uri is SignInCompleteUri {
   return signInCompleteUriSchema.safeParse(uri).success;
 }
 
-// The Gemini page the window landed on draws an account button once it has loaded: asked until it is
-// there. A page that never shows one gives null after the wait, so the sign-in itself never hangs on it.
+// Google's home page draws an account button (name and picture) once it has loaded, which the Gemini
+// surface the sign-in lands on does not: the window goes there, and is asked until the button is there.
+// A page that never shows one gives null after the wait, so the sign-in itself never hangs on it.
 async function readAccount({ core, log }: { core: SignInPage; log: Logger }) {
+  core.navigate(ACCOUNT_PAGE_URL);
   const deadline = Date.now() + ACCOUNT_WAIT_MILLISECONDS;
   while (Date.now() < deadline) {
     try {

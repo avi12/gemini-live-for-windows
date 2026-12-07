@@ -1,7 +1,7 @@
 import type { GoogleAccount } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
 
-// Run in the Gemini page the sign-in lands on: its account button (every Google page has one, labelled
+// Run in Google's home page: its account button (every Google page has one, labelled
 // "Google Account: <name> (<address>)" in the page's language) holds the name and the picture. Null
 // until the page has drawn it.
 export const READ_ACCOUNT_SCRIPT = `(() => {
