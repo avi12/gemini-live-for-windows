@@ -1,24 +1,24 @@
-import { DEFAULT_REFRESH_RATE_HERTZ, displaySchema, regionSchema } from "./pill-display.ts";
+import { DEFAULT_REFRESH_RATE_HERTZ, displaySchema, regionSchema } from "./pill/pill-display.ts";
 import { z } from "./zod.ts";
 
 // The pill's state, owned by the app's controller and sent to the Svelte window as a `view` snapshot,
-// then `patch` messages (winui-svelte/state). This file, with the displays (pill-display.ts) and the
-// window's own messages (pill-window.ts), is the single source of truth: both ends read the inferred
-// types and validate with the schemas. Importers read all of it through this entry.
+// then `patch` messages (winui-svelte/state). This file, with the displays (pill/pill-display.ts) and
+// the window's own messages (pill/pill-window.ts), is the single source of truth: both ends read the
+// inferred types and validate with the schemas. Importers read all of it through this entry.
 export {
   DEFAULT_REFRESH_RATE_HERTZ,
   knownRefreshRate,
   type PillDisplay,
   refreshRateSchema,
   regionSchema
-} from "./pill-display.ts";
+} from "./pill/pill-display.ts";
 export {
   type ClipToData,
   clipToDataSchema,
   moveByDataSchema,
   WindowMessage,
   type WindowProtocol
-} from "./pill-window.ts";
+} from "./pill/pill-window.ts";
 
 // Why switching to the camera failed: Windows' camera access is off for the app (the user declined its
 // prompt, or turned it off in Settings), another app is using the camera, or it would not open otherwise

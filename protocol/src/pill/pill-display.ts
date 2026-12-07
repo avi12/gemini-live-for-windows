@@ -1,6 +1,6 @@
-import { z } from "./zod.ts";
+import { z } from "@gemini-live/protocol/zod";
 
-// The displays the pill lists and shares, part of the pill's view (view.ts).
+// The displays the pill lists and shares, part of the pill's view (../view.ts).
 
 export const DEFAULT_REFRESH_RATE_HERTZ = 60;
 const LARGEST_UNKNOWN_REFRESH_RATE_HERTZ = 1;

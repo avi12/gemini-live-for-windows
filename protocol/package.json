@@ -12,7 +12,7 @@
     "./link": "./src/link.ts",
     "./google-session": "./src/google-session.ts",
     "./glic-payload": "./src/glic-payload.ts",
-    "./pill-dev": "./src/pill-dev.ts",
+    "./pill-dev": "./src/pill/pill-dev.ts",
     "./zod": "./src/zod.ts",
     "./zod-guard": "./src/zod-guard.ts",
     "./windows-app-sdk": "./src/windows-app-sdk.ts",

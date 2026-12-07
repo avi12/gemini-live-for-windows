@@ -1,9 +1,9 @@
 import fileSystem from "node:fs";
 import path from "node:path";
 
-import { appDataDir } from "./app-data.ts";
-import { createGuard } from "./zod-guard.ts";
-import { z } from "./zod.ts";
+import { appDataDir } from "@gemini-live/protocol/app-data";
+import { z } from "@gemini-live/protocol/zod";
+import { createGuard } from "@gemini-live/protocol/zod-guard";
 
 // The dev marker: `bun run dev` writes it while it runs, and the installed app reads it each time it
 // starts the pill, so the pill's code comes from the repo's module server instead of the bundle.

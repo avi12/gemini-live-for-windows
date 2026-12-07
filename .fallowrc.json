@@ -38,7 +38,7 @@
     "app/svelte.config.js",
     "protocol/src/view.ts",
     "protocol/src/link.ts",
-    "protocol/src/pill-dev.ts",
+    "protocol/src/pill/pill-dev.ts",
     "protocol/src/windows-app-sdk.ts",
     "protocol/src/app-data.ts"
   ],
