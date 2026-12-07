@@ -1,4 +1,4 @@
-import type { PillRegion } from "@gemini-live/protocol/view";
+import type { WindowClipper } from "@gemini-live/protocol/view";
 
 import { argI32 } from "@/win32/bind.ts";
 import { createRectRgn } from "@/win32/gdi.ts";
@@ -9,7 +9,7 @@ const WHOLE_WINDOW = 0n;
 
 // Shows only `region` of the pill's window, and takes clicks only there; null shows all of it. A
 // rectangle, not the orb's circle: a region has hard pixel edges, which would cut the orb's soft edge.
-export function clipWindow({ hwnd, region }: { hwnd: bigint; region: PillRegion | null }) {
+export function clipWindow({ hwnd, region }: Parameters<WindowClipper>[0]) {
   if (region === null) {
     setWindowRegion({
       hwnd,

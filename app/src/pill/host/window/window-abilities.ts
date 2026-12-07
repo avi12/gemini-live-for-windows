@@ -1,5 +1,5 @@
 import { clipToDataSchema, moveByDataSchema, WindowMessage } from "@gemini-live/protocol/view";
-import type { PillRegion } from "@gemini-live/protocol/view";
+import type { WindowClipper } from "@gemini-live/protocol/view";
 import type { Messaging } from "winui-svelte/messaging";
 import { shouldRestore } from "winui-svelte/window/foreground";
 import type { ForegroundSnapshot } from "winui-svelte/window/foreground";
@@ -40,7 +40,7 @@ export function serveWindowAbilities({
   memory: ForegroundMemory;
   bringToFrontOf: (hwnd: bigint) => boolean;
   // Clips the window to `region` (physical pixels from its top-left corner), or shows all of it
-  clipWindow: (options: { hwnd: bigint; region: PillRegion | null }) => void;
+  clipWindow: WindowClipper;
   log: (message: string) => void;
 }) {
   function windowOrThrow() {
