@@ -60,6 +60,15 @@ export function createCopilotMessageHook({
   };
 }
 
+/** Sets the window property that asks the shell for the Copilot key message. */
+export function optIntoFastPath(store: Pick<ReturnType<typeof openWindowPropertyStore>, "setNumber">) {
+  store.setNumber({
+    key: FAST_PATH_PROPERTY,
+    type: VariantType.UINT,
+    value: WM_COPILOT
+  });
+}
+
 /**
  * Opts a hidden window into the fast path and reports each press. Call on the UI worker, whose
  * message pump serves the window. Resolves the property on `hwnd` it made; dispose destroys it.
@@ -77,11 +86,7 @@ export function startFastPath({
   const window = createHiddenWindow(WINDOW_TITLE);
   const store = openWindowPropertyStore(window.hwnd);
   try {
-    store.setNumber({
-      key: FAST_PATH_PROPERTY,
-      type: VariantType.UINT,
-      value: WM_COPILOT
-    });
+    optIntoFastPath(store);
   } finally {
     store.release();
   }

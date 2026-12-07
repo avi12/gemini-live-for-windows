@@ -4,11 +4,11 @@ import path from "node:path";
 import { browserDir } from "@/lib/paths.ts";
 import { argHandle, argI64, argU32, argU64, bindFunction, Win32Type } from "@/win32/bind.ts";
 
-import { FAST_PATH_PROPERTY, WM_COPILOT } from "./fast-path.ts";
+import { FAST_PATH_PROPERTY, optIntoFastPath, WM_COPILOT } from "./fast-path.ts";
 import { createHiddenWindow } from "./hidden-window.ts";
 import { addThreadMessageHook } from "./message-hooks.ts";
 import type { MessageHookSource } from "./message-hooks.ts";
-import { openWindowPropertyStore, VariantType } from "./property-store.ts";
+import { openWindowPropertyStore } from "./property-store.ts";
 
 // Question: does the shell POST WM_APP+1 to our window (a queue hook sees it) or SEND it (only a
 // window procedure sees it)? A queue hook cannot tell "sent" from "never came", so the spike also
@@ -24,7 +24,7 @@ function hex(value: bigint | number) {
   return value.toString(HEX_RADIX);
 }
 
-export function spikeLogPath() {
+function spikeLogPath() {
   return path.join(browserDir(), SPIKE_LOG_FILE);
 }
 
@@ -66,11 +66,7 @@ export function startFastPathSpike({
   });
   const window = createHiddenWindow("Gemini Live fast-path spike");
   const store = openWindowPropertyStore(window.hwnd);
-  store.setNumber({
-    key: FAST_PATH_PROPERTY,
-    type: VariantType.UINT,
-    value: WM_COPILOT
-  });
+  optIntoFastPath(store);
   const stored = store.read(FAST_PATH_PROPERTY);
   store.release();
   write(
