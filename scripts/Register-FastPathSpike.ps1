@@ -7,7 +7,7 @@
 .DESCRIPTION
   Takes the staged SEA layout (scripts\install.ps1 -Mode Stage), copies it to
   build\spike-layout, renames the identity, protocol, provider and aliases so nothing collides, drops
-  the flag file that makes the app run app\src\entry\fast-path-spike.ts, and registers the layout.
+  the flag file that makes the app run app\src\entry\fast-path\fast-path-spike.ts, and registers the layout.
   Then, by hand: Settings > Personalization > Text input > Customize Copilot key > "Gemini Live SPIKE",
   press Win+C (tap, hold, release) and read the log:
 

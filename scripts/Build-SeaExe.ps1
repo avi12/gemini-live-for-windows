@@ -5,7 +5,7 @@
 
 .DESCRIPTION
   Steps: take the Node scripts\Get-Node.ps1 fetched (one version, package\build-config.json), verify its
-  Authenticode signature, make a SEA blob of a tiny CommonJS stub (app\src\entry\sea-stub.ts), inject
+  Authenticode signature, make a SEA blob of a tiny CommonJS stub (app\src\entry\sea\sea-stub.ts), inject
   it into a copy of node.exe with postject (pinned: Node 24 has no --build-sea, that arrives in 25.5),
   flip the PE subsystem to Windows GUI so no console shows (stdin and stdout pipes still work), then
   run scripts\sea\selftest against the result: it must start, run a Worker with top-level await,
