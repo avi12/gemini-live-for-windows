@@ -1,3 +1,5 @@
+import { z } from "@gemini-live/protocol/zod";
+
 import { RECOVERED_ARGUMENT } from "@/entry/activation/activation.ts";
 import type { Launch } from "@/lib/launch.ts";
 
@@ -17,10 +19,11 @@ export function planRestart({ rapidRestarts, ranMilliseconds }: { rapidRestarts:
   };
 }
 
+// The count comes from the previous copy's environment; anything but a count starts over
+const rapidRestartsSchema = z.coerce.number().int().positive().catch(0);
+
 export function rapidRestartsOf(env: NodeJS.ProcessEnv) {
-  const count = Number.parseInt(env[RAPID_RESTARTS_VARIABLE] ?? "", 10);
-  const isCount = Number.isInteger(count) && count > 0;
-  return isCount ? count : 0;
+  return rapidRestartsSchema.parse(env[RAPID_RESTARTS_VARIABLE]);
 }
 
 // The command that starts this app again: a single-executable app is its own entry, any other

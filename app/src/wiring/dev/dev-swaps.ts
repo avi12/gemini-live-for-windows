@@ -1,6 +1,9 @@
 import fileSystem from "node:fs";
 import path from "node:path";
 
+import { z } from "@gemini-live/protocol/zod";
+import { createGuard } from "@gemini-live/protocol/zod-guard";
+
 import { refreshInstalledExtension } from "@/core/link/extension-setup.ts";
 import { BridgeName, readBridgeScript } from "@/google/web-host/bridge-script.ts";
 import { errorMessage } from "@/lib/error-message.ts";
@@ -12,11 +15,7 @@ const SETTLE_MILLISECONDS = 200;
 // wxt writes the manifest last, and stamps each build into it (version_name)
 const EXTENSION_MANIFEST = "manifest.json";
 
-const bridgeNames: ReadonlySet<string> = new Set(Object.values(BridgeName));
-
-function isBridgeName(fileName: string): fileName is BridgeName {
-  return bridgeNames.has(fileName);
-}
+const isBridgeName = createGuard(z.enum(BridgeName));
 
 // What the swaps act on: the Google side's live pages and its link to the extension
 interface DevSwapTarget {
