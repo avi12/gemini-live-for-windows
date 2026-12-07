@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import { isGoogleCookie } from "@gemini-live/protocol/google-session";
 import type { BrowserCookie } from "@gemini-live/protocol/link";
 import { CookieSameSite } from "winui-svelte/messaging/web-view2";
 
-import { googleAuthCookies, isGoogleCookie } from "./cookies.ts";
+import { googleAuthCookies } from "./cookies.ts";
 import { isSignInCompleteUri, signInCompleteUriSchema } from "./google-sign-in.ts";
 import { createSessionHub } from "./session-hub.ts";
 import type { SessionSource } from "./session-link.ts";

@@ -2,13 +2,12 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { isGoogleCookie } from "@gemini-live/protocol/google-session";
 import { type BrowserCookie, browserCookiesSchema } from "@gemini-live/protocol/link";
 
 import type { Logger, SecretSealer } from "@/google/ports.ts";
 import { isMissingFileError } from "@/lib/error-guards.ts";
 import { errorMessage } from "@/lib/error-message.ts";
-
-const GOOGLE_COOKIE_DOMAIN = "google.com";
 
 // The Google login/session family; the rest of a jar is analytics noise
 const AUTH_COOKIE_PREFIXES = ["__Secure-", "__Host-"];
@@ -36,12 +35,6 @@ export const SameSite = {
 
 // The extension API's spelling of an explicit SameSite=None
 export const NO_RESTRICTION = "no_restriction";
-
-export function isGoogleCookie(cookie: Pick<BrowserCookie, "domain">) {
-  // google.com itself or a subdomain (".google.com", "accounts.google.com"), never "notgoogle.com"
-  const domain = cookie.domain.replace(/^\./, "").toLowerCase();
-  return domain === GOOGLE_COOKIE_DOMAIN || domain.endsWith(`.${GOOGLE_COOKIE_DOMAIN}`);
-}
 
 export function isAuthCookie(name: string) {
   const hasAuthPrefix = AUTH_COOKIE_PREFIXES.some(prefix => name.startsWith(prefix));

@@ -1,4 +1,5 @@
 import { defineMessaging, type ProtocolMap } from "@gemini-live/messaging";
+import { ROTATE_COOKIES_URL } from "@gemini-live/protocol/google-session";
 import { isError } from "@gemini-live/protocol/zod-guard";
 
 import type { Logger } from "@/google/ports.ts";
@@ -11,7 +12,7 @@ import { ProcessFailureKind } from "./web-view-port.ts";
 
 const MAX_CRASH_STREAK = 3;
 const CRASH_WINDOW_MS = 30_000;
-const ROTATE_COOKIES_FILTER = "https://accounts.google.com/RotateCookies*";
+const ROTATE_COOKIES_FILTER = `${ROTATE_COOKIES_URL}*`;
 
 export const RecoveryFailure = {
   CRASH_LOOP: "crashLoop",

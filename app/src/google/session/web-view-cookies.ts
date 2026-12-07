@@ -1,3 +1,4 @@
+import { GOOGLE_COOKIE_URLS } from "@gemini-live/protocol/google-session";
 import type { BrowserCookie } from "@gemini-live/protocol/link";
 import { z } from "@gemini-live/protocol/zod";
 import { CookieSameSite, getCookies } from "winui-svelte/messaging/web-view2";
@@ -5,14 +6,6 @@ import { CookieSameSite, getCookies } from "winui-svelte/messaging/web-view2";
 import type { Logger } from "@/google/ports.ts";
 
 import { googleAuthCookies, NO_RESTRICTION, SameSite } from "./cookies.ts";
-
-// Every origin the browser sends Google auth cookies to; matches extension/src/lib/google-cookies.ts
-const GOOGLE_COOKIE_URLS = [
-  "https://gemini.google.com/",
-  "https://accounts.google.com/",
-  "https://www.google.com/",
-  "http://www.google.com/"
-];
 
 const SAME_SITE_TO_EXTENSION = {
   [CookieSameSite.NONE]: NO_RESTRICTION,

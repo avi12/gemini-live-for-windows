@@ -6,7 +6,7 @@
 // cookie change reaches the app through the normal push. Signed out, nothing happens here: the app
 // asks the user to sign in.
 
-const ROTATE_URL = "https://accounts.google.com/RotateCookies";
+import { ROTATE_COOKIES_URL } from "@gemini-live/protocol/google-session";
 
 // The body Google's own pages send; the values are placeholders the endpoint doesn't check
 const ROTATE_BODY = '[000,"-0000000000000000000"]';
@@ -32,7 +32,7 @@ let lastRotationAt = 0;
  */
 export async function nextRotationAt() {
   const cookie = await browser.cookies.get({
-    url: ROTATE_URL,
+    url: ROTATE_COOKIES_URL,
     name: ROTATED_COOKIE
   });
   const usual = Date.now() + ROTATE_EVERY_MS;
@@ -54,7 +54,7 @@ export async function rotateGoogleSession() {
   lastRotationAt = Date.now();
 
   try {
-    const response = await fetch(ROTATE_URL, {
+    const response = await fetch(ROTATE_COOKIES_URL, {
       method: "POST",
       credentials: "include",
       headers: {

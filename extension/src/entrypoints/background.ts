@@ -6,7 +6,8 @@
 // and every rotation is pushed straight to the app over a loopback WebSocket. The app never rotates
 // the cookies itself, so the two can't invalidate each other.
 
-import { isGoogleCookie } from "@/lib/google-cookies";
+import { isGoogleCookie } from "@gemini-live/protocol/google-session";
+
 import { recordInstall } from "@/lib/instance";
 import { announceClaim, ensureLinkConnected, pushSessionSoon } from "@/lib/link";
 import { nextRotationAt, rotateGoogleSession } from "@/lib/refresh";
