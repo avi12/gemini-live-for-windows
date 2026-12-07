@@ -12,7 +12,7 @@
 </script>
 
 {#snippet description()}
-  {#if view.googleAccount}
+  {#if view.isSignInDone}
     You are signed in with Google. Continue to use this account with Gemini.
   {:else}
     Sign in to your Google account in a window beside the pill. It closes by itself when you are done.
@@ -38,7 +38,7 @@
 {/snippet}
 
 {#snippet actions()}
-  {#if view.googleAccount}
+  {#if view.isSignInDone}
     <ChipButton
       glyph={Glyph.CHECK}
       helpText="Uses this Google account with Gemini Live"

@@ -41,6 +41,8 @@ export interface PillState {
   keyError: string | null;
   // The Google sign-in window is open and the connect card waits for it
   isSigningIn: boolean;
+  // Someone signed in and the step waits for them to continue, whether or not Google said who
+  isSignInDone: boolean;
   isFocusable: boolean;
 }
 
@@ -75,6 +77,7 @@ export function createPillState() {
     keyCheckNumber: 0,
     keyError: null,
     isSigningIn: false,
+    isSignInDone: false,
     isFocusable: false
   };
   return state;

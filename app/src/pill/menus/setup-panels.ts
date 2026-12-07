@@ -43,8 +43,7 @@ export function onExtensionNeeded({ context, isNeeded }: { context: PillContext;
     state.extensionFolder = null;
     // A sign-in step that shows who signed in stays until they continue; it is not closed by the session
     // arriving
-    const isWaitingToContinue = state.isSigningIn && deps.settings.googleAccount !== null;
-    state.isSigningIn = isWaitingToContinue;
+    state.isSigningIn = state.isSigningIn && state.isSignInDone;
   }
 
   context.changed();
@@ -57,6 +56,7 @@ export function onSignedIn({ context, account }: { context: PillContext; account
     context,
     way: ConnectionMethod.SIGN_IN
   });
+  context.state.isSignInDone = true;
 
   if (account === null) {
     context.changed();
@@ -235,6 +235,12 @@ export function openSignInSteps(context: PillContext) {
     context,
     kept: ConnectionMethod.SIGN_IN
   });
+
+  // Opened afresh, nobody has signed in yet; "Switch account" keeps who did until the new answer
+  if (!context.state.isSigningIn) {
+    context.state.isSignInDone = false;
+  }
+
   context.state.isSigningIn = true;
   context.changed();
 }

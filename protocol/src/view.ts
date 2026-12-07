@@ -144,6 +144,7 @@ export const pillViewSchema = z.object({
   keyError: z.string().nullable(),
   // The Google sign-in window is open: the connect card shows its step until it closes or is left
   isSigningIn: z.boolean(),
+  isSignInDone: z.boolean(),
   // The connect card was opened by the person, so it has a Back button
   canLeaveConnection: z.boolean(),
   // Who signed in with Google; null until someone has
@@ -203,6 +204,7 @@ export const EMPTY_PILL_VIEW: PillView = {
   isKeyAccepted: false,
   keyError: null,
   isSigningIn: false,
+  isSignInDone: false,
   canLeaveConnection: false,
   googleAccount: null,
   activeMethod: null,

@@ -21,6 +21,8 @@ const GEMINI_HOST = "gemini.google.com";
 
 const HTTPS_PROTOCOL = "https:";
 const ACCOUNT_WAIT_MILLISECONDS = 6000;
+// How much of the account list's text is logged, to tell its format: enough for its first tag
+const LOGGED_TEXT_LENGTH = 16;
 
 // What reading the account needs of the sign-in window's page
 interface SignInPage {
@@ -47,9 +49,12 @@ export function isSignInCompleteUri(uri: string): uri is SignInCompleteUri {
 
 // The window's page loads Google's list of signed-in accounts and reads its text. Google answering slowly
 // or not at all gives null after the wait, so the sign-in itself never hangs on it.
-async function readAccount(core: SignInPage) {
+async function readAccount({ core, log }: { core: SignInPage; log: Logger }) {
   const { promise, resolve } = Promise.withResolvers<GoogleAccount | null>();
-  const timer = setTimeout(() => resolve(null), ACCOUNT_WAIT_MILLISECONDS);
+  const timer = setTimeout(() => {
+    log.write("google sign-in: the account list did not load in time");
+    resolve(null);
+  }, ACCOUNT_WAIT_MILLISECONDS);
   core.onNavigationCompleted(() => {
     const isList = core.source.startsWith(ACCOUNT_LIST_URL);
     if (!isList) {
@@ -58,8 +63,19 @@ async function readAccount(core: SignInPage) {
 
     core
       .executeScriptAsync("document.body.innerText")
-      .then(result => resolve(parseAccountList(String(JSON.parse(result)))))
-      .catch(() => resolve(null));
+      .then(result => {
+        const text = String(JSON.parse(result));
+        const account = parseAccountList(text);
+        // Only its shape is logged: the text holds a name and an address
+        log.write(
+          `google sign-in: the account list is ${text.length} characters, ${account ? "with" : "without"} an account, starting ${JSON.stringify(text.slice(0, LOGGED_TEXT_LENGTH))}`
+        );
+        resolve(account);
+      })
+      .catch(error => {
+        log.write(`google sign-in: reading the account list failed: ${errorMessage(error)}`);
+        resolve(null);
+      });
   });
   core.navigate(ACCOUNT_LIST_URL);
   const account = await promise;
@@ -141,7 +157,10 @@ export function createGoogleSignIn({
       // Asks Google who just signed in (its list of accounts, in this same window), then closes it and
       // hands the cookies and the account on; an answer that does not come leaves the account unknown
       async function finish(cookies: readonly BrowserCookie[]) {
-        const account = await readAccount(core);
+        const account = await readAccount({
+          core,
+          log
+        });
         host.close();
         onSignedIn(cookies, account);
       }
