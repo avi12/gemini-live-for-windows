@@ -10,10 +10,10 @@
 
   const OPEN_STEP = "Open your browser's extensions page.";
   const DEVELOPER_MODE_STEP = "Turn on Developer mode on that page.";
-  // The last step either way: dragging the folder, or, while a screen reader runs, "Load unpacked" with
-  // the path pasted into its folder picker, which needs no dragging
   const DRAG_STEP = "Drag this folder onto the page.";
-  const PASTE_STEP = "Choose Load unpacked on the page, then paste the folder path.";
+  // While a screen reader runs: nothing to drag, so the path is copied first and pasted last
+  const COPY_PATH_STEP = "Copy the extension folder's path.";
+  const PASTE_STEP = "Turn on Developer mode, choose Load unpacked, then paste the folder path.";
 
   let isPathCopied = $state(false);
 
@@ -66,34 +66,53 @@
   </stack-panel>
 {/snippet}
 
-<!-- Three steps in the order they are done, each with the one control it needs. The folder and what
-     goes with it join the last step when it is ready; a screen reader needs no tile to drag, it pastes
-     the path instead. -->
+{#snippet openPageButton()}
+  <ChipButton
+    glyph={Glyph.LAUNCH}
+    helpText="Opens the browser's extensions page"
+    label="Open the extensions page"
+    onclick={openExtensionsPage}
+  />
+{/snippet}
+
+{#snippet copyPathButton(folder: string)}
+  <ChipButton
+    glyph={isPathCopied ? Glyph.CHECK : Glyph.COPY}
+    helpText="Puts the extension folder's path on the clipboard, to paste into the Load unpacked folder picker"
+    label={isPathCopied ? "Folder path copied" : "Copy folder path"}
+    onclick={() => copyPath(folder)}
+  />
+{/snippet}
+
+<!-- Three steps in the order they are done, each with the one control it needs. Dragging the folder comes
+     last, onto the page. A screen reader has no use for a tile to drag: it copies the path first, so the
+     clipboard is ready, then opens the page, and turns on Developer mode and pastes the path into Load
+     unpacked's folder picker at the end. -->
 {#if setup}
   {@const { folder, isPathFirst } = setup}
   {@const isFolderReady = folder !== PENDING_EXTENSION_FOLDER}
   <stack-panel class="steps">
-    <NumberedStep position={1} text={OPEN_STEP}>
-      <ChipButton
-        glyph={Glyph.LAUNCH}
-        helpText="Opens the browser's extensions page"
-        label="Open the extensions page"
-        onclick={openExtensionsPage}
-      />
-    </NumberedStep>
-    <NumberedStep position={2} text={DEVELOPER_MODE_STEP} />
-    <NumberedStep position={3} text={isPathFirst ? PASTE_STEP : DRAG_STEP}>
-      {#if isFolderReady && isPathFirst}
-        <ChipButton
-          glyph={isPathCopied ? Glyph.CHECK : Glyph.COPY}
-          helpText="Puts the extension folder's path on the clipboard, to paste into the Load unpacked folder picker"
-          label={isPathCopied ? "Folder path copied" : "Copy folder path"}
-          onclick={() => copyPath(folder)}
-        />
-      {:else if isFolderReady}
-        {@render folderTile(folder)}
-      {/if}
-    </NumberedStep>
+    {#if isPathFirst}
+      <NumberedStep position={1} text={COPY_PATH_STEP}>
+        {#if isFolderReady}
+          {@render copyPathButton(folder)}
+        {/if}
+      </NumberedStep>
+      <NumberedStep position={2} text={OPEN_STEP}>
+        {@render openPageButton()}
+      </NumberedStep>
+      <NumberedStep position={3} text={PASTE_STEP} />
+    {:else}
+      <NumberedStep position={1} text={OPEN_STEP}>
+        {@render openPageButton()}
+      </NumberedStep>
+      <NumberedStep position={2} text={DEVELOPER_MODE_STEP} />
+      <NumberedStep position={3} text={DRAG_STEP}>
+        {#if isFolderReady}
+          {@render folderTile(folder)}
+        {/if}
+      </NumberedStep>
+    {/if}
     <TermsNotice />
   </stack-panel>
 {/if}
