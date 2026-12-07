@@ -274,14 +274,19 @@ export function askForKey(context: PillContext) {
   context.changed();
 }
 
-export function hideKeyPanel(context: PillContext) {
-  const { state } = context;
-  state.isKeyPromptShown = false;
-  // What the box said goes with it, and a check still running is passed over
+// Clears what the key box says; a check still running is passed over
+export function forgetKeyCheck(state: PillContext["state"]) {
   state.keyCheckNumber += 1;
   state.isCheckingKey = false;
   state.isKeyAccepted = false;
   state.keyError = null;
+}
+
+export function hideKeyPanel(context: PillContext) {
+  const { state } = context;
+  state.isKeyPromptShown = false;
+  // What the box said goes with it
+  forgetKeyCheck(state);
   state.isFocusable = false;
   context.changed();
 }

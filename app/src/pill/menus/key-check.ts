@@ -2,7 +2,7 @@ import { errorMessage } from "@/lib/error-message.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { runInBackground } from "@/pill/context.ts";
 import { KEY_CHECK_BROKE_MESSAGE, KEY_FAILURE_MESSAGE } from "@/pill/menus/key-messages.ts";
-import { hideKeyPanel } from "@/pill/menus/setup-panels.ts";
+import { forgetKeyCheck, hideKeyPanel } from "@/pill/menus/setup-panels.ts";
 import { restartConversation } from "@/pill/session/conversation.ts";
 
 // Asks Gemini Live whether it takes the key: null when it does, else what to tell the person. Never
@@ -28,11 +28,9 @@ async function problemWithKey({ context, key }: { context: PillContext; key: str
 // closed meanwhile).
 async function verifyKey({ context, key }: { context: PillContext; key: string }) {
   const { state } = context;
-  state.keyCheckNumber += 1;
+  forgetKeyCheck(state);
   const mine = state.keyCheckNumber;
   state.isCheckingKey = true;
-  state.isKeyAccepted = false;
-  state.keyError = null;
   context.changed();
 
   const problem = await problemWithKey({
@@ -57,10 +55,7 @@ export async function checkKeyAsTyped({ context, key }: { context: PillContext; 
   const { state } = context;
   const isEmpty = key.trim().length === 0;
   if (isEmpty) {
-    state.keyCheckNumber += 1;
-    state.isCheckingKey = false;
-    state.isKeyAccepted = false;
-    state.keyError = null;
+    forgetKeyCheck(state);
     context.changed();
     return;
   }
