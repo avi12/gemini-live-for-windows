@@ -10,7 +10,7 @@
   for compliance) are extracted. A cached copy is reused.
 
 .EXAMPLE
-  pwsh scripts\Get-Node.ps1
+  pwsh scripts\sea\Get-Node.ps1
 #>
 [CmdletBinding()]
 param()
@@ -19,7 +19,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Windows PowerShell 5.1 crawls with the progress bar on
 
-$root = Split-Path $PSScriptRoot -Parent
+$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $config = Get-Content (Join-Path $root 'package\build-config.json') -Raw | ConvertFrom-Json
 $version = $config.bundledNodeVersion
 if (-not $version) { throw 'package\build-config.json has no bundledNodeVersion' }

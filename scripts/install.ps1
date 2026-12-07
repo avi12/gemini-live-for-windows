@@ -15,7 +15,7 @@
   Stage    build the layout in build\layout and stop: nothing is packed, signed, installed or stopped.
 
   Every mode builds the app (bun run --filter @gemini-live/app build, with its pill) and turns node.exe
-  (scripts\Get-Node.ps1) into GeminiLive.exe with scripts\Build-SeaExe.ps1; Signed and Register also
+  (scripts\sea\Get-Node.ps1) into GeminiLive.exe with scripts\sea\Build-SeaExe.ps1; Signed and Register also
   install the Windows App SDK runtime the manifest depends on.
 
 .PARAMETER HostExe
@@ -85,7 +85,7 @@ Invoke-Bun 'bridge' 'build'
 
 # The app ships its own node.exe, so it never relies on the machine having Node.
 Write-Host '== node'
-& (Join-Path $PSScriptRoot 'Get-Node.ps1') | ForEach-Object { Write-Host "   $_" }
+& (Join-Path $PSScriptRoot 'sea\Get-Node.ps1') | ForEach-Object { Write-Host "   $_" }
 
 # The pill's WinUI needs the Windows App SDK runtime, which the package declares as a dependency.
 # Windows doesn't fetch a sideloaded package's dependencies, so a local install gets it first.
@@ -108,7 +108,7 @@ Copy-Item (Join-Path $root 'app\dist\*') $layout -Recurse -Force
 New-Item -ItemType Directory (Join-Path $layout 'bridges') | Out-Null
 Copy-Item (Join-Path $root 'bridge\dist\*.js') (Join-Path $layout 'bridges')
 Copy-Item (Join-Path $root 'extension\.output\chrome-mv3') (Join-Path $layout 'extension') -Recurse -Force
-$seaExe = & (Join-Path $PSScriptRoot 'Build-SeaExe.ps1') -OutDirectory $layout | Select-Object -Last 1
+$seaExe = & (Join-Path $PSScriptRoot 'sea\Build-SeaExe.ps1') -OutDirectory $layout | Select-Object -Last 1
 foreach ($file in 'main.js', 'window.js', 'host.js', 'audio-worker.js', 'uia-worker.js', 'screen-capture-worker.js', 'camera-worker.js', 'bridges\glic_bridge.js', 'bridges\home_bridge.js', 'extension\manifest.json') {
   if (-not (Test-Path (Join-Path $layout $file))) { throw "The package layout has no $file; the app build didn't reach the layout" }
 }

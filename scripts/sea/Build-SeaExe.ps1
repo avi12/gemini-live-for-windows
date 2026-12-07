@@ -4,7 +4,7 @@
   the built app (main.js beside it) and doubles as the browsers' native messaging host (host.js).
 
 .DESCRIPTION
-  Steps: take the Node scripts\Get-Node.ps1 fetched (one version, package\build-config.json), verify its
+  Steps: take the Node scripts\sea\Get-Node.ps1 fetched (one version, package\build-config.json), verify its
   Authenticode signature, make a SEA blob of a tiny CommonJS stub (app\src\entry\sea\sea-stub.ts), inject
   it into a copy of node.exe with postject (pinned: Node 24 has no --build-sea, that arrives in 25.5),
   flip the PE subsystem to Windows GUI so no console shows (stdin and stdout pipes still work), then
@@ -25,7 +25,7 @@
   Skips the run against the fixture.
 
 .EXAMPLE
-  pwsh scripts\Build-SeaExe.ps1 -OutDirectory build\app
+  pwsh scripts\sea\Build-SeaExe.ps1 -OutDirectory build\app
 #>
 [CmdletBinding()]
 param(
@@ -42,8 +42,8 @@ $PostjectVersion = '1.0.0-alpha.6'
 $SeaFuse = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'
 $DynwinrtEntry = 'node_modules\@microsoft\dynwinrt\dist\win32-unsafe.js'
 
-$root = Split-Path $PSScriptRoot -Parent
-$sea = Join-Path $PSScriptRoot 'sea'
+$root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$sea = $PSScriptRoot
 $app = Join-Path $root 'app'
 
 function Invoke-Native([string] $what, [scriptblock] $command) {
