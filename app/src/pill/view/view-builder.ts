@@ -94,6 +94,7 @@ export function buildView(context: PillContext) {
     keyError: state.keyError,
     isSigningIn: state.isSigningIn,
     isSignInDone: isSignInDone(context),
+    isExtensionLinked: state.isExtensionLinked,
     canLeaveConnection: state.isConnectionOpenedByUser,
     googleAccount: deps.settings.googleAccount,
     activeMethod: activeMethodOf(context),

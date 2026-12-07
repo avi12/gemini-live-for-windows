@@ -179,7 +179,7 @@ export function createLinkClients({
   messageTimeoutMs: number;
   onCookies: (cookies: readonly BrowserCookie[]) => void;
   onConnected: () => void;
-  // Whether any browser's extension is connected, each time that changes
+  // True each time a browser's extension connects (also a second one), false once none is left
   onLinkChanged: (isLinked: boolean) => void;
   onSeveralBrowsers: (isSeveral: boolean) => void;
   claims: ReturnType<typeof createExtensionClaims>;
@@ -275,7 +275,13 @@ export function createLinkClients({
       onClosed(closed) {
         if (clients.delete(closed)) {
           log.write("session link: extension disconnected");
-          onLinkChanged(clients.size > 0);
+
+          // One of several browsers going is no news: the link stays, and a "linked" that comes is a
+          // browser connecting
+          if (clients.size === 0) {
+            onLinkChanged(false);
+          }
+
           void recount();
         }
       }

@@ -92,6 +92,15 @@
   {@const { folder, isPathFirst } = setup}
   {@const isFolderReady = folder !== PENDING_EXTENSION_FOLDER}
   <stack-panel class="steps">
+    <!-- Linked already (set up before, or in another browser): the steps are not needed to go on -->
+    {#if view.isExtensionLinked}
+      <ChipButton
+        glyph={Glyph.CHECK}
+        helpText="Uses the browser extension's Google account with Gemini Live"
+        label="Continue to Gemini"
+        onclick={() => sendAction({ kind: PillActionKind.CONTINUE_WITH_EXTENSION })}
+      />
+    {/if}
     {#if isPathFirst}
       <NumberedStep position={1} text={COPY_PATH_STEP}>
         {#if isFolderReady}

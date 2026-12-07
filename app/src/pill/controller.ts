@@ -10,6 +10,7 @@ import type { CaptionLog } from "@/pill/captions/caption-log.ts";
 import { createPillState, runInBackground } from "@/pill/context.ts";
 import type { PillContext, PillState } from "@/pill/context.ts";
 import { onDisplaysChanged } from "@/pill/menus/displays.ts";
+import { onExtensionLinkChanged } from "@/pill/menus/extension-link.ts";
 import { refreshMicrophones } from "@/pill/menus/microphones.ts";
 import { onChromiumChanged, onSignedIn } from "@/pill/menus/setup-panels.ts";
 import type { PillDeps } from "@/pill/ports.ts";
@@ -160,10 +161,12 @@ function subscribeAll({ context, taken }: { context: PillContext; taken: (() => 
       )
     ),
     watch(
-      deps.google.onExtensionLinkChanged(isLinked => {
-        state.isExtensionLinked = isLinked;
-        changed();
-      })
+      deps.google.onExtensionLinkChanged(isLinked =>
+        onExtensionLinkChanged({
+          context,
+          isLinked
+        })
+      )
     ),
     watch(deps.updates.onReadyChanged(changed)),
     watch(deps.displays.onChanged(() => onDisplaysChanged(context))),

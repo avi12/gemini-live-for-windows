@@ -527,6 +527,41 @@ describe("the extension steps", () => {
     }
   });
 
+  it("closes the extension steps and continues when an extension connects while they are open", async () => {
+    const pill = await started({ engineKind: EngineKind.API_KEY });
+    await pill.controller.apply({ kind: PillActionKind.OPEN_EXTENSION_STEPS });
+    await settle();
+    assert.notEqual(pill.controller.view()?.extensionSetup, null);
+
+    for (const listener of pill.listeners.extensionLink) {
+      listener(true);
+    }
+
+    await settle();
+    assert.equal(pill.controller.view()?.extensionSetup, null);
+    assert.equal(pill.world.googleWay, ConnectionMethod.EXTENSION);
+    assert.equal(pill.controller.view()?.engine, EngineKind.GOOGLE);
+  });
+
+  it("offers to continue on steps opened with the extension already linked, and a second browser connecting is no change while they are closed", async () => {
+    const pill = await started({ engineKind: EngineKind.API_KEY });
+    for (const listener of pill.listeners.extensionLink) {
+      listener(true);
+    }
+
+    await settle();
+    assert.equal(pill.controller.view()?.engine, EngineKind.API_KEY);
+    await pill.controller.apply({ kind: PillActionKind.OPEN_EXTENSION_STEPS });
+    await settle();
+    assert.equal(pill.controller.view()?.isExtensionLinked, true);
+    assert.notEqual(pill.controller.view()?.extensionSetup, null);
+
+    await pill.controller.apply({ kind: PillActionKind.CONTINUE_WITH_EXTENSION });
+    await settle();
+    assert.equal(pill.controller.view()?.extensionSetup, null);
+    assert.equal(pill.controller.view()?.engine, EngineKind.GOOGLE);
+  });
+
   it("tags the open way only once it is connected, and the tag follows the open one", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.OPEN_SIGN_IN_STEPS });

@@ -10,7 +10,7 @@ import type { PillContext } from "@/pill/context.ts";
 import { isSignInDone, runInBackground } from "@/pill/context.ts";
 
 // The Google way the person picked is the one the connect card tags "In use" once it connects
-function rememberGoogleWay({ context, way }: { context: PillContext; way: GoogleWay }) {
+export function rememberGoogleWay({ context, way }: { context: PillContext; way: GoogleWay }) {
   runInBackground({
     context,
     task: context.deps.settings.setGoogleWay(way),

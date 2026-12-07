@@ -1,8 +1,9 @@
-import { EngineKind, PillActionKind } from "@gemini-live/protocol/view";
+import { PillActionKind } from "@gemini-live/protocol/view";
 import type { PillAction } from "@gemini-live/protocol/view";
 
 import type { PillContext } from "@/pill/context.ts";
 import { runInBackground } from "@/pill/context.ts";
+import { continueWithExtension } from "@/pill/menus/extension-link.ts";
 import { checkKeyAsTyped, submitKey } from "@/pill/menus/key-check.ts";
 import { refreshMicrophones, setMicrophone } from "@/pill/menus/microphones.ts";
 import {
@@ -19,26 +20,13 @@ import {
   openSignInSteps,
   signInGoogle
 } from "@/pill/menus/setup-panels.ts";
-import { switchEngine } from "@/pill/session/conversation.ts";
+import { useGoogleEngine } from "@/pill/menus/use-google-engine.ts";
 
 // Backs out of the prompt to the choices, where another way to connect can be picked; the engine
 // stays as it is until one is
 function cancelKey(context: PillContext) {
   hideKeyPanel(context);
   openConnection(context);
-}
-
-// Both Google ways (sign in, extension) are the Google engine's: pressing one while on the key engine
-// moves to it, so the session that arrives is the one used and the card closes
-function useGoogleEngine(context: PillContext) {
-  runInBackground({
-    context,
-    task: switchEngine({
-      context,
-      kind: EngineKind.GOOGLE
-    }),
-    name: "switching to the Google engine"
-  });
 }
 
 // What the person feeds in: the microphone, the API key, the extension, a link or text to copy
@@ -78,6 +66,9 @@ export async function applyInputAction({ context, action }: { context: PillConte
     case PillActionKind.CONNECT_EXTENSION:
       connectExtension(context);
       useGoogleEngine(context);
+      return true;
+    case PillActionKind.CONTINUE_WITH_EXTENSION:
+      continueWithExtension(context);
       return true;
     case PillActionKind.OPEN_EXTENSION_STEPS:
       openExtensionSteps(context);

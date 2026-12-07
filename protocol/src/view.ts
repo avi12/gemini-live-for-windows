@@ -145,6 +145,8 @@ export const pillViewSchema = z.object({
   // The Google sign-in window is open: the connect card shows its step until it closes or is left
   isSigningIn: z.boolean(),
   isSignInDone: z.boolean(),
+  // The browser extension is linked to the app: its steps offer to continue to Gemini
+  isExtensionLinked: z.boolean(),
   // The connect card was opened by the person, so it has a Back button
   canLeaveConnection: z.boolean(),
   // Who signed in with Google; null until someone has
@@ -205,6 +207,7 @@ export const EMPTY_PILL_VIEW: PillView = {
   keyError: null,
   isSigningIn: false,
   isSignInDone: false,
+  isExtensionLinked: false,
   canLeaveConnection: false,
   googleAccount: null,
   activeMethod: null,
@@ -246,6 +249,7 @@ export const PillActionKind = {
   OPEN_SIGN_IN_STEPS: "openSignInSteps",
   SIGN_IN_GOOGLE: "signInGoogle",
   CONTINUE_WITH_GOOGLE: "continueWithGoogle",
+  CONTINUE_WITH_EXTENSION: "continueWithExtension",
   CANCEL_SIGN_IN: "cancelSignIn",
   OPEN_CONNECTION: "openConnection",
   CLOSE_CONNECTION: "closeConnection",
@@ -301,6 +305,7 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(PillActionKind.OPEN_SIGN_IN_STEPS) }),
   z.object({ kind: z.literal(PillActionKind.SIGN_IN_GOOGLE) }),
   z.object({ kind: z.literal(PillActionKind.CONTINUE_WITH_GOOGLE) }),
+  z.object({ kind: z.literal(PillActionKind.CONTINUE_WITH_EXTENSION) }),
   z.object({ kind: z.literal(PillActionKind.CANCEL_SIGN_IN) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_CONNECTION) }),
   z.object({ kind: z.literal(PillActionKind.CLOSE_CONNECTION) }),
