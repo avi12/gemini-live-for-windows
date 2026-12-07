@@ -3,7 +3,7 @@ import type { PillAction } from "@gemini-live/protocol/view";
 
 import type { PillContext } from "@/pill/context.ts";
 import { runInBackground } from "@/pill/context.ts";
-import { setFocusable } from "@/pill/menus/setup-panels.ts";
+import { setFocusable } from "@/pill/menus/connect/setup-panels.ts";
 import { checkForUpdates, installUpdate, setAutoUpdate } from "@/pill/menus/update-menu.ts";
 import { endConversation } from "@/pill/session/conversation.ts";
 

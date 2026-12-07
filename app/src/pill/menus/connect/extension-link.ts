@@ -1,8 +1,8 @@
 import { ConnectionMethod } from "@gemini-live/protocol/view";
 
 import type { PillContext } from "@/pill/context.ts";
-import { rememberGoogleWay } from "@/pill/menus/setup-panels.ts";
-import { continueWithGoogle } from "@/pill/menus/use-google-engine.ts";
+import { rememberGoogleWay } from "@/pill/menus/connect/setup-panels.ts";
+import { continueWithGoogle } from "@/pill/menus/connect/use-google-engine.ts";
 
 // "Continue to Gemini Live" on the extension's steps, once its link is there: the extension is the way in
 // use, the steps close and Gemini starts on the Google engine

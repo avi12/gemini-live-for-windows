@@ -2,9 +2,9 @@ import { EngineKind, LiveStatus } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { runInBackground } from "@/pill/context.ts";
-import { hideKeyPanel } from "@/pill/menus/connect-ways.ts";
+import { hideKeyPanel } from "@/pill/menus/connect/connect-ways.ts";
+import { askForKey, onExtensionNeeded } from "@/pill/menus/connect/setup-panels.ts";
 import { showOn } from "@/pill/menus/displays.ts";
-import { askForKey, onExtensionNeeded } from "@/pill/menus/setup-panels.ts";
 import { connect, followEngine } from "@/pill/session/engine-events.ts";
 import { detach, setStatus } from "@/pill/session/session-state.ts";
 

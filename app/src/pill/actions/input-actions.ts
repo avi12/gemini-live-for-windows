@@ -2,10 +2,9 @@ import { ConnectionMethod, PillActionKind } from "@gemini-live/protocol/view";
 import type { PillAction } from "@gemini-live/protocol/view";
 
 import type { PillContext } from "@/pill/context.ts";
-import { closeSteps, hideKeyPanel } from "@/pill/menus/connect-ways.ts";
-import { continueWithExtension } from "@/pill/menus/extension-link.ts";
-import { checkKeyAsTyped, submitKey } from "@/pill/menus/key-check.ts";
-import { refreshMicrophones, setMicrophone } from "@/pill/menus/microphones.ts";
+import { closeSteps, hideKeyPanel } from "@/pill/menus/connect/connect-ways.ts";
+import { continueWithExtension } from "@/pill/menus/connect/extension-link.ts";
+import { checkKeyAsTyped, submitKey } from "@/pill/menus/connect/key-check.ts";
 import {
   askForKey,
   closeConnection,
@@ -15,8 +14,9 @@ import {
   openExtensionSteps,
   openSignInSteps,
   signInGoogle
-} from "@/pill/menus/setup-panels.ts";
-import { continueWithGoogle, useGoogleEngine } from "@/pill/menus/use-google-engine.ts";
+} from "@/pill/menus/connect/setup-panels.ts";
+import { continueWithGoogle, useGoogleEngine } from "@/pill/menus/connect/use-google-engine.ts";
+import { refreshMicrophones, setMicrophone } from "@/pill/menus/microphones.ts";
 
 // Backs out of the prompt to the choices, where another way to connect can be picked; the engine
 // stays as it is until one is

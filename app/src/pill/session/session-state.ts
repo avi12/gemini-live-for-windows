@@ -2,7 +2,7 @@ import { REST_GLOW } from "@gemini-live/protocol/view";
 
 import { LiveStatus } from "@/contracts/live-engine.ts";
 import type { PillContext } from "@/pill/context.ts";
-import { closeSetup } from "@/pill/menus/setup-panels.ts";
+import { closeSetup } from "@/pill/menus/connect/setup-panels.ts";
 
 export function setStatus({ context, status, detail = "" }: { context: PillContext; status: string; detail?: string }) {
   context.state.status = status;

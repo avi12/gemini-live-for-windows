@@ -6,8 +6,8 @@ import { errorMessage } from "@/lib/error-message.ts";
 import type { PillContext } from "@/pill/context.ts";
 import { isCurrent, runInBackground } from "@/pill/context.ts";
 import { followGlow } from "@/pill/glow/glow-state.ts";
+import { askForKey, onExtensionNeeded } from "@/pill/menus/connect/setup-panels.ts";
 import { refreshMicrophones } from "@/pill/menus/microphones.ts";
-import { askForKey, onExtensionNeeded } from "@/pill/menus/setup-panels.ts";
 import { detach, setMuted, setStatus } from "@/pill/session/session-state.ts";
 
 const API_KEY_ERROR = /API key/i;

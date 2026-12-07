@@ -5,7 +5,7 @@ import { PillActionKind } from "@gemini-live/protocol/view";
 
 import { EngineKind, LiveStatus } from "@/contracts/live-engine.ts";
 import { KeyFailure } from "@/live/api/check-api-key.ts";
-import { KEY_FAILURE_MESSAGE } from "@/pill/menus/key-messages.ts";
+import { KEY_FAILURE_MESSAGE } from "@/pill/menus/connect/key-messages.ts";
 import { expectedView, LISTENING, started } from "@/pill/testing/expected-view.ts";
 import { DESK, HEADSET } from "@/pill/testing/fake-deps.ts";
 import { settle } from "@/pill/testing/fake-pill.ts";
