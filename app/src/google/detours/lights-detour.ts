@@ -1,6 +1,7 @@
 import { LiveStatus } from "@/contracts/live-engine.ts";
 import type { LiveEventSink } from "@/google/engine/live-event-sink.ts";
 import type { HomeHost } from "@/google/home/home-host.ts";
+import { onOff } from "@/google/home/lights.ts";
 import type { Logger } from "@/google/ports.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
@@ -27,7 +28,7 @@ export function runLightsDetour({
 }) {
   return runner.run({
     request,
-    statusText: `Turning the lights ${isOn ? "on" : "off"}…`,
+    statusText: `Turning the lights ${onOff(isOn)}…`,
     async detour() {
       try {
         sink.transcript({

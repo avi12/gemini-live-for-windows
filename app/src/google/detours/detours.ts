@@ -1,5 +1,4 @@
 import type { LiveEventSink } from "@/google/engine/live-event-sink.ts";
-import type { GlicHost } from "@/google/glic/glic-host.ts";
 import type { HomeHost } from "@/google/home/home-host.ts";
 import type { Logger } from "@/google/ports.ts";
 import type { SharedView } from "@/google/shared-view.ts";
@@ -8,7 +7,7 @@ import { createDetourRunner } from "./detour-runner.ts";
 import { runLightsDetour } from "./lights-detour.ts";
 import { webSearchPrompt } from "./screen-prompt.ts";
 import { appName } from "./spoken-intent.ts";
-import { runTextDetour } from "./text-turn.ts";
+import { runTextDetour, type TextTurnHost } from "./text-turn.ts";
 
 export interface SpeechRecord {
   lastUserUtterance: string;
@@ -35,7 +34,7 @@ export function createDetours({
   sink,
   speech
 }: {
-  host: Pick<GlicHost, "start" | "runAction" | "isActive">;
+  host: TextTurnHost;
   home: Pick<HomeHost, "setLights">;
   view: SharedView;
   log: Logger;

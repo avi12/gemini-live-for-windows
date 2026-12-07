@@ -8,7 +8,7 @@ const UNREACHABLE = "I couldn't reach your Google Home.";
 
 const FALLBACK_LIGHTS_NAME = "PC lights";
 
-function onOff(isOn: boolean) {
+export function onOff(isOn: boolean) {
   return isOn ? "on" : "off";
 }
 

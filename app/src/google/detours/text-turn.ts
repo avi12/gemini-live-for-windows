@@ -16,6 +16,9 @@ const SPEECH_SETTLE_MS = 1800;
 const MAX_SPEECH_WAIT_MS = 20_000;
 const SPEECH_POLL_MS = 150;
 
+// What a text turn needs of the glic host
+export type TextTurnHost = Pick<GlicHost, "start" | "runAction" | "isActive">;
+
 // Returns once Gemini has stopped talking for now: it gets a short grace to start answering, then
 // until its captions have been still for a moment, up to a cap. There is no "speaking" signal from
 // the page, so a still caption is the best sign it has finished.
@@ -44,7 +47,7 @@ export function runTextDetour({
   buildPrompt
 }: {
   runner: ReturnType<typeof createDetourRunner>;
-  host: Pick<GlicHost, "start" | "runAction" | "isActive">;
+  host: TextTurnHost;
   sink: LiveEventSink;
   log: Logger;
   now: () => number;
@@ -78,7 +81,7 @@ async function askTextPath({
   log
 }: {
   prompt: string;
-  host: Pick<GlicHost, "start" | "runAction" | "isActive">;
+  host: TextTurnHost;
   sink: LiveEventSink;
   log: Logger;
 }) {

@@ -8,6 +8,19 @@ import { classifyRefusal, classifyUtterance, IntentKind, type SpokenIntent } fro
 // beat Gemini's spoken refusal most of the time
 const INTENT_SETTLE_MS = 1100;
 
+// The two requests Gemini's text path answers
+function runTextIntent({
+  detours,
+  request,
+  kind
+}: {
+  detours: Detours;
+  request: string;
+  kind: typeof IntentKind.APP | typeof IntentKind.WEB;
+}) {
+  return kind === IntentKind.APP ? detours.runAppAction(request) : detours.runWebSearch(request);
+}
+
 function runIntent({ detours, request, intent }: { detours: Detours; request: string; intent: SpokenIntent }) {
   const isLights = intent.kind === IntentKind.LIGHTS;
   if (isLights) {
@@ -17,7 +30,11 @@ function runIntent({ detours, request, intent }: { detours: Detours; request: st
     });
   }
 
-  return intent.kind === IntentKind.APP ? detours.runAppAction(request) : detours.runWebSearch(request);
+  return runTextIntent({
+    detours,
+    request,
+    kind: intent.kind
+  });
 }
 
 // The user's request has stopped changing: if it plainly targets a Google app, the lights or the
@@ -61,8 +78,11 @@ function createRefusalHandler({ detours, speech }: { detours: Detours; speech: S
     }
 
     handledRefusalIndex = index;
-    const request = speech.lastUserUtterance;
-    void (refusal === IntentKind.APP ? detours.runAppAction(request) : detours.runWebSearch(request));
+    void runTextIntent({
+      detours,
+      request: speech.lastUserUtterance,
+      kind: refusal
+    });
   };
 }
 
