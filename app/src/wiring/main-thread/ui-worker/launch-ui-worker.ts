@@ -17,12 +17,9 @@ import {
   superviseUiWorker
 } from "@/wiring/main-thread/ui-worker/worker-supervisor.ts";
 import type { UiWorkerData } from "@/wiring/ui-thread/ui-worker-data.ts";
+import { writeLog } from "@/wiring/write-log.ts";
 
 const HOST_EXECUTABLE = "GeminiLiveHost.exe";
-
-function writeLog(message: string) {
-  log.write(message);
-}
 
 // Packaged, a browser can't start an exe inside the package folder, so the host goes through the
 // package's app execution alias; unpackaged, it sits beside the app

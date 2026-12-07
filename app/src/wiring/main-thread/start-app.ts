@@ -3,7 +3,6 @@ import { roInitialize } from "@microsoft/dynwinrt";
 
 import { claimInstance } from "@/core/instance/instance.ts";
 import { refreshInstalledExtension } from "@/core/link/extension-setup.ts";
-import { log } from "@/core/log/log.ts";
 import { keepRunningOnUnhandledErrors } from "@/core/log/unhandled-errors.ts";
 import { loadSettingsAtStart } from "@/core/settings/settings.ts";
 import { readInstalledVersion } from "@/core/updates/version/installed-version.ts";
@@ -21,10 +20,7 @@ import { createTriggerRelay } from "@/wiring/main-thread/triggers/trigger-relay.
 import { openChannels } from "@/wiring/main-thread/ui-worker/channels.ts";
 import { launchUiWorker } from "@/wiring/main-thread/ui-worker/launch-ui-worker.ts";
 import { registerCrashRestart, startWindowsAppSdk } from "@/wiring/main-thread/windows-runtime.ts";
-
-function writeLog(message: string) {
-  log.write(message);
-}
+import { writeLog } from "@/wiring/write-log.ts";
 
 // While `bun run dev` runs, each saved file is swapped in place; the controller is then made again by
 // the newest code over the same windows, links and workers, and a conversation in progress goes on
@@ -55,8 +51,9 @@ export async function startApp({ files: shipped }: { files: ShippedFiles }) {
   keepRunningOnUnhandledErrors();
   ensureDpiAware();
   const relay = createTriggerRelay({ log: writeLog });
+  const args = userArguments(process.argv);
   const claim = await claimInstance({
-    trigger: triggerOf(describeActivation({ args: userArguments(process.argv) })),
+    trigger: triggerOf(describeActivation({ args })),
     onTrigger: trigger =>
       relay.send({
         trigger,
@@ -75,10 +72,10 @@ export async function startApp({ files: shipped }: { files: ShippedFiles }) {
   roInitialize();
 
   const activation = describeActivation({
-    args: userArguments(process.argv),
+    args,
     packagedKind: isPackaged ? await readPackagedKind() : undefined
   });
-  writeLog(`activation: ${activation.kind} (packaged: ${isPackaged}, args: ${userArguments(process.argv).join(" ")})`);
+  writeLog(`activation: ${activation.kind} (packaged: ${isPackaged}, args: ${args.join(" ")})`);
   void refreshInstalledExtension({ shippedDir: files.extensionDirectory });
   const channels = openChannels();
   const { settings, isFirstRun } = await loadSettingsAtStart();

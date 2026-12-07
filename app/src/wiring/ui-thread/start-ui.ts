@@ -3,7 +3,6 @@ import type { MountedPill } from "@gemini-live/pill/mount";
 import { startTimer } from "winui-svelte/window";
 import { bringWindowToFront, trackForeground } from "winui-svelte/window/foreground";
 
-import { log } from "@/core/log/log.ts";
 import { keepRunningOnUnhandledErrors } from "@/core/log/unhandled-errors.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import { noop } from "@/lib/noop.ts";
@@ -17,10 +16,7 @@ import { startKeyTriggers } from "@/wiring/ui-thread/ui-entry.ts";
 import { startGoogle } from "@/wiring/ui-thread/ui-google.ts";
 import { startOverlayWindows } from "@/wiring/ui-thread/ui-overlays.ts";
 import type { UiWorkerData } from "@/wiring/ui-thread/ui-worker-data.ts";
-
-function writeLog(message: string) {
-  log.write(message);
-}
+import { writeLog } from "@/wiring/write-log.ts";
 
 // The pill's window in physical pixels, for the abilities the controller asks of it
 function surfaceOf(window: ReturnType<MountedPill["window"]>) {
