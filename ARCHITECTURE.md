@@ -10,7 +10,7 @@ For setup and usage, see the [README](README.md).
 
 - Win+C opens a conversation in about a second, with no visible browser.
 - Gemini's own client does the audio, echo cancellation and voice, so the app never speaks text itself.
-- The user's Google session stays owned by their browser.
+- With the extension, the user's Google session stays owned by their browser. Without it, the user can sign in inside the app.
 - Each engine can be used alone, and the API key engine needs no browser.
 
 **Non-goals**
@@ -39,8 +39,10 @@ flowchart LR
   Conv --> LiveSession["LiveSession (WebSocket)"]
   LiveSession --> LiveApi["Gemini Live API"]
   Ext["Browser extension"] -- "session over loopback WebSocket" --> SessionLink["Session link"]
-  SessionLink --> GlicHost
-  SessionLink --> HomeHost
+  SessionLink --> Hub["Session hub"]
+  SignIn["Sign-in window (WebView2)"] --> Hub
+  Hub --> GlicHost
+  Hub --> HomeHost
   Ext -- "native messaging" --> NativeHost["GeminiLiveHost.exe"]
   NativeHost -- "link file" --> SessionLink
 ```
@@ -55,18 +57,19 @@ The app is one Node process with a few worker threads. The pill is the only wind
 | Pill (UI)                 | `pill/` (Svelte on winui-svelte); the wire in `protocol/src/view.ts` | The window the user sees: state, captions, links, the gear menu and the setup panels. It owns no session logic; it draws the `view` it is sent and reports what the user did. Runs on the UI worker. |
 | Pill (controller)         | `app/src/pill/`                                                      | Owns the pill's state, builds the `view` from the engine and settings, and answers the actions. `host/` is the main thread's end of the pill link.                                                   |
 | Engine interface          | `app/src/contracts/live-engine.ts`                                   | The one contract both engines satisfy: status, transcript, links, mute and start/stop.                                                                                                               |
-| Google engine             | `app/src/google/` (`google-engine.ts`, `glic/`, `web-host/`)         | Runs Gemini's web client in a hidden WebView2 and reads its state through the bridge.                                                                                                                |
+| Google engine             | `app/src/google/` (`engine/`, `glic/`, `web-host/`)                  | Runs Gemini's web client in a hidden WebView2 and reads its state through the bridge.                                                                                                                |
 | Detours                   | `app/src/google/detours/`                                            | Routes requests Live can't serve: lights to Home, app or web requests to Gemini's text path.                                                                                                         |
-| Home                      | `app/src/google/home-host.ts`, `app/src/google/protocols/home.ts`    | Drives the PC lights through the Google Home web app.                                                                                                                                                |
+| Home                      | `app/src/google/home/`, `app/src/google/protocols/home.ts`           | Drives the PC lights through the Google Home web app.                                                                                                                                                |
 | API key engine            | `app/src/live/`                                                      | Streams mic audio and screen frames to the public Live API over a WebSocket. Audio runs on its own worker (`app/src/media/audio/`).                                                                  |
-| Session link              | `app/src/google/session/`, `app/src/core/link/`                      | Accepts the browser's Google session over a loopback WebSocket, one token per run.                                                                                                                   |
+| Session link              | `app/src/google/session/link/`, `app/src/core/link/`                 | Accepts the browser's Google session over a loopback WebSocket, one token per run.                                                                                                                   |
+| Sign-in window            | `app/src/google/session/sign-in/`                                    | A visible WebView2 on the Gemini page's profile; reads the cookies and who signed in, then closes. `session/session-hub.ts` hands them on like the extension's.                                      |
 | Native host               | `app/src/host.ts`, `app/src/core/native-host/`                       | The same exe, copied as `GeminiLiveHost.exe`: the native messaging program the extension calls to learn the app's link.                                                                              |
 | Bridges                   | `bridge/**/*.ts`, built to `bridge/dist/*.js`                        | Injected at document-start into the hidden pages. They install the host object, watch Live and answer the app.                                                                                       |
 | Extension                 | `extension/` (WXT)                                                   | Pushes the Google session to the app whenever Google rotates it.                                                                                                                                     |
 | Updates                   | `app/src/core/updates/`                                              | Polls the repository's `docs/updates.json` at start and every six hours, downloads a newer `.msix` and checks its SHA-256, then offers "Restart to update" in the gear menu.                         |
 | Messaging                 | `messaging/`                                                         | Typed envelopes shared by the bridges, the extension and the app.                                                                                                                                    |
 | Settings and secrets      | `app/src/core/settings/`, `app/src/core/secret/`                     | Engine choice in settings. The API key is stored with DPAPI for the Windows user.                                                                                                                    |
-| Lint rules                | `eslint-rules/`, `.oxlintrc.json`                                    | Enforce the code style.                                                                                                                                                                              |
+| Lint rules                | `eslint.config.js`, `.oxlintrc.json`                                 | Enforce the code style.                                                                                                                                                                              |
 
 ## Flows
 
@@ -131,7 +134,13 @@ sequenceDiagram
 
 Gemini's client owns the audio. The bridge only reads the Live wire to learn who spoke, and reports that to the app.
 
+### Connecting
+
+The connect card offers three ways: sign in with Google, the browser extension, or an API key. `app/src/pill/menus/connect/` is its controller: `connect-ways.ts` says for each way whether its steps are open, how they close and whether it is connected, so one way is open at a time and only a connected one is tagged "In use". The two Google ways run the Google engine, the key runs the API key engine.
+
 ### Google session
+
+With the extension:
 
 ```mermaid
 sequenceDiagram
@@ -147,7 +156,9 @@ sequenceDiagram
   Note over Ext,SL: Google rotates a cookie, so the extension pushes it again
 ```
 
-The browser stays the only owner of the session. The app never rotates the cookies, so the two can't invalidate each other.
+The browser stays the only owner of the session. While the extension is connected the app blocks Google's cookie rotation in its pages, so the two can't invalidate each other.
+
+With in-app sign-in there is no second owner: the sign-in window and the hidden Gemini page share one WebView2 profile, the page rotates its own cookies, and at start it prefers the profile's session over the older saved copy.
 
 ### API key engine
 
@@ -163,7 +174,7 @@ Mic chunks and screen frames are two producers writing to the same socket, so li
 
 ## The app (`app/`)
 
-`app/` is the whole app in TypeScript on [winui-svelte](https://github.com/avi12/winui-svelte), the pill, engines and overlays in one process. `scripts/install.ps1` builds it: `app/` bundles into `main.js`, `window.js`, `host.js`, `audio-worker.js` and `uia-worker.js`, and `scripts/sea/Build-SeaExe.ps1` turns the bundled `node.exe` into `GeminiLive.exe` (a single-executable application) with `package/AppxManifest.xml` as its manifest. The native messaging host is that same exe, copied as `GeminiLiveHost.exe`.
+`app/` is the whole app in TypeScript on [winui-svelte](https://github.com/avi12/winui-svelte), the pill, engines and overlays in one process. `scripts/install.ps1` builds it: `app/` bundles into `main.js`, `window.js`, `host.js` and the audio, UI Automation, screen capture and camera workers, and `scripts/sea/Build-SeaExe.ps1` turns the bundled `node.exe` into `GeminiLive.exe` (a single-executable application) with `package/AppxManifest.xml` as its manifest. The native messaging host is that same exe, copied as `GeminiLiveHost.exe`.
 
 ```mermaid
 flowchart LR
@@ -194,7 +205,7 @@ _Four `MessageChannel`s join the two threads, one per concern, and each carries 
 - **Why two threads.** WinUI's message loop never gives its thread back, and a `WebView2` control, a window and a global hotkey all belong to the thread that made them. So the pill window, the overlays, the Copilot key's hidden window and the two Google pages live on the UI worker. The pill controller, settings, media and the API key engine stay on the main thread, which is never blocked by painting.
 - **The Google engine crosses the link.** The glic page is a `WebView2`, so it runs on the UI worker. `google/remote/` is the link: `google-server.ts` runs the real engine there, and `google-client.ts` hands the controller a `LiveEngine` that looks like any other and forwards every call and event. Each message names its engine, since a stale one can still be winding down when the next starts.
 - **One engine contract.** `contracts/live-engine.ts` is what the pill controller sees of either engine, including `onExtensionNeeded` (a session is wanted but the extension never connected) and `useCamera`. The controller subscribes to the running engine, so nothing about the extension or the camera is global.
-- **Shared wire types.** `protocol/` holds what both `pill/` and `app/` read: the pill's `view` and `PillAction` schemas, the window messages, and the extension link. The window's own abilities (`bringToFront`, `moveBy`) travel on the pill's link and are answered on the UI worker (`pill/host/window/window-abilities.ts`).
+- **Shared wire types.** `protocol/` holds what more than one package reads: the pill's `view` and `PillAction` schemas, the window messages, the extension link, the Google session's cookie names and URLs, and the picture and screen-text payloads of the glic bridge. The window's own abilities (`bringToFront`, `moveBy`) travel on the pill's link and are answered on the UI worker (`pill/host/window/window-abilities.ts`).
 - **Composition is in `wiring/`.** `main.ts`, `window.ts` and `host.ts` are three lines each. `wiring/main-thread/start-app.ts` claims the instance, starts the Windows App SDK, builds the controller and launches the UI worker; `wiring/ui-thread/start-ui.ts` mounts the pill and starts the rest of the UI worker's parts, each failing alone.
 
 | Folder (`app/src/`) | Role                                                                                                                              |
@@ -266,12 +277,12 @@ app/                   the whole app in TypeScript on winui-svelte (src/main.ts,
   src/core/            settings, secrets, log, updates, single instance, native host, extension setup
   src/entry/           activation, DPI, the Copilot key fast path, the SEA stub
   src/pill/            the pill controller and its link
-  src/google/          the Google engine: glic and Home hosts, detours, session link
+  src/google/          the Google engine: glic and Home hosts, detours, session (sign-in and extension link)
   src/live/            the API key engine
   src/media/           displays, capture, screen text, camera, audio
   src/overlays/        share border
 pill/                  the pill's UI: Svelte on winui-svelte (src/, dev/, fonts/)
-protocol/              the wire shared by the pill, the app and the extension: the pill view and actions, the extension link
+protocol/              shared by the packages: the pill view and actions, the extension link, the Google session, glic payloads
 bridge/                TypeScript injected into the hidden pages: glic/, home/, shared/ (built into dist/)
 extension/             companion browser extension (WXT)
 messaging/             typed message envelopes shared across channels

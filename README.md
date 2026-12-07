@@ -16,7 +16,8 @@ https://github.com/user-attachments/assets/46c1a0e1-f0db-4c0c-8835-ba38f46a29fb
 ## Requirements
 
 - Windows 11 23H2 or newer, up to date, so it has the **Customize Copilot key on keyboard** setting that lets you choose what Win+C opens
-- A Chromium browser (Chrome, Edge, Brave…) that can sideload an extension in Developer mode, signed in to the Google account you use Gemini with
+- A Google account you use Gemini with, or your own Gemini API key
+- Only for the browser extension way of connecting: a Chromium browser (Chrome, Edge, Brave…) that can sideload an extension in Developer mode, signed in to that account
 
 Nothing else to install by hand: the package carries its own Node, which the app runs on (about 90 MB of the download) and the install script adds the Windows App SDK 2.2 runtime if your PC lacks it.
 
@@ -34,16 +35,27 @@ Download the files from the [latest release](https://github.com/avi12/gemini-liv
    The release is signed with a self-signed certificate, so the first install asks once (UAC) to trust it. If the Windows App SDK 2.2 runtime is missing, the script first installs it from Microsoft's installer, which it runs only when the signature is Microsoft's. Later versions install over it and keep your microphone permission.
 3. **Set it as Win+C.** The script opens Settings › Personalization › Text input. Under **Customize Copilot key on keyboard**, choose **Gemini Live**. That setting covers both the Copilot key and Win+C.
 
-### The browser extension
+### Connect Gemini
 
-The extension hands the app your browser's Google session, so Gemini runs signed in as you.
+Press Win+C. While Gemini Live has nothing to connect with, the pill shows a card with three ways, one open at a time. Press a way to open its steps and press it again to close them. The way Gemini Live is connected by is tagged **In use**. To change it later, click the gear and choose **Set up Gemini authentication** (**Back** leaves things as they are).
 
-It comes with the app, which asks on its first launch: click **Add the browser extension**, which opens your browser's extensions page (or **Use an API key instead** to skip the extension):
+#### Sign in with Google
 
-1. On that page, turn on **Developer mode** (top right).
-2. Drag the **Gemini Live extension** folder from the app onto the page. Or click **Copy folder path**, choose **Load unpacked** on the page, and paste the path into the folder picker (the app offers this first when a screen reader is running).
+Uses your Gemini subscription, with nothing to install. Press **Continue with Google** and sign in in the window that opens. It closes by itself, and the card shows your name and picture. Press **Continue to Gemini Live**, or **Switch account**.
 
-Once the extension hands over your Google session, the setup closes by itself and Gemini starts listening.
+#### Sideload the extension
+
+Uses the Google account a Chromium browser is signed in to: the extension hands the app that session. It comes with the app, and this way is listed only when a Chromium browser is installed.
+
+1. Press **Open the extensions page**.
+2. On that page, turn on **Developer mode** (top right).
+3. Drag the **Gemini Live extension** folder from the app onto the page.
+
+When a screen reader is running, the steps are instead: **Copy folder path**, **Open the extensions page**, then turn on Developer mode, choose **Load unpacked** and paste the path into the folder picker.
+
+If the extension connects while the steps are open, they close and Gemini starts by itself. If it is connected already, press **Continue to Gemini Live**.
+
+Use it in one browser at a time. Adding it to another browser turns the earlier one off.
 
 App updates change that folder, and the extension reloads itself to match.
 
@@ -51,7 +63,9 @@ The release also attaches the extension as a `.zip` and a signed `.crx`. Those d
 
 Stay signed in to Google in that browser. If you sign out there, Gemini Live waits until you sign back in.
 
-The extension is only needed for the Google account engine. With your own API key, skip it.
+#### Use an API key
+
+No Google account, and no extension. See [your own API key](#use-your-own-api-key-instead).
 
 ### Updates
 
@@ -61,7 +75,7 @@ To publish one: `.\scripts\install.ps1 -Mode Release`, attach `build\release\Gem
 
 ## Use your own API key instead
 
-Open the pill (Win+C), click the gear, and under **Gemini runs on** choose **Your API key**. Paste the key and press Enter. **Change API key…** in the same menu replaces it. Switch back to **Your Gemini subscription** at any time.
+Open the pill (Win+C), click the gear, choose **Set up Gemini authentication**, then **Use an API key**. Paste the key and press Enter or **Done**. It is checked with Gemini Live and kept only once Gemini Live accepts it. Choosing **Use an API key** again replaces it. Switch back to your Gemini subscription at any time by choosing one of the Google ways on the same card.
 
 The key is stored encrypted for your Windows user (DPAPI). A `GEMINI_API_KEY` environment variable, if set, takes precedence.
 
@@ -112,10 +126,11 @@ The last command prints the key. `--api-target` restricts it to the Gemini API a
   - **Pictures:** it pulls screen stills from the app, a fresh one each second. The app announces the screen under a new tab id each time, since the client sends one picture per tab id.
   - **Text:** each picture comes with an exact text copy of the foreground window, read through UI Automation, so small text Gemini can't make out in the picture still reaches it word for word.
   - **Recovery:** a Live that breaks is retried with Gemini's own _Try again_, then reloaded, up to three times in ten minutes.
-- **Your browser's Google session.** The companion extension pushes the session over a loopback WebSocket whenever Google rotates it. The app never rotates the cookies itself, so your browser stays the only owner of the session.
+- **Signing in with Google.** The sign-in window shares the hidden Gemini page's WebView2 profile, so that page holds the session and keeps it fresh itself. A copy is kept encrypted for your Windows user.
+- **Your browser's Google session.** The companion extension pushes the session over a loopback WebSocket whenever Google rotates it. While the extension is connected the app never rotates the cookies itself, so your browser stays the only owner of the session.
   - The socket has no fixed port. The app listens on a free one each run and hands it out, with a fresh token, through a native messaging host (`GeminiLiveHost.exe`). The browser lets only this extension's ID talk to that host.
   - The extension sends cookies only after the app greets it with that token.
-- **API key engine (gear › Gemini runs on › Your API key).** The public Gemini Live API over a WebSocket, with Windows' echo-cancelled audio (default microphone) and about one JPEG screen frame per second. No browser, extension or Google account involved.
+- **API key engine (gear › Set up Gemini authentication › Use an API key).** The public Gemini Live API over a WebSocket, with Windows' echo-cancelled audio (default microphone) and about one JPEG screen frame per second. No browser, extension or Google account involved.
 
 ## Build from source
 
@@ -138,7 +153,7 @@ Windows only lists signed providers in the Copilot key setting, so use the defau
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app/`       | the whole app in TypeScript on [winui-svelte](https://github.com/avi12/winui-svelte): `src/main.ts` and `src/window.ts` are its two threads, `src/host.ts` the native messaging host, `src/wiring/` builds it |
 | `pill/`      | the pill's UI in Svelte on winui-svelte, with its fonts in `pill/fonts`                                                                                                                                       |
-| `protocol/`  | the wire shared by the pill, the app and the extension: the pill's view and actions, and the extension link                                                                                                   |
+| `protocol/`  | what the pill, the app, the bridges and the extension share: the pill's view and actions, the extension link, the Google session and the picture payloads                                                     |
 | `bridge/`    | the TypeScript injected into the hidden Gemini and Google Home pages (`glic/`, `home/`, `shared/`), built into `bridge/dist`                                                                                  |
 | `extension/` | the companion browser extension (WXT)                                                                                                                                                                         |
 | `messaging/` | typed messaging, in [@webext-core/messaging](https://webext-core.aklinker1.io/messaging/)'s protocol-map style, shared by the bridges, the extension and the app                                              |
@@ -153,7 +168,7 @@ bun run dev -- --mock                        # open the pill on a mock host inst
 bun run dev -- --mock --scenario keyPrompt   # start the mock on another scenario
 ```
 
-**Against the installed app.** While `bun run dev` runs it keeps `%LOCALAPPDATA%\GeminiLive\dev.json` (`pillDevEntry`, `repoRoot`, `pid`; the schema is `protocol/src/pill/pill-dev.ts`). The app watches that file: when it appears the app restarts its pill from `pill/dev/attach.ts`, run by the bundled `node.exe` from the repo, which loads the pill's code through winui-svelte's module server and talks to the app over the real state protocol, so the pill shows your real session. When `bun run dev` stops (Ctrl+C, a kill, a crash) the marker goes, or its `pid` is dead and it is ignored, and the app goes back to the bundled pill with no manual step. Without a marker nothing changes. The app honors it in `app/src/wiring/dev/` (`source-loader.ts` and `dev-restart.ts`).
+**Against the installed app.** While `bun run dev` runs it keeps `%LOCALAPPDATA%\GeminiLive\dev.json` (`pillDevEntry`, `repoRoot`, `pid`; the schema is `protocol/src/pill/pill-dev.ts`). The app watches that file: when it appears the app restarts its pill from `pill/dev/attach/attach.ts`, run by the bundled `node.exe` from the repo, which loads the pill's code through winui-svelte's module server and talks to the app over the real state protocol, so the pill shows your real session. When `bun run dev` stops (Ctrl+C, a kill, a crash) the marker goes, or its `pid` is dead and it is ignored, and the app goes back to the bundled pill with no manual step. Without a marker nothing changes. The app honors it in `app/src/wiring/dev/` (`source-loader.ts` and `dev-restart.ts`).
 
 **Mock.** The pill's real entry (`pill/src/mount.ts`) runs on winui-svelte's dev server, and `pill/dev/` stands in for the app: it serves the view over the same state protocol, so no app needs to be running. Scenarios (`pill/dev/mock/scenario-views.ts`): idle, listening, captions, longCaptions, gearMenu, displayMenu, keyPrompt, updateAvailable, cameraShared, extensionNeeded, extensionSetup. In an interactive terminal press a number key to pick one, or `n` / `p` for next / previous; Ctrl+C closes the pill. The gear menu opens with a click, and its items come from the gearMenu scenario. Actions the pill sends are printed to the terminal and change nothing.
 
@@ -162,7 +177,7 @@ bun run dev -- --mock --scenario keyPrompt   # start the mock on another scenari
 ```powershell
 bun run dev:lint   # fallow, oxlint + ESLint, stylelint, svelte-check, and the tests
 bun run svelte:check                              # type-check the pill's and the app's Svelte and TypeScript
-bun run test                                      # the TypeScript app's tests (Node's test runner)
+bun run test                                      # the app's, pill's, protocol's and bridges' tests (Node's test runner)
 ```
 
 The code follows the youtube-time-manager setup: oxlint for logic, ESLint for layout, fallow for dead code and complexity. A pre-commit hook runs them on staged files.
