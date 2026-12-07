@@ -10,7 +10,7 @@ import { createFrameSender } from "@/live/frames/frame-sender.ts";
 import type { AudioDuplex, LiveConfig, LogSink, ScreenSource } from "@/live/ports.ts";
 import { createTranscript } from "@/live/transcript/transcript.ts";
 
-export interface ApiKeyEngineDeps {
+interface ApiKeyEngineDeps {
   readonly config: LiveConfig;
   readonly monitor: Monitor;
   readonly audio: AudioDuplex;

@@ -19,7 +19,7 @@ import { buildSetup } from "@/live/api/session-setup.ts";
 import type { LiveSocket, SocketConnector } from "@/live/api/socket.ts";
 import type { LiveConfig, LogSink } from "@/live/ports.ts";
 
-export interface SessionListeners {
+interface SessionListeners {
   onAudio(pcm16: Uint8Array): void;
   onInterrupted(): void;
   onUserText(text: string): void;
@@ -28,7 +28,7 @@ export interface SessionListeners {
   onClosed(reason: string): void;
 }
 
-export interface LiveSessionDeps {
+interface LiveSessionDeps {
   readonly config: LiveConfig;
   readonly connect: SocketConnector;
   readonly listeners: SessionListeners;
@@ -47,7 +47,8 @@ interface SessionContext extends LiveSessionDeps {
 }
 
 function encodeBase64(bytes: Uint8Array) {
-  return Buffer.from(bytes).toString("base64");
+  // A view, not a copy: this runs for every mic chunk and screen frame
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
 }
 
 function closeNormally(socket: LiveSocket | undefined) {
