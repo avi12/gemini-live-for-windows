@@ -35,9 +35,9 @@
   // The window keeps one height through a conversation, with its content at the bottom: a window that
   // grew with each line of the card moved at once while WinUI drew the content a frame later, so the
   // pill jumped up a line's height and back. Tall enough for the card at its tallest above the pill
-  // (the connect card with the sideload steps open is the tallest, a little over 600 px); content
-  // taller still makes it grow, and opening or closing a step then made the pill dip.
-  const WINDOW_HEIGHT = 640;
+  // (the connect card with the sideload steps open and their Continue button is the tallest, about
+  // 690 px); content taller still makes it grow, and opening or closing a step then made the pill dip.
+  const WINDOW_HEIGHT = 760;
 
   // Clipped only once the entrance is over (see clipToShownPart). The scale is kept as state so a change
   // of resolution or scaling clips the window again in its new physical pixels.
