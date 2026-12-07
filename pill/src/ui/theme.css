@@ -11,14 +11,11 @@
 :root {
   /* WinUI's tooltip text is 12px, too small to read a link's title and address at a glance */
   --tool-tip-content-theme-font-size: 14px;
-  --live-surface: rgb(243 237 247 / 0.96);
-  --live-menu-surface: #f3edf7;
   --live-text: #1d1b20;
   --live-secondary-text: #49454f;
   --live-outline-variant: #cac4d0;
   --live-outline: #79747e;
   --live-selected-container: #c2e7ff;
-  --live-on-selected-container: #001d35;
   --live-control: rgb(255 255 255 / 0.55);
   --live-control-hover: #9cc8f7;
   --live-mic-control: rgb(255 255 255 / 0.55);
@@ -27,32 +24,24 @@
   --live-wave: #79747e;
   --live-primary: #0b57d0;
   --live-share: #d3e3fd;
-  --live-share-hover: #c2d3ef;
-  --live-share-pressed: #becfeb;
   --live-on-share: #041e49;
   --live-muted: #f9dedc;
   --live-on-muted: #410e0b;
   --live-error: #b3261e;
   --live-disabled-text: rgb(29 27 32 / 0.38);
   --live-disabled-outline: rgb(29 27 32 / 0.12);
-  --live-inverse-surface: #303030;
-  --live-inverse-text: #f2f2f2;
   --live-hover-layer: rgb(31 31 31 / 0.08);
   --live-pressed-layer: rgb(31 31 31 / 0.1);
-  --live-edge: rgb(0 0 0 / 0.1);
   --live-card-surface: rgb(243 237 247 / 0.94);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --live-surface: rgb(17 19 24 / 0.95);
-    --live-menu-surface: #282a2c;
     --live-text: #e3e3e3;
     --live-secondary-text: #a8abaf;
     --live-outline-variant: #444746;
     --live-outline: #8e918f;
     --live-selected-container: #004a77;
-    --live-on-selected-container: #c2e7ff;
     --live-control: rgb(255 255 255 / 0.16);
     --live-control-hover: rgb(255 255 255 / 0.32);
     --live-mic-control: rgb(255 255 255 / 0.16);
@@ -61,19 +50,14 @@
     --live-wave: #d6e3fb;
     --live-primary: #a8c7fa;
     --live-share: #a8c7fa;
-    --live-share-hover: #9bbbef;
-    --live-share-pressed: #98b8ec;
     --live-on-share: #062e6f;
     --live-muted: #f2b8b5;
     --live-on-muted: #601410;
     --live-error: #f2b8b5;
     --live-disabled-text: rgb(227 227 227 / 0.38);
     --live-disabled-outline: rgb(227 227 227 / 0.12);
-    --live-inverse-surface: #e3e3e3;
-    --live-inverse-text: #303030;
     --live-hover-layer: rgb(227 227 227 / 0.08);
     --live-pressed-layer: rgb(227 227 227 / 0.1);
-    --live-edge: rgb(138 180 248 / 0.33);
     --live-card-surface: rgb(47 47 49 / 0.88);
   }
 }
@@ -167,18 +151,9 @@ text-block {
   color: var(--live-secondary-text);
 }
 
-.live-secondary-text {
-  color: var(--live-secondary-text);
-}
-
 .live-body {
   font-size: 16px;
   line-height: 22px;
-}
-
-.live-caption-text {
-  font-size: 12px;
-  text-wrap: wrap;
 }
 
 .live-card {
@@ -269,7 +244,10 @@ text-block {
   --button-foreground-pressed: var(--live-text);
 }
 
-.live-choice-icon-box {
+/* The tinted box of a way's icon, and of something to drag out of the window (the extension folder):
+   that one's M3 Expressive icon container is the handle */
+.live-choice-icon-box,
+.live-drag-tile-icon-box {
   width: 40px;
   height: 40px;
   border-radius: 14px;
@@ -328,15 +306,6 @@ text-block {
   color: var(--live-text);
 }
 
-/* Something to drag out of the window (the extension folder): its M3 Expressive icon container is
-   the handle */
-.live-drag-tile-icon-box {
-  width: 40px;
-  height: 40px;
-  border-radius: 14px;
-  background-color: var(--live-share);
-}
-
 .live-drag-tile-icon {
   width: 24px;
   height: 24px;
@@ -378,47 +347,8 @@ text-block {
   --button-background-pressed: var(--live-mic-control-hover);
 }
 
-/* The label of an accent button whose content is laid out by hand (icon and label), which doesn't
-   take the button's own text color */
-.live-accent-button-label {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--live-on-share);
-}
-
-.live-accent-button {
-  height: 40px;
-  padding: 0 16px;
-  font-size: 14px;
-  font-weight: 500;
-  border-width: 0;
-  border-radius: 23px;
-  --button-background: var(--live-share);
-  --button-background-pointer-over: var(--live-share-hover);
-  --button-background-pressed: var(--live-share-pressed);
-  --button-foreground: var(--live-on-share);
-  --button-foreground-pointer-over: var(--live-on-share);
-  --button-foreground-pressed: var(--live-on-share);
-}
-
 .share-frame {
   border-color: var(--live-primary);
-}
-
-.focus-chip {
-  border-color: var(--live-edge);
-  background-color: var(--live-surface);
-}
-
-.focus-chip-label,
-.focus-chip-icon {
-  color: var(--live-text);
-}
-
-.focus-chip-close {
-  --button-background: var(--live-control);
-  --button-background-pointer-over: var(--live-control-hover);
-  --button-background-pressed: var(--live-control-hover);
 }
 
 .live-display-frame {
