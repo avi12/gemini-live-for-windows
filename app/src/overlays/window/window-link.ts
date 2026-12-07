@@ -1,6 +1,7 @@
 import { defineMessaging } from "winui-svelte/messaging";
 import type { Transport } from "winui-svelte/state/host";
 
+import { unwrapParsed } from "@/lib/unwrap-parsed.ts";
 import type { OverlayLog } from "@/overlays/ports.ts";
 import { coverBorderSchema, OverlayMessage } from "@/overlays/protocol.ts";
 import type { CoverBorder, OverlayProtocol } from "@/overlays/protocol.ts";
@@ -27,12 +28,7 @@ export function serveOverlayWindows({
   });
 
   messaging.onMessage(OverlayMessage.COVER_BORDER, message => {
-    const parsed = coverBorderSchema.safeParse(message.data);
-    if (!parsed.success) {
-      throw new Error(parsed.error.message);
-    }
-
-    host.coverBorder(parsed.data);
+    host.coverBorder(unwrapParsed(coverBorderSchema.safeParse(message.data)));
   });
   messaging.onMessage(OverlayMessage.HIDE_BORDER, () => {
     host.hideBorder();

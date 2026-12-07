@@ -4,7 +4,7 @@ import { setWindowRegion } from "@/win32/user32.ts";
 
 const RGN_DIFF = 4;
 
-export interface FrameRegion {
+interface FrameRegion {
   hwnd: bigint;
   // The window's size in physical pixels
   width: number;
