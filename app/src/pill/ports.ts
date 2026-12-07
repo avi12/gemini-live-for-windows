@@ -56,26 +56,26 @@ export interface GooglePort {
 }
 
 // Microphones, speakers and cameras being plugged in or out, for as long as the app runs
-export interface PeripheralsPort {
+interface PeripheralsPort {
   onChanged(listener: (kind: PeripheralKind) => void): () => void;
 }
 
 // Whether a Chromium browser to add the extension to is installed: told at once, then on each install or
 // uninstall
-export interface ChromiumPort {
+interface ChromiumPort {
   onChanged(listener: (isInstalled: boolean) => void): () => void;
 }
 
 // Windows' camera privacy switch for the app, the Settings page that changes it, and the apps using the
 // camera now
-export interface CameraAccessPort {
+interface CameraAccessPort {
   isDenied(): boolean;
   openSettings(): void;
   usersNow(): Promise<string[]>;
 }
 
 // Whether a screen reader (Narrator, NVDA, JAWS...) tells Windows it is running, and when that changes
-export interface ScreenReaderPort {
+interface ScreenReaderPort {
   isOn(): boolean;
   onChanged(listener: () => void): () => void;
 }
@@ -94,7 +94,7 @@ export interface MicrophonesPort {
 }
 
 // The frame round the display Gemini sees
-export interface ShareBorderPort {
+interface ShareBorderPort {
   cover(monitor: Monitor): void;
   hideBorder(): void;
 }

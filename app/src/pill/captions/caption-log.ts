@@ -9,7 +9,7 @@ export const MAX_LINES = 6;
 const LINE_ID_PREFIX = "line-";
 const LINK_ID_PREFIX = "link-";
 
-export interface CaptionLogOptions {
+interface CaptionLogOptions {
   onChange: () => void;
   onLinkAdded?: (link: PillLink) => void;
 }

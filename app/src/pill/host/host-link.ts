@@ -10,7 +10,7 @@ import type { PillWindowPort } from "@/pill/ports.ts";
 // Everything on the pill's link: the state protocol, and what only the window can do
 export type PillProtocol = StateProtocol<PillAction> & WindowProtocol;
 
-export interface PillLinkSetup {
+interface PillLinkSetup {
   // The pill window's end of the link: a MessagePort pair between the main thread and the UI worker
   transport: Transport;
   log: (message: string) => void;
