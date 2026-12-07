@@ -14,7 +14,7 @@ declare global {
   }
 }
 
-export type SwapListener = (event: SwappedEvent) => void;
+type SwapListener = (event: SwappedEvent) => void;
 
 // Kept through swaps of this file (a `const` made by `new`), so a rebuild registered earlier still runs
 const listeners = new Set<SwapListener>();

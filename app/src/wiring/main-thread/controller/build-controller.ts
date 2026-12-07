@@ -29,7 +29,7 @@ import { createRebuildableController } from "@/wiring/main-thread/controller/reb
 import type { ShippedFiles } from "@/wiring/main-thread/shipped-files.ts";
 import type { Channels } from "@/wiring/main-thread/ui-worker/channels.ts";
 
-export interface ControllerOptions {
+interface ControllerOptions {
   settings: Settings;
   installedVersion: string | undefined;
   files: ShippedFiles;
@@ -42,6 +42,7 @@ export interface ControllerOptions {
 // Google side, pill window and overlays, and the update checker. Rebuilding any of them would drop
 // the session or the window behind it.
 function buildControllerResources({ settings, installedVersion, files, channels, log }: ControllerOptions) {
+  const logger = { write: log };
   return {
     media: createMedia({
       log,
@@ -53,9 +54,7 @@ function buildControllerResources({ settings, installedVersion, files, channels,
     }),
     google: connectGoogle({
       transport: channels.transports.google,
-      log: {
-        write: log
-      }
+      log: logger
     }),
     pillLink: openPillLink({
       transport: channels.transports.pill,
@@ -63,9 +62,7 @@ function buildControllerResources({ settings, installedVersion, files, channels,
     }),
     overlays: connectOverlayWindows({
       transport: channels.transports.overlays,
-      log: {
-        write: log
-      }
+      log: logger
     }),
     checker: createUpdateChecker({
       installed: installedVersion,
@@ -76,8 +73,6 @@ function buildControllerResources({ settings, installedVersion, files, channels,
 
 type ControllerResources = ReturnType<typeof buildControllerResources>;
 
-// The logic over the resources: the pill controller, serving the pill's window. Made again on each
-// dev hot swap, so every closure in it is the newest code; `stop` lets go of its subscriptions.
 // Puts the controller in front of the window. Serving builds the first view, which fails while a file is
 // saved half way; the controller then lets go of what it already watches (the update events take one
 // listener only), or every later swap would fail on the listener this one left behind.
@@ -96,6 +91,8 @@ function serveOrLetGo({
   }
 }
 
+// The logic over the resources: the pill controller, serving the pill's window. Made again on each
+// dev hot swap, so every closure in it is the newest code; `stop` lets go of its subscriptions.
 function buildControllerLogic({
   options,
   resources,

@@ -2,7 +2,7 @@ import type { PillCarry, PillController } from "@/pill/controller.ts";
 
 // One build of the controller's logic: the controller, what lets go of its subscriptions, and what takes
 // them up again
-export interface ControllerLogic {
+interface ControllerLogic {
   readonly controller: Pick<PillController, "isRunning" | "view" | "onTrigger" | "handOver">;
   stop(): void;
   resume(): void;
