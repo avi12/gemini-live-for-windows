@@ -5,9 +5,10 @@ import type { Monitor, Region } from "@/contracts/monitor.ts";
 import { BlockKind } from "@/google/protocols/glic.ts";
 import type { ScreenView } from "@/google/protocols/glic.ts";
 import { errorMessage } from "@/lib/error-message.ts";
-import type { OcrLine } from "@/media/ocr/ocr-geometry.ts";
+import type { OcrLine, ReadLinesRequest } from "@/media/ocr/ocr-geometry.ts";
 import { clipToSurface, ScreenDetail } from "@/media/screen/capture-geometry.ts";
 import type { EncodedFrame } from "@/media/screen/frame/jpeg-encoder.ts";
+import type { GrabRequest } from "@/media/screen/screen-capture.ts";
 
 import type { ForegroundWindow } from "./foreground-window.ts";
 import { buildScreenView } from "./screen-text-blocks.ts";
@@ -15,12 +16,6 @@ import { buildScreenView } from "./screen-text-blocks.ts";
 // An exact text copy of the window the user is looking at. The real reader is UI Automation (Windows'
 // accessibility tree: exact words, headings, no recognition errors), createUiaScreenTextReader;
 // where it finds nothing (a window that exposes no tree, an elevated one, a timeout) it falls back to
-interface GrabRequest {
-  monitor: Monitor;
-  region: Region;
-  detail: ScreenDetail;
-}
-
 interface ReadTextRequest {
   hwnd: bigint;
   excludeProcessId: number;
@@ -33,15 +28,16 @@ export interface ScreenTextReader {
   read(monitor: Monitor): Promise<ScreenView | undefined>;
 }
 
-export interface ForegroundDeps {
+interface ForegroundDeps {
   foregroundWindow: () => ForegroundWindow | undefined;
   foregroundDisplayName: () => string | undefined;
   ownProcessId: number;
 }
 
 export interface ScreenTextDeps extends ForegroundDeps {
-  grab: (request: GrabRequest) => Promise<EncodedFrame>;
-  readLines: (request: { image: Uint8Array }) => Promise<OcrLine[]>;
+  // The OCR reader always grabs one window's region, never the whole display
+  grab: (request: GrabRequest & { region: Region }) => Promise<EncodedFrame>;
+  readLines: (request: ReadLinesRequest) => Promise<OcrLine[]>;
 }
 
 export interface UiaScreenTextDeps extends ForegroundDeps {

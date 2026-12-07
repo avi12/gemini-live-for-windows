@@ -1,7 +1,6 @@
-import type { Region } from "@/contracts/monitor.ts";
 import { isArrayBuffer } from "@/lib/buffer-guards.ts";
 import { errorMessage } from "@/lib/error-message.ts";
-import type { OcrLine } from "@/media/ocr/ocr-geometry.ts";
+import type { OcrLine, ReadLinesRequest } from "@/media/ocr/ocr-geometry.ts";
 import type { ScreenCapture } from "@/media/screen/screen-capture.ts";
 
 import { CaptureCommandKind, captureCommandSchema, CaptureReplyKind } from "./screen-capture-protocol.ts";
@@ -32,7 +31,7 @@ export function serveScreenCapture({
 }: {
   port: CapturePort;
   screenCapture: ScreenCapture;
-  readLines: (request: { image: Uint8Array; region?: Region | undefined }) => Promise<OcrLine[]>;
+  readLines: (request: ReadLinesRequest) => Promise<OcrLine[]>;
   exit: () => void;
 }) {
   let settled: Promise<unknown> = Promise.resolve();

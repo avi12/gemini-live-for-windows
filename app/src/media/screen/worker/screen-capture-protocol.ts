@@ -2,6 +2,7 @@ import { regionSchema } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
 
 import { monitorSchema } from "@/contracts/monitor.ts";
+import { ocrLineSchema } from "@/media/ocr/ocr-geometry.ts";
 import { ScreenDetail } from "@/media/screen/capture-geometry.ts";
 
 // The two directions of the screen capture worker's port: screen grabs, and OCR of a picture (Windows
@@ -18,22 +19,6 @@ export const CaptureReplyKind = {
   LINES: "lines",
   FAILED: "failed"
 } as const;
-
-const ocrLineSchema = z.object({
-  words: z
-    .array(
-      z.object({
-        text: z.string(),
-        bounds: z.object({
-          x: z.number(),
-          y: z.number(),
-          width: z.number(),
-          height: z.number()
-        })
-      })
-    )
-    .readonly()
-});
 
 export const captureCommandSchema = z.discriminatedUnion("kind", [
   z.object({

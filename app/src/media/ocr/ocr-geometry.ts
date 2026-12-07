@@ -1,3 +1,5 @@
+import { z } from "@gemini-live/protocol/zod";
+
 import type { Region } from "@/contracts/monitor.ts";
 import type { PixelRect, PixelSize } from "@/media/screen/capture-geometry.ts";
 import { clipToSurface } from "@/media/screen/capture-geometry.ts";
@@ -5,13 +7,27 @@ import { clipToSurface } from "@/media/screen/capture-geometry.ts";
 // Under a few pixels tall the engine misses text, so a tiny crop is enlarged until its short edge is this
 export const MIN_OCR_EDGE = 40;
 
-export interface OcrWord {
-  readonly text: string;
-  readonly bounds: PixelRect;
-}
+// A PixelRect whose edges may be fractions: a scaled scan's boxes rarely land on whole pixels
+const boundsSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  width: z.number(),
+  height: z.number()
+});
 
-export interface OcrLine {
-  readonly words: readonly OcrWord[];
+const ocrWordSchema = z.object({
+  text: z.string(),
+  bounds: boundsSchema
+});
+
+export const ocrLineSchema = z.object({ words: z.array(ocrWordSchema).readonly() });
+
+export type OcrLine = z.infer<typeof ocrLineSchema>;
+
+// A picture to read, all of it or one region
+export interface ReadLinesRequest {
+  image: Uint8Array;
+  region?: Region | undefined;
 }
 
 // The part of the image to read, and how much to scale it first: shrunk to the engine's largest image,
@@ -100,9 +116,7 @@ function boxOf(line: OcrLine) {
   };
 }
 
-function isSameLine({ first, second }: { first: OcrLine; second: OcrLine }) {
-  const one = boxOf(first);
-  const other = boxOf(second);
+function isSameLine({ one, other }: { one: ReturnType<typeof boxOf>; other: ReturnType<typeof boxOf> }) {
   const overlapWidth = Math.min(one.right, other.right) - Math.max(one.left, other.left);
   const overlapHeight = Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top);
   const isApart = overlapWidth <= 0 || overlapHeight <= 0;
@@ -126,25 +140,33 @@ function characterCount(line: OcrLine) {
 // found more characters wins (a wrong-language reading finds few or none); on a tie the earlier pass
 // (the user's own language) stays.
 export function mergeLines(passes: readonly (readonly OcrLine[])[]) {
-  const kept: OcrLine[] = [];
+  // Each line is boxed once, not at every comparison: a full screen has hundreds
+  const kept: {
+    line: OcrLine;
+    box: ReturnType<typeof boxOf>;
+  }[] = [];
   for (const pass of passes) {
-    for (const found of pass) {
-      const iSame = kept.findIndex(line =>
+    for (const line of pass) {
+      const found = {
+        line,
+        box: boxOf(line)
+      };
+      const iSame = kept.findIndex(({ box }) =>
         isSameLine({
-          first: line,
-          second: found
+          one: box,
+          other: found.box
         })
       );
       const same = kept[iSame];
       if (same === undefined) {
         kept.push(found);
-      } else if (characterCount(found) > characterCount(same)) {
+      } else if (characterCount(line) > characterCount(same.line)) {
         kept[iSame] = found;
       }
     }
   }
 
-  return sortLines(kept);
+  return sortLines(kept.map(({ line }) => line));
 }
 
 // The user's own languages first, then every installed recognizer language, so a Hebrew or English

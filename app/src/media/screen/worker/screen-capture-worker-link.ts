@@ -1,6 +1,5 @@
-import type { Region } from "@/contracts/monitor.ts";
 import { errorMessage } from "@/lib/error-message.ts";
-import type { OcrLine } from "@/media/ocr/ocr-geometry.ts";
+import type { OcrLine, ReadLinesRequest } from "@/media/ocr/ocr-geometry.ts";
 import type { EncodedFrame, GrabRequest, ScreenCapture } from "@/media/screen/screen-capture.ts";
 
 import { CaptureCommandKind, CaptureReplyKind, captureReplySchema } from "./screen-capture-protocol.ts";
@@ -139,7 +138,7 @@ export function createScreenCaptureWorker({
 
   // All text lines of an encoded picture, as ocr.ts's readLines reads them, on the worker's thread.
   // The picture is copied to the worker, so the caller keeps its bytes.
-  async function readLines({ image, region }: { image: Uint8Array; region?: Region | undefined }) {
+  async function readLines({ image, region }: ReadLinesRequest) {
     return linesOf(
       await ask({
         kind: CaptureCommandKind.READ_LINES,
