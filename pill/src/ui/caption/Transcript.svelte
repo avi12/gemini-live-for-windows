@@ -31,12 +31,14 @@
 
   // The label is Latin, so on its own it would make a Hebrew line run left to right and scramble the
   // hyphens next to English words. A right-to-left mark first makes the whole line run right to left,
-  // label included: it reads "Gemini" and then its colon, to the left of it.
+  // label included: it reads "Gemini" and then its colon, to the left of it. A second mark after the
+  // colon ends the label there, so an answer opening in English ("SCCM …") does not join it in one
+  // left-to-right run and land on the label's other side.
   function speaker({ isUser, text }: { isUser: boolean; text: string }) {
     const name = isUser ? "You" : "Gemini";
     const isRightToLeft = RIGHT_TO_LEFT_LETTER.test(text);
     if (isRightToLeft) {
-      return `${RIGHT_TO_LEFT_MARK}${name}:${NO_BREAK_SPACE}`;
+      return `${RIGHT_TO_LEFT_MARK}${name}:${RIGHT_TO_LEFT_MARK}${NO_BREAK_SPACE}`;
     }
 
     return `${name}:${NO_BREAK_SPACE}`;
