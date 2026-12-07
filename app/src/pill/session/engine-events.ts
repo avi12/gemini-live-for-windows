@@ -158,9 +158,5 @@ export async function connect({ context, engine }: { context: PillContext; engin
     context,
     isMuted: state.isMuted
   });
-  runInBackground({
-    context,
-    task: refreshMicrophones(context),
-    name: "listing microphones"
-  });
+  refreshMicrophones(context);
 }

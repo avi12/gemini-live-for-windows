@@ -2,7 +2,6 @@ import { PillActionKind } from "@gemini-live/protocol/view";
 import type { PillAction } from "@gemini-live/protocol/view";
 
 import type { PillContext } from "@/pill/context.ts";
-import { runInBackground } from "@/pill/context.ts";
 import { continueWithExtension } from "@/pill/menus/extension-link.ts";
 import { checkKeyAsTyped, submitKey } from "@/pill/menus/key-check.ts";
 import { refreshMicrophones, setMicrophone } from "@/pill/menus/microphones.ts";
@@ -39,11 +38,7 @@ export async function applyInputAction({ context, action }: { context: PillConte
       });
       return true;
     case PillActionKind.REFRESH_MICROPHONES:
-      runInBackground({
-        context,
-        task: refreshMicrophones(context),
-        name: "listing microphones"
-      });
+      refreshMicrophones(context);
       return true;
     case PillActionKind.ASK_FOR_KEY:
       askForKey(context);

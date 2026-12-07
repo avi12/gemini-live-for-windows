@@ -27,11 +27,7 @@ export function showOn({ context, monitor }: { context: PillContext; monitor: Mo
   state.cameraProblem = null;
   state.isShown = true;
   state.displays = deps.displays.all();
-  runInBackground({
-    context,
-    task: refreshMicrophones(context),
-    name: "listing microphones"
-  });
+  refreshMicrophones(context);
   context.changed();
 }
 

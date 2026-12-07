@@ -118,11 +118,7 @@ function onPeripheralChanged({ context, kind }: { context: PillContext; kind: Pe
     return;
   }
 
-  runInBackground({
-    context,
-    task: refreshMicrophones(context),
-    name: "listing microphones"
-  });
+  refreshMicrophones(context);
 }
 
 // Subscribes every watch. One that fails to subscribe (a port the running app doesn't have yet, after a

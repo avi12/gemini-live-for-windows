@@ -1,11 +1,20 @@
 import type { PillContext } from "@/pill/context.ts";
+import { runInBackground } from "@/pill/context.ts";
 
 const NO_MICROPHONE = "Default (Windows)";
 
 // Like Win+H's flyout lists them: every microphone Gemini's page can open
-export async function refreshMicrophones(context: PillContext) {
+async function listMicrophones(context: PillContext) {
   context.state.microphones = await context.deps.microphones.list();
   context.changed();
+}
+
+export function refreshMicrophones(context: PillContext) {
+  runInBackground({
+    context,
+    task: listMicrophones(context),
+    name: "listing microphones"
+  });
 }
 
 export async function setMicrophone({ context, id }: { context: PillContext; id: string | null }) {
