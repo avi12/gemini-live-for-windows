@@ -12,7 +12,7 @@ export interface CameraFrame {
   release(): void;
 }
 
-export interface CameraFrameSource {
+interface CameraFrameSource {
   acquireLatest(): CameraFrame | undefined | Promise<CameraFrame | undefined>;
 }
 

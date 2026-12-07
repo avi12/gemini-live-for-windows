@@ -14,12 +14,12 @@ const CAPACITY_BYTES = 4;
 const BYTE_ALIGNMENT = 1;
 
 // Both AudioBuffer (an AudioFrame's samples) and BitmapBuffer (a SoftwareBitmap's pixels) are this
-export interface MemoryBuffer {
+interface MemoryBuffer {
   createReference(): IMemoryBufferReference;
   close(): void;
 }
 
-export interface BufferBytes {
+interface BufferBytes {
   memory: DynComRawMemory;
   address: bigint;
   capacity: number;

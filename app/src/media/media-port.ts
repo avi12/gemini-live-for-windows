@@ -1,16 +1,10 @@
 import type { MediaPort, WebcamPort } from "@/google/ports.ts";
 
 import type { ScreenTextReader } from "./screen-text/screen-text.ts";
-import type { ScreenCapture } from "./screen/screen-capture.ts";
+import type { EncodedFrame, ScreenCapture } from "./screen/screen-capture.ts";
 
 export interface CameraHandle {
-  grab():
-    | {
-        jpeg: Uint8Array;
-        width: number;
-        height: number;
-      }
-    | undefined;
+  grab(): EncodedFrame | undefined;
   dispose(): Promise<void>;
 }
 
