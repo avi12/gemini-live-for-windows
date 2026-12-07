@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { KeyTrigger } from "@/core/instance/key-trigger.ts";
+import { NO_HANDLE } from "@/win32/bind.ts";
 
 import { createCopilotMessageHook, triggerFromWParam, WM_COPILOT, WParam } from "./fast-path.ts";
 
 const OUR_WINDOW = 0x1234n;
 const UNDECLARED_WPARAM = 3n;
-const NO_WINDOW = 0n;
 
 function press({
   hwnd = OUR_WINDOW,
@@ -60,7 +60,7 @@ describe("createCopilotMessageHook", () => {
       isHandled: false,
       triggers: []
     });
-    assert.deepEqual(press({ hwnd: NO_WINDOW }), {
+    assert.deepEqual(press({ hwnd: NO_HANDLE }), {
       isHandled: false,
       triggers: []
     });

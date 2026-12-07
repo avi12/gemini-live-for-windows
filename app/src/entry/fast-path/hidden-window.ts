@@ -1,6 +1,6 @@
 import "@microsoft/dynwinrt";
 
-import { argHandle, argI32, argNull, argU32, argWideString, bindFunction, Win32Type } from "@/win32/bind.ts";
+import { argHandle, argI32, argNull, argU32, argWideString, bindFunction, NO_HANDLE, Win32Type } from "@/win32/bind.ts";
 
 const STATIC_CLASS = "STATIC";
 const NO_EXTENDED_STYLE = 0;
@@ -9,7 +9,6 @@ const NO_EXTENDED_STYLE = 0;
 const HIDDEN_STYLE = 0;
 const NO_POSITION = 0;
 const NO_SIZE = 0;
-const NO_WINDOW = 0n;
 
 let createWindow: ReturnType<typeof bindCreateWindow> | undefined;
 let destroyWindow: ReturnType<typeof bindDestroyWindow> | undefined;
@@ -67,7 +66,7 @@ export function createHiddenWindow(title: string) {
     argHandle(null),
     argNull()
   ]);
-  const isCreationFailed = result.address === NO_WINDOW;
+  const isCreationFailed = result.address === NO_HANDLE;
   if (isCreationFailed) {
     throw new Error(`CreateWindowExW failed (error ${result.lastError})`);
   }
