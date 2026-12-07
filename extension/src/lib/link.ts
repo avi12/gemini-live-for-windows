@@ -1,5 +1,6 @@
 import { defineMessaging, type Messenger } from "@gemini-live/messaging";
 import { InstanceVerdict, type LinkInfo, LinkMessage, type LinkProtocolMap } from "@gemini-live/protocol/link";
+import { z } from "@gemini-live/protocol/zod";
 
 import { collectCookies } from "@/lib/google-cookies";
 import { readInstance, retire } from "@/lib/instance";
@@ -26,6 +27,8 @@ const MESSAGE_TIMEOUT_MS = 10000;
 
 // A sign-in or rotation changes several cookies at once; push them as one.
 const ROTATION_DEBOUNCE_MS = 1500;
+
+const instanceVerdictSchema = z.enum(InstanceVerdict);
 
 /**
  * One attempt at the link: asking the native host for it, then the socket and its messenger (from
@@ -76,9 +79,9 @@ function trustedMessenger() {
 async function announceInstance(messenger: Messenger<LinkProtocolMap>) {
   let verdict: InstanceVerdict = InstanceVerdict.SERVE;
   try {
-    verdict = await messenger.sendMessage(LinkMessage.INSTANCE, await readInstance());
+    verdict = instanceVerdictSchema.parse(await messenger.sendMessage(LinkMessage.INSTANCE, await readInstance()));
   } catch {
-    // An app from before installs were told apart: keep serving.
+    // An app from before installs were told apart, or an unknown answer: keep serving.
   }
 
   if (verdict === InstanceVerdict.SERVE) {

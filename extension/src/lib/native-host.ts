@@ -1,6 +1,6 @@
 // Asks the app's native messaging host where this run of the app listens.
 import { defineMessaging, type Transport } from "@gemini-live/messaging";
-import { NATIVE_HOST_NAME, NativeMessage, type NativeProtocolMap } from "@gemini-live/protocol/link";
+import { linkInfoSchema, NATIVE_HOST_NAME, NativeMessage, type NativeProtocolMap } from "@gemini-live/protocol/link";
 
 // The browser starts the host process per ask; give it time to boot before calling the link gone.
 const NATIVE_TIMEOUT_MS = 10000;
@@ -43,8 +43,9 @@ export async function readLinkInfo() {
   });
   const messenger = defineMessaging<NativeProtocolMap>(portTransport(port), { timeoutMs: NATIVE_TIMEOUT_MS });
   try {
-    const info = await Promise.race([messenger.sendMessage(NativeMessage.LINK), disconnected]);
-    return info ?? undefined;
+    const reply = await Promise.race([messenger.sendMessage(NativeMessage.LINK), disconnected]);
+    const info = linkInfoSchema.safeParse(reply);
+    return info.success ? info.data : undefined;
   } catch {
     return undefined;
   } finally {
