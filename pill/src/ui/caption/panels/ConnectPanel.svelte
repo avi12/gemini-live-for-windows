@@ -88,7 +88,7 @@
 <StackPanel class="connect">
   <!-- A card opened by the person can be left; one a missing session opened has nothing to go back to -->
   <grid class="head">
-    <TextBlock class="live-label title" automationHeadingLevel="Level2" text="Gemini Live" verticalAlignment="Center" />
+    <TextBlock class="live-label title" automationHeadingLevel="Level2" verticalAlignment="Center">Gemini Live</TextBlock>
     {#if view.canLeaveConnection}
       <StackPanel gridColumn={1}>
         <ChipButton

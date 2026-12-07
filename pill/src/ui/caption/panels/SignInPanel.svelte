@@ -33,7 +33,7 @@
       width={PICTURE_SIZE}
       {...account.pictureUri && { profilePicture: account.pictureUri }}
     />
-    <TextBlock class="live-choice-name" text={account.name} verticalAlignment="Center" />
+    <TextBlock class="live-choice-name" verticalAlignment="Center">{account.name}</TextBlock>
   </stack-panel>
 {/snippet}
 

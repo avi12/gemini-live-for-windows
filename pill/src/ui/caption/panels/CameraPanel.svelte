@@ -59,8 +59,8 @@
     {#if props.isBelowConversation}
       <border class="live-divider" automationAccessibilityView="Raw" />
     {/if}
-    <TextBlock class="live-label title" automationHeadingLevel="Level2" text={note.title} textWrapping="Wrap" />
-    <TextBlock class="live-supporting-text" text={note.detail} textWrapping="Wrap" />
+    <TextBlock class="live-label title" automationHeadingLevel="Level2" textWrapping="Wrap">{note.title}</TextBlock>
+    <TextBlock class="live-supporting-text" textWrapping="Wrap">{note.detail}</TextBlock>
     <stack-panel class="actions">
       {#if note.isFixedInSettings}
         <ChipButton

@@ -34,7 +34,7 @@
     {:else}
       <FontIcon class="live-icon chip-icon" automationAccessibilityView="Raw" glyph={props.glyph} verticalAlignment="Center" />
     {/if}
-    <TextBlock automationLiveSetting="Polite" text={props.label} verticalAlignment="Center" />
+    <TextBlock automationLiveSetting="Polite" verticalAlignment="Center">{props.label}</TextBlock>
   </stack-panel>
 </Button>
 

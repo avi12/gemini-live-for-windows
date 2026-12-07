@@ -38,7 +38,7 @@
         <Image source={picture} stretch="Uniform" />
       {/if}
     </border>
-    <TextBlock class="tile-name" text={describeDisplay(display)} textWrapping="Wrap" />
+    <TextBlock class="tile-name" textWrapping="Wrap">{describeDisplay(display)}</TextBlock>
   </stack-panel>
 {/snippet}
 

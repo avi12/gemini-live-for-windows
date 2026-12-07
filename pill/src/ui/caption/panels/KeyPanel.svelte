@@ -145,16 +145,11 @@
   <!-- Under the box, as the key is typed: what Gemini Live said about what the box holds now. Read out when
        it appears, so a key that is not taken is heard, not only seen. -->
   {#if isAnswerCurrent && view.keyError}
-    <TextBlock
-      class="live-error-text"
-      automationLiveSetting="Assertive"
-      text={view.keyError}
-      textWrapping="Wrap"
-    />
+    <TextBlock class="live-error-text" automationLiveSetting="Assertive" textWrapping="Wrap">{view.keyError}</TextBlock>
   {:else if isAnswerCurrent && view.isCheckingKey}
-    <TextBlock class="live-supporting-text" automationLiveSetting="Polite" text="Checking the key…" />
+    <TextBlock class="live-supporting-text" automationLiveSetting="Polite">Checking the key…</TextBlock>
   {:else if isAnswerCurrent && view.isKeyAccepted}
-    <TextBlock class="live-supporting-text" automationLiveSetting="Polite" text="Gemini Live accepts this key." />
+    <TextBlock class="live-supporting-text" automationLiveSetting="Polite">Gemini Live accepts this key.</TextBlock>
   {/if}
 </StepPanel>
 

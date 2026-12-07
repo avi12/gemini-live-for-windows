@@ -19,19 +19,11 @@
 <stack-panel class="numbered-step">
   <stack-panel class="step-head">
     <border class="live-step-number" automationAccessibilityView="Raw" verticalAlignment="Center">
-      <TextBlock
-        class="live-step-number-text"
-        horizontalAlignment="Center"
-        text={String(props.position)}
-        verticalAlignment="Center"
-      />
+      <TextBlock class="live-step-number-text" horizontalAlignment="Center" verticalAlignment="Center">
+        {props.position}
+      </TextBlock>
     </border>
-    <TextBlock
-      class="live-step-text"
-      text={props.text}
-      textWrapping="Wrap"
-      verticalAlignment="Center"
-    />
+    <TextBlock class="live-step-text" textWrapping="Wrap" verticalAlignment="Center">{props.text}</TextBlock>
   </stack-panel>
   {#if props.children}
     <stack-panel class="step-control">

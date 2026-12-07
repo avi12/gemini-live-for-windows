@@ -42,19 +42,16 @@
     </border>
     <StackPanel gridColumn={1} verticalAlignment="Center">
       <stack-panel class="choice-title">
-        <TextBlock class="live-choice-name" automationAccessibilityView="Raw" text={props.name} />
+        <TextBlock class="live-choice-name" automationAccessibilityView="Raw">{props.name}</TextBlock>
         {#if props.isActive}
           <border class="live-in-use" automationAccessibilityView="Raw" verticalAlignment="Center">
-            <TextBlock class="live-in-use-text" text="In use" />
+            <TextBlock class="live-in-use-text">In use</TextBlock>
           </border>
         {/if}
       </stack-panel>
-      <TextBlock
-        class="live-supporting-text"
-        automationAccessibilityView="Raw"
-        text={props.detail}
-        textWrapping="Wrap"
-      />
+      <TextBlock class="live-supporting-text" automationAccessibilityView="Raw" textWrapping="Wrap">
+        {props.detail}
+      </TextBlock>
     </StackPanel>
     <!-- Says the row opens steps beneath it, not an immediate action; down while they are open -->
     <PathIcon

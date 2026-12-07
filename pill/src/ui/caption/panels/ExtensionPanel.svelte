@@ -60,12 +60,9 @@
         verticalAlignment="Center"
       />
     </border>
-    <TextBlock
-      class="live-supporting-text live-drag-tile-label"
-      automationAccessibilityView="Raw"
-      text="Gemini Live extension"
-      verticalAlignment="Center"
-    />
+    <TextBlock class="live-supporting-text live-drag-tile-label" automationAccessibilityView="Raw" verticalAlignment="Center">
+      Gemini Live extension
+    </TextBlock>
   </stack-panel>
 {/snippet}
 
