@@ -2,7 +2,7 @@ import { z } from "@gemini-live/protocol/zod";
 import { defineMessaging } from "winui-svelte/messaging";
 import type { Transport } from "winui-svelte/state/host";
 
-import { KeyTrigger } from "@/core/instance/key-trigger.ts";
+import { keyTriggerSchema } from "@/core/instance/key-trigger.ts";
 
 // The link between the UI worker (which hears the Copilot key's fast path) and the main thread (which
 // owns the conversation). The same message also carries a trigger the main thread read itself from an
@@ -18,11 +18,11 @@ export const KeySource = {
 } as const;
 export type KeySource = (typeof KeySource)[keyof typeof KeySource];
 
-export const keyTriggerSchema = z.object({
-  trigger: z.enum(KeyTrigger),
+export const keyTriggerPayloadSchema = z.object({
+  trigger: keyTriggerSchema,
   source: z.enum(KeySource)
 });
-export type KeyTriggerPayload = z.infer<typeof keyTriggerSchema>;
+export type KeyTriggerPayload = z.infer<typeof keyTriggerPayloadSchema>;
 
 interface EntryProtocolMap {
   [EntryMessage.KEY_TRIGGER](data: KeyTriggerPayload): void;
@@ -51,7 +51,7 @@ export function serveKeyTriggers({
     onError: error => log(`entry: ${error.message}`)
   });
   messaging.onMessage(EntryMessage.KEY_TRIGGER, message => {
-    const parsed = keyTriggerSchema.safeParse(message.data);
+    const parsed = keyTriggerPayloadSchema.safeParse(message.data);
     if (!parsed.success) {
       log(`entry: refused a key trigger: ${parsed.error.message}`);
       return;

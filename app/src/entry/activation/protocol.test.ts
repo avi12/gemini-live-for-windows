@@ -6,7 +6,7 @@ import { createMessagePortTransport } from "winui-svelte/state/host";
 
 import { KeyTrigger } from "@/core/instance/key-trigger.ts";
 
-import { createKeyTriggerSender, KeySource, keyTriggerSchema, serveKeyTriggers } from "./protocol.ts";
+import { createKeyTriggerSender, KeySource, keyTriggerPayloadSchema, serveKeyTriggers } from "./protocol.ts";
 import type { KeyTriggerPayload } from "./protocol.ts";
 
 describe("key trigger link", () => {
@@ -40,17 +40,17 @@ describe("key trigger link", () => {
   });
 });
 
-describe("keyTriggerSchema", () => {
+describe("keyTriggerPayloadSchema", () => {
   it("refuses unknown triggers and sources", () => {
     assert.equal(
-      keyTriggerSchema.safeParse({
+      keyTriggerPayloadSchema.safeParse({
         trigger: "Nope",
         source: KeySource.FAST_PATH
       }).success,
       false
     );
     assert.equal(
-      keyTriggerSchema.safeParse({
+      keyTriggerPayloadSchema.safeParse({
         trigger: KeyTrigger.TAP,
         source: "x"
       }).success,
