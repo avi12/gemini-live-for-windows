@@ -52,6 +52,15 @@ describe("the sign-in step", () => {
     assert.equal(pill.controller.view()?.isSigningIn, false);
   });
 
+  it("makes sign-in the way in use on Continue, also after the extension was", async () => {
+    const pill = await started();
+    pill.world.googleWay = ConnectionMethod.EXTENSION;
+    await pill.controller.apply({ kind: PillActionKind.OPEN_SIGN_IN_STEPS });
+    await pill.controller.apply({ kind: PillActionKind.CONTINUE_WITH_GOOGLE });
+    await settle();
+    assert.equal(pill.world.googleWay, ConnectionMethod.SIGN_IN);
+  });
+
   it("opens the in-app Google sign-in window on request", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.SIGN_IN_GOOGLE });

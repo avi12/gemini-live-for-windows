@@ -1,6 +1,15 @@
-import { ConnectionMethod } from "@gemini-live/protocol/view";
+import { ConnectionMethod, type GoogleWay } from "@gemini-live/protocol/view";
 
-import { hasSignedIn, type PillContext, type PillState } from "@/pill/context.ts";
+import { hasSignedIn, type PillContext, type PillState, runInBackground } from "@/pill/context.ts";
+
+// The Google way the person picked is the one the connect card tags "In use" once it connects
+export function rememberGoogleWay({ context, way }: { context: PillContext; way: GoogleWay }) {
+  runInBackground({
+    context,
+    task: context.deps.settings.setGoogleWay(way),
+    name: "remembering the Google way"
+  });
+}
 
 // Clears what the key box says; a check still running is passed over
 export function forgetKeyCheck(state: PillState) {

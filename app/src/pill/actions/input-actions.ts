@@ -3,7 +3,6 @@ import type { PillAction } from "@gemini-live/protocol/view";
 
 import type { PillContext } from "@/pill/context.ts";
 import { closeSteps, hideKeyPanel } from "@/pill/menus/connect/connect-ways.ts";
-import { continueWithExtension } from "@/pill/menus/connect/extension-link.ts";
 import { checkKeyAsTyped, submitKey } from "@/pill/menus/connect/key-check.ts";
 import {
   askForKey,
@@ -60,7 +59,10 @@ export async function applyInputAction({ context, action }: { context: PillConte
       useGoogleEngine(context);
       return true;
     case PillActionKind.CONTINUE_WITH_EXTENSION:
-      continueWithExtension(context);
+      continueWithGoogle({
+        context,
+        way: ConnectionMethod.EXTENSION
+      });
       return true;
     case PillActionKind.OPEN_EXTENSION_STEPS:
       openExtensionSteps(context);
