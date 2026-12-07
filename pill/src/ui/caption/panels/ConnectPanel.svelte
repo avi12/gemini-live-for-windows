@@ -82,7 +82,7 @@
 </script>
 
 {#snippet backIcon()}
-  <PathIcon class="live-chip-path-icon" automationAccessibilityView="Raw" data={GlyphPath.ARROW_BACK} />
+  <PathIcon class="live-chip-path-icon" automationAccessibilityView="Raw" data={GlyphPath.ARROW_BACK} verticalAlignment="Center" />
 {/snippet}
 
 <StackPanel class="connect">
