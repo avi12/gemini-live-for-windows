@@ -28,6 +28,7 @@ export function onExtensionNeeded({ context, isNeeded }: { context: PillContext;
   state.isExtensionNeeded = isNeeded;
 
   if (!isNeeded) {
+    state.isConnectionOpenedByUser = false;
     state.extensionFolder = null;
     // A sign-in step that shows who signed in stays until they continue; it is not closed by the session
     // arriving
@@ -162,6 +163,27 @@ export function openExtensionSteps(context: PillContext) {
 export function openConnection(context: PillContext) {
   context.state.isExtensionNeeded = true;
   context.changed();
+}
+
+// The gear menu's "Connection…": the same card, which the person can also leave without choosing
+export function openConnectionByUser(context: PillContext) {
+  context.state.isConnectionOpenedByUser = true;
+  openConnection(context);
+}
+
+// Back out of a card opened by accident: every way closes and nothing is changed
+export function closeConnection(context: PillContext) {
+  const { state } = context;
+  state.isConnectionOpenedByUser = false;
+  state.isExtensionNeeded = false;
+  state.extensionFolder = null;
+  state.isSigningIn = false;
+  const isStatusLeftOver = state.conversation === undefined && state.status === LiveStatus.NEEDS_SETUP;
+  if (isStatusLeftOver) {
+    state.status = "";
+  }
+
+  hideKeyPanel(context);
 }
 
 // The sign-in window opens at once and the card moves to its step; a window that fails to open

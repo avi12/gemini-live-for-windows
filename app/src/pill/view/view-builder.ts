@@ -28,7 +28,9 @@ function activeMethodOf({ state, deps }: PillContext) {
     return deps.settings.hasApiKey ? ConnectionMethod.API_KEY : null;
   }
 
-  return state.isExtensionNeeded ? null : deps.settings.googleWay;
+  // A card the person opened still says what is in use; one opened by a missing session has nothing yet
+  const isSessionMissing = state.isExtensionNeeded && !state.isConnectionOpenedByUser;
+  return isSessionMissing ? null : deps.settings.googleWay;
 }
 
 // The whole pill as one snapshot for the Svelte window; nothing in it is stored twice
@@ -58,6 +60,7 @@ export function buildView(context: PillContext) {
     isKeyAccepted: state.isKeyAccepted,
     keyError: state.keyError,
     isSigningIn: state.isSigningIn,
+    canLeaveConnection: state.isConnectionOpenedByUser,
     googleAccount: deps.settings.googleAccount,
     activeMethod: activeMethodOf(context),
     engine: deps.settings.engine,

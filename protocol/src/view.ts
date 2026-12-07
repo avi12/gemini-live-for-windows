@@ -144,6 +144,8 @@ export const pillViewSchema = z.object({
   keyError: z.string().nullable(),
   // The Google sign-in window is open: the connect card shows its step until it closes or is left
   isSigningIn: z.boolean(),
+  // The connect card was opened by the person, so it has a Back button
+  canLeaveConnection: z.boolean(),
   // Who signed in with Google; null until someone has
   googleAccount: googleAccountSchema.nullable(),
   // Null while nothing is connected yet
@@ -201,6 +203,7 @@ export const EMPTY_PILL_VIEW: PillView = {
   isKeyAccepted: false,
   keyError: null,
   isSigningIn: false,
+  canLeaveConnection: false,
   googleAccount: null,
   activeMethod: null,
   engine: EngineKind.GOOGLE,
@@ -243,6 +246,7 @@ export const PillActionKind = {
   CONTINUE_WITH_GOOGLE: "continueWithGoogle",
   CANCEL_SIGN_IN: "cancelSignIn",
   OPEN_CONNECTION: "openConnection",
+  CLOSE_CONNECTION: "closeConnection",
   OPEN_CAMERA_SETTINGS: "openCameraSettings",
   CLOSE_CAMERA_PROBLEM: "closeCameraProblem",
   OPEN_LINK: "openLink",
@@ -297,6 +301,7 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(PillActionKind.CONTINUE_WITH_GOOGLE) }),
   z.object({ kind: z.literal(PillActionKind.CANCEL_SIGN_IN) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_CONNECTION) }),
+  z.object({ kind: z.literal(PillActionKind.CLOSE_CONNECTION) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_CAMERA_SETTINGS) }),
   z.object({ kind: z.literal(PillActionKind.CLOSE_CAMERA_PROBLEM) }),
   z.object({

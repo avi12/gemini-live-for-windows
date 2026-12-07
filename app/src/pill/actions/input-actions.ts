@@ -8,11 +8,13 @@ import { refreshMicrophones, setMicrophone } from "@/pill/menus/microphones.ts";
 import {
   askForKey,
   cancelSignIn,
+  closeConnection,
   closeExtensionSteps,
   connectExtension,
   hideKeyPanel,
   leaveSignInStep,
   openConnection,
+  openConnectionByUser,
   openExtensionSteps,
   openSignInSteps,
   signInGoogle
@@ -97,7 +99,10 @@ export async function applyInputAction({ context, action }: { context: PillConte
       cancelSignIn(context);
       return true;
     case PillActionKind.OPEN_CONNECTION:
-      openConnection(context);
+      openConnectionByUser(context);
+      return true;
+    case PillActionKind.CLOSE_CONNECTION:
+      closeConnection(context);
       return true;
     case PillActionKind.OPEN_LINK:
       context.deps.log(`open link: ${action.uri}`);

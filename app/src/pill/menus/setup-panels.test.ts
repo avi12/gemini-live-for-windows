@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { PillActionKind } from "@gemini-live/protocol/view";
+import { ConnectionMethod, PillActionKind } from "@gemini-live/protocol/view";
 
 import { EngineKind, LiveEventKind, LiveStatus } from "@/contracts/live-engine.ts";
 import { KeyTrigger } from "@/core/instance/key-trigger.ts";
@@ -459,6 +459,31 @@ describe("the extension steps", () => {
     await pill.controller.apply({ kind: PillActionKind.OPEN_CONNECTION });
     await settle();
     assert.equal(pill.controller.view()?.isExtensionNeeded, true);
+  });
+
+  it("tags the method in use on a card the person opened, and Back leaves it", async () => {
+    const pill = await started();
+    await pill.controller.apply({ kind: PillActionKind.OPEN_CONNECTION });
+    await settle();
+    const opened = pill.controller.view();
+    assert.equal(opened?.canLeaveConnection, true);
+    assert.equal(opened?.activeMethod, ConnectionMethod.SIGN_IN);
+
+    await pill.controller.apply({ kind: PillActionKind.CLOSE_CONNECTION });
+    const left = pill.controller.view();
+    assert.equal(left?.isExtensionNeeded, false);
+    assert.equal(left?.canLeaveConnection, false);
+  });
+
+  it("has no Back on a card a missing session opened", async () => {
+    const pill = await started();
+    for (const listener of pill.listeners.extension) {
+      listener(true);
+    }
+
+    await settle();
+    assert.equal(pill.controller.view()?.isExtensionNeeded, true);
+    assert.equal(pill.controller.view()?.canLeaveConnection, false);
   });
 
   it("ignores the need from a Google session winding down after a switch", async () => {
