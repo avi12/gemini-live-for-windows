@@ -23,6 +23,7 @@
     "dev": "node dev/main.ts",
     "svelte:check": "svelte-check --tsconfig ./tsconfig.json",
     "build": "bun run svelte:check && node --import ../scripts/scripts-alias.ts build.ts",
+    "test": "node --import ./test-alias.ts --test \"src/**/*.test.ts\"",
     "test:audit": "node --test dev/audit/audit.test.ts",
     "compile": "tsrs --noEmit"
   },
