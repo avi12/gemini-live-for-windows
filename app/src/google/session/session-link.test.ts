@@ -211,6 +211,37 @@ describe("session link", () => {
     assert.equal(late, InstanceVerdict.RETIRE);
   });
 
+  test("reports the link up when an extension connects, and down only when none that serves is left", async () => {
+    const { link, port } = await startLink();
+    const changes: boolean[] = [];
+    link.onExtensionLinkChanged(isLinked => changes.push(isLinked));
+    const chrome = connectExtension({
+      port,
+      cookies: []
+    });
+    const edge = connectExtension({
+      port,
+      cookies: []
+    });
+    await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
+    await edge.messenger.sendMessage(LinkMessage.INSTANCE, {
+      id: "edge",
+      claimedAt: Date.now()
+    });
+    await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
+    assert.deepEqual(changes, [true, true]);
+
+    // The outclaimed one turning itself off leaves the link as it was
+    chrome.socket.close();
+    await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
+    assert.equal(link.isExtensionLinked, true);
+    assert.deepEqual(changes, [true, true]);
+
+    edge.socket.close();
+    await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
+    assert.deepEqual(changes, [true, true, false]);
+  });
+
   test("tells the connected extension to check for a new build", async () => {
     const { link, port } = await startLink();
     const connected = new Promise<void>(resolve => link.source.onConnected(resolve));

@@ -186,6 +186,18 @@ export function createLinkClients({
 }) {
   const clients = new Set<Client>();
   let isSeveral = false;
+  // Installs told to turn themselves off (outclaimed by the browser the user added last): they are
+  // about to disconnect and are not the link
+  const retired = new WeakSet<Client>();
+
+  // Only one browser serves at a time, so one outclaimed (or going while another serves) is no news. The
+  // link is gone once no install that serves is left.
+  function dropLinkIfNoneServes() {
+    const isServing = [...clients].some(client => !retired.has(client));
+    if (!isServing) {
+      onLinkChanged(false);
+    }
+  }
 
   // The browser the user added the extension to last serves the session: when an install claims
   // it, every other one is retired, and one that never claimed it since is retired as it connects
@@ -201,6 +213,7 @@ export function createLinkClients({
       log.write("session link: the extension was added to a browser; retiring it everywhere else");
       for (const other of clients) {
         if (other !== client) {
+          retired.add(other);
           send({
             client: other,
             type: LinkMessage.RETIRE
@@ -210,6 +223,7 @@ export function createLinkClients({
     }
 
     if (judged.verdict === InstanceVerdict.RETIRE) {
+      retired.add(client);
       log.write("session link: the extension in a browser it has since been added elsewhere, retired");
     }
 
@@ -276,12 +290,8 @@ export function createLinkClients({
         if (clients.delete(closed)) {
           log.write("session link: extension disconnected");
 
-          // One of several browsers going is no news: the link stays, and a "linked" that comes is a
-          // browser connecting
-          if (clients.size === 0) {
-            onLinkChanged(false);
-          }
-
+          retired.delete(closed);
+          dropLinkIfNoneServes();
           void recount();
         }
       }
