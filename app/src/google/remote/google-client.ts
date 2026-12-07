@@ -12,6 +12,7 @@ import { unwrapParsed } from "@/lib/unwrap-parsed.ts";
 
 import {
   engineEventSchema,
+  extensionLinkSchema,
   extensionNeededSchema,
   GoogleMessage,
   microphonesSchema,
@@ -175,6 +176,12 @@ export function connectGoogle({ transport, log }: { transport: Transport; log: L
     signedIn.emit(account);
   });
 
+  const extensionLink = createEmitter<boolean>();
+  messaging.onMessage(GoogleMessage.EXTENSION_LINK, message => {
+    const { isLinked } = unwrapParsed(extensionLinkSchema.safeParse(message.data));
+    extensionLink.emit(isLinked);
+  });
+
   function createEngine(monitor: Monitor) {
     lastEngineId += 1;
     const engineId = lastEngineId;
@@ -209,6 +216,8 @@ export function connectGoogle({ transport, log }: { transport: Transport; log: L
     createEngine,
     signIn: () => messaging.sendMessage(GoogleMessage.SIGN_IN),
     onSignedIn: signedIn.subscribe,
+    onExtensionLinkChanged: extensionLink.subscribe,
+    isExtensionLinked: () => messaging.sendMessage(GoogleMessage.EXTENSION_LINK_STATE),
     microphones: {
       async list() {
         const listed = await messaging.sendMessage(GoogleMessage.LIST_MICROPHONES);

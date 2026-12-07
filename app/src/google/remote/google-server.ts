@@ -25,6 +25,8 @@ export interface GoogleHostServices {
   createEngine(monitor: Monitor): LiveEngine;
   signIn(): Promise<void>;
   onSignedIn(listener: (account: GoogleAccount | null) => void): () => void;
+  readonly isExtensionLinked: boolean;
+  onExtensionLinkChanged(listener: (isLinked: boolean) => void): () => void;
   setMicrophone(id: string | null): unknown;
   listMicrophones(): Promise<
     readonly {
@@ -100,6 +102,12 @@ function serveHandlers({
       services
     }),
     messaging.onMessage(GoogleMessage.SIGN_IN, () => services.signIn()),
+    messaging.onMessage(GoogleMessage.EXTENSION_LINK_STATE, () => services.isExtensionLinked),
+    services.onExtensionLinkChanged(isLinked =>
+      messaging.notify(GoogleMessage.EXTENSION_LINK, {
+        isLinked
+      })
+    ),
     services.onSignedIn(account =>
       messaging.notify(GoogleMessage.SIGNED_IN, {
         account

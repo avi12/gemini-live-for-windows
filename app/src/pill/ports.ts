@@ -50,6 +50,9 @@ export interface GooglePort {
   signIn(): Promise<void>;
   // Called when the sign-in window finishes: who signed in, or null when Google did not say
   onSignedIn(listener: (account: GoogleAccount | null) => void): () => void;
+  // Whether the browser extension is linked to the app: the only thing that makes it a way in use
+  onExtensionLinkChanged(listener: (isLinked: boolean) => void): () => void;
+  isExtensionLinked(): Promise<boolean>;
 }
 
 // Microphones, speakers and cameras being plugged in or out, for as long as the app runs

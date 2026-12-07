@@ -21,6 +21,8 @@ export interface PillState {
   isExtensionNeeded: boolean;
   // The connect card was opened by the person (not because a session is missing), so it can be left
   isConnectionOpenedByUser: boolean;
+  // The browser extension is linked to the app, as the Google side last said
+  isExtensionLinked: boolean;
   // The extension folder to drag, once the setup steps are showing
   extensionFolder: string | null;
   isScreenReaderOn: boolean;
@@ -62,6 +64,7 @@ export function createPillState() {
     isMuted: false,
     isExtensionNeeded: false,
     isConnectionOpenedByUser: false,
+    isExtensionLinked: false,
     extensionFolder: null,
     isScreenReaderOn: false,
     isChromiumMissing: false,

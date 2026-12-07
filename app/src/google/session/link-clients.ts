@@ -170,6 +170,7 @@ export function createLinkClients({
   messageTimeoutMs,
   onCookies,
   onConnected,
+  onLinkChanged,
   onSeveralBrowsers,
   claims
 }: {
@@ -178,6 +179,8 @@ export function createLinkClients({
   messageTimeoutMs: number;
   onCookies: (cookies: readonly BrowserCookie[]) => void;
   onConnected: () => void;
+  // Whether any browser's extension is connected, each time that changes
+  onLinkChanged: (isLinked: boolean) => void;
   onSeveralBrowsers: (isSeveral: boolean) => void;
   claims: ReturnType<typeof createExtensionClaims>;
 }) {
@@ -272,6 +275,7 @@ export function createLinkClients({
       onClosed(closed) {
         if (clients.delete(closed)) {
           log.write("session link: extension disconnected");
+          onLinkChanged(clients.size > 0);
           void recount();
         }
       }
@@ -282,6 +286,7 @@ export function createLinkClients({
 
     clients.add(messenger);
     log.write("session link: extension connected");
+    onLinkChanged(true);
     onConnected();
     await recount();
   }

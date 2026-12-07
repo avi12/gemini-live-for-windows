@@ -30,7 +30,14 @@ function activeMethodOf({ state, deps }: PillContext) {
 
   // A card the person opened still says what is in use; one opened by a missing session has nothing yet
   const isSessionMissing = state.isExtensionNeeded && !state.isConnectionOpenedByUser;
-  return isSessionMissing ? null : deps.settings.googleWay;
+  if (isSessionMissing) {
+    return null;
+  }
+
+  // The extension is in use only while its link is there; with it gone, nothing is
+  const { googleWay } = deps.settings;
+  const isLinkMissing = googleWay === ConnectionMethod.EXTENSION && !state.isExtensionLinked;
+  return isLinkMissing ? null : googleWay;
 }
 
 // The whole pill as one snapshot for the Svelte window; nothing in it is stored twice

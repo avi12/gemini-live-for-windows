@@ -52,12 +52,14 @@ export function createSessionLink({
   const cookiesEmitter = createEmitter<readonly BrowserCookie[]>();
   const connectedEmitter = createEmitter<undefined>();
   const severalEmitter = createEmitter<boolean>();
+  const linkEmitter = createEmitter<boolean>();
   const clients = createLinkClients({
     log,
     token,
     messageTimeoutMs,
     onCookies: cookiesEmitter.emit,
     onConnected: () => connectedEmitter.emit(undefined),
+    onLinkChanged: linkEmitter.emit,
     onSeveralBrowsers: severalEmitter.emit,
     claims: createExtensionClaims({ store: claimStore })
   });
@@ -91,6 +93,11 @@ export function createSessionLink({
 
   return {
     source,
+    // Whether an extension is linked now, and when that changes: what makes "the extension" a way in use
+    get isExtensionLinked() {
+      return clients.count > 0;
+    },
+    onExtensionLinkChanged: linkEmitter.subscribe,
     // Dev: a new build is in the extension's folder; the connected extensions reload into it
     requestExtensionUpdate: () => clients.requestUpdateCheck(),
     start: server.start,

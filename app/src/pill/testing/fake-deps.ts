@@ -43,6 +43,7 @@ interface FakeWorld {
   hasApiKey: boolean;
   googleWay: GoogleWay;
   googleAccount: GoogleAccount | null;
+  isExtensionLinked: boolean;
   // What Gemini Live answers when the pill checks a key
   keyCheck: KeyCheck;
   microphoneId: string | null;
@@ -64,6 +65,7 @@ export function createFakeWorld({ engineKind, hasApiKey }: { engineKind: EngineK
     hasApiKey,
     googleWay: ConnectionMethod.SIGN_IN,
     googleAccount: null,
+    isExtensionLinked: false,
     keyCheck: {
       isUsable: true
     },
@@ -88,6 +90,7 @@ interface FakeListeners {
   updates: Set<() => void>;
   extension: Set<(isNeeded: boolean) => void>;
   signedIn: Set<(account: GoogleAccount | null) => void>;
+  extensionLink: Set<(isLinked: boolean) => void>;
   screenReader: Set<() => void>;
   peripherals: Set<(kind: PeripheralKind) => void>;
   chromium: Set<(isInstalled: boolean) => void>;
@@ -99,6 +102,7 @@ export function createFakeListeners() {
     updates: new Set(),
     extension: new Set(),
     signedIn: new Set(),
+    extensionLink: new Set(),
     screenReader: new Set(),
     peripherals: new Set(),
     chromium: new Set()
@@ -219,6 +223,11 @@ function createFakeShell({ world, calls, listeners }: { world: FakeWorld; calls:
         listeners.signedIn.add(listener);
         return () => listeners.signedIn.delete(listener);
       },
+      onExtensionLinkChanged(listener) {
+        listeners.extensionLink.add(listener);
+        return () => listeners.extensionLink.delete(listener);
+      },
+      isExtensionLinked: () => Promise.resolve(world.isExtensionLinked),
       beginExtensionSetup({ isPageOpened }: { isPageOpened: boolean }) {
         calls.push(isPageOpened ? "beginExtensionSetup" : "beginExtensionSetup (no page)");
         return Promise.resolve(FAKE_EXTENSION_SETUP.folder);

@@ -24,7 +24,10 @@ export const GoogleMessage = {
   // UI worker to the main thread
   EVENT: "google/event",
   EXTENSION_NEEDED: "google/extensionNeeded",
-  SIGNED_IN: "google/signedIn"
+  SIGNED_IN: "google/signedIn",
+  EXTENSION_LINK: "google/extensionLink",
+  // Main thread asks whether an extension is linked now
+  EXTENSION_LINK_STATE: "google/extensionLinkState"
 } as const;
 
 export const engineRefSchema = z.object({ engineId: z.number().int() });
@@ -91,6 +94,10 @@ export type ExtensionNeeded = z.infer<typeof extensionNeededSchema>;
 export const signedInSchema = z.object({ account: googleAccountSchema.nullable() });
 export type SignedIn = z.infer<typeof signedInSchema>;
 
+// Sent when the browser extension links or unlinks
+export const extensionLinkSchema = z.object({ isLinked: z.boolean() });
+export type ExtensionLink = z.infer<typeof extensionLinkSchema>;
+
 export interface GoogleProtocol {
   [GoogleMessage.CREATE_ENGINE]: ProtocolWithReturn<CreateEngine, void>;
   // Answered once Gemini is listening, or rejected with why it is not
@@ -107,4 +114,6 @@ export interface GoogleProtocol {
   [GoogleMessage.EVENT]: ProtocolWithReturn<EngineEvent, void>;
   [GoogleMessage.EXTENSION_NEEDED]: ProtocolWithReturn<ExtensionNeeded, void>;
   [GoogleMessage.SIGNED_IN]: ProtocolWithReturn<SignedIn, void>;
+  [GoogleMessage.EXTENSION_LINK]: ProtocolWithReturn<ExtensionLink, void>;
+  [GoogleMessage.EXTENSION_LINK_STATE]: ProtocolWithReturn<void, boolean>;
 }

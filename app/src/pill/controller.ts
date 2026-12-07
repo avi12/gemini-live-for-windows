@@ -159,6 +159,12 @@ function subscribeAll({ context, taken }: { context: PillContext; taken: (() => 
         })
       )
     ),
+    watch(
+      deps.google.onExtensionLinkChanged(isLinked => {
+        state.isExtensionLinked = isLinked;
+        changed();
+      })
+    ),
     watch(deps.updates.onReadyChanged(changed)),
     watch(deps.displays.onChanged(() => onDisplaysChanged(context))),
     watch(deps.screenReader.onChanged(() => onScreenReaderChanged(context))),
@@ -180,6 +186,14 @@ function subscribeAll({ context, taken }: { context: PillContext; taken: (() => 
     ),
     watch(deps.updates.watch())
   ];
+  runInBackground({
+    context,
+    task: deps.google.isExtensionLinked().then(isLinked => {
+      state.isExtensionLinked = isLinked;
+      changed();
+    }),
+    name: "asking whether the extension is linked"
+  });
   deps.microphones.select(deps.settings.microphoneId);
   state.displays = deps.displays.all();
   state.isScreenReaderOn = deps.screenReader.isOn();

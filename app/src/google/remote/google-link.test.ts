@@ -42,6 +42,8 @@ function setup() {
       return Promise.resolve();
     },
     onSignedIn: () => () => undefined,
+    isExtensionLinked: false,
+    onExtensionLinkChanged: () => () => undefined,
     setMicrophone(id) {
       microphoneIds.push(id);
     },

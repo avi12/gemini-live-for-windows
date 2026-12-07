@@ -239,6 +239,10 @@ function googleServices({
     signIn: () => signIn.open(),
     // Who signed in, each time the sign-in window finishes
     onSignedIn: signedIn.subscribe,
+    get isExtensionLinked() {
+      return link.isExtensionLinked;
+    },
+    onExtensionLinkChanged: link.onExtensionLinkChanged,
     // One engine per Live session, on the shared long-lived pages, sharing `shared` to begin with
     createEngine(shared: Monitor) {
       view.monitor = shared;

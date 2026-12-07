@@ -485,6 +485,26 @@ describe("the extension steps", () => {
     assert.equal(pill.world.googleWay, ConnectionMethod.EXTENSION);
   });
 
+  it("counts the extension as in use only while its link is there", async () => {
+    const pill = await started();
+    pill.world.googleWay = ConnectionMethod.EXTENSION;
+    await pill.controller.apply({ kind: PillActionKind.OPEN_CONNECTION });
+    await settle();
+    assert.equal(pill.controller.view()?.activeMethod, null);
+
+    for (const listener of pill.listeners.extensionLink) {
+      listener(true);
+    }
+
+    assert.equal(pill.controller.view()?.activeMethod, ConnectionMethod.EXTENSION);
+
+    for (const listener of pill.listeners.extensionLink) {
+      listener(false);
+    }
+
+    assert.equal(pill.controller.view()?.activeMethod, null);
+  });
+
   it("tags the method in use on a card the person opened, and Back leaves it", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.OPEN_CONNECTION });
