@@ -394,6 +394,16 @@ describe("the extension steps", () => {
     assert.equal(pill.controller.view()?.isSigningIn, true);
   });
 
+  it("moves from the key engine to the Google engine when signing in", async () => {
+    const pill = await started({
+      engineKind: EngineKind.API_KEY,
+      hasApiKey: true
+    });
+    await pill.controller.apply({ kind: PillActionKind.SIGN_IN_GOOGLE });
+    await settle();
+    assert.equal(pill.controller.view()?.engine, EngineKind.GOOGLE);
+  });
+
   it("opens the in-app Google sign-in window on request", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.SIGN_IN_GOOGLE });
