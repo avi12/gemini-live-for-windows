@@ -6,7 +6,9 @@
   "license": "Apache-2.0",
   "author": "Avi (https://avi12.com)",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/zod.ts"
+  ],
   "exports": {
     "./view": "./src/view.ts",
     "./link": "./src/link.ts",

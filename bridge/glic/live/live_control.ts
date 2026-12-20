@@ -192,7 +192,8 @@ export function createLiveControl({
   // Pressing Win+C for Gemini Live is the user's decision to start it, so clear them.
   function advanceToLive() {
     const ok = findButton(Button.OKAY);
-    const isMicConsentPrompt = ok && findButton(Button.NO_THANKS) && pageSays(Phrase.MIC_CONSENT);
+    const refuse = findButton(Button.NO_THANKS, Button.NO_THANKS_UNPUNCTUATED);
+    const isMicConsentPrompt = ok && refuse && pageSays(Phrase.MIC_CONSENT);
     if (isMicConsentPrompt) {
       ok.click();
       isConsentAccepted = true;

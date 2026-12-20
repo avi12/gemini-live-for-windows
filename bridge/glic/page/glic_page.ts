@@ -16,16 +16,18 @@ export enum Button {
   GO_BACK = "Go back",
   GO_LIVE = "Go Live",
   GOOD_RESPONSE = "Good response",
-  NO_THANKS = "No thanks",
+  NO_THANKS = "No, thanks",
+  // How Glic spelled it before
+  NO_THANKS_UNPUNCTUATED = "No thanks",
   OKAY = "OK",
-  PAUSE_LIVE = "Pause live mode",
+  PAUSE_LIVE = "Pause Live mode",
   REGENERATE = "Regenerate",
   REMOVE = "Remove",
   SAVE = "Save",
   SEND = "Send",
   SEND_MESSAGE = "Send message",
   SKIP = "Skip",
-  START_LIVE = "Start live mode",
+  START_LIVE = "Start Live mode",
   STOP_RESPONSE = "Stop response",
   SUBMIT = "Submit",
   TEXT_MODE = "Switch to text mode",
@@ -55,11 +57,25 @@ export function pageSays(phrase: Phrase) {
   return pageText().includes(phrase);
 }
 
-/** Finds the first button whose aria-label contains one of the fragments, trying them in order. */
+/**
+ * Whether a label contains the fragment, or is the fragment in other capitals: Google went from
+ * "Pause live mode" to "Pause Live mode". Ignoring case in part of a label would match too much
+ * ("OK" in "Book").
+ */
+function matchesLabel({ label, fragment }: { label: string; fragment: Button }) {
+  return label.includes(fragment) || label.toLowerCase() === fragment.toLowerCase();
+}
+
+/** Finds the first button whose aria-label matches one of the fragments, trying them in order. */
 export function findButton(...fragments: Button[]) {
   const buttons = [...document.querySelectorAll("button")];
   for (const fragment of fragments) {
-    const match = buttons.find(button => (button.getAttribute("aria-label") || "").includes(fragment));
+    const match = buttons.find(button =>
+      matchesLabel({
+        label: button.getAttribute("aria-label") || "",
+        fragment
+      })
+    );
     if (match) {
       return match;
     }
