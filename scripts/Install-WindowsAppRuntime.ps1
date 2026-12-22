@@ -3,7 +3,7 @@
   Installs the Windows App SDK runtime a package depends on, unless a new enough one is installed.
 
 .DESCRIPTION
-  Gemini Live's package declares Microsoft.WindowsAppRuntime.2 (minimum 2.2.0.0) as a framework
+  Gemini Live's package declares Microsoft.WindowsAppRuntime.2 (minimum 2.7.0.0) as a framework
   dependency; Windows does not fetch a sideloaded package's dependencies, so this installs it first.
   The installer comes from Microsoft's aka.ms link for that release and is only run when its
   Authenticode signature is valid and names Microsoft Corporation. A newer 2.x already installed
@@ -13,10 +13,10 @@
   The framework package's name, as in the manifest's PackageDependency (Microsoft.WindowsAppRuntime.2).
 
 .PARAMETER MinVersion
-  The dependency's MinVersion (2.2.0.0), which names the release to install: major.minor.build.
+  The dependency's MinVersion (2.7.0.0), which names the release to install: major.minor.build.
 
 .EXAMPLE
-  pwsh scripts\Install-WindowsAppRuntime.ps1 -Name Microsoft.WindowsAppRuntime.2 -MinVersion 2.2.0.0
+  pwsh scripts\Install-WindowsAppRuntime.ps1 -Name Microsoft.WindowsAppRuntime.2 -MinVersion 2.7.0.0
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
