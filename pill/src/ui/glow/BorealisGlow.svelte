@@ -1,6 +1,7 @@
 <script lang="ts">
   // The pill's surface: Gemini Live's own glow, drawn by its shader on a Direct3D panel every frame
   // while the pill shows. The panel sits under the pill's controls and is cut to the capsule.
+  import { untrack } from "svelte";
   import { view } from "@/lib/view.svelte.ts";
   import { voice } from "@/lib/voice-level.svelte.ts";
   import { borealisLook, BorealisStage, SURFACE_COLORS } from "@/ui/glow/borealis-look.ts";
@@ -134,7 +135,8 @@
       code: BOREALIS_SHADER,
       blend: false
     });
-    draw();
+    // Drawing reads the fade; untracked, so a fade doesn't remake the panel's context every frame
+    untrack(draw);
     return () => {
       context?.destroy();
       context = undefined;
