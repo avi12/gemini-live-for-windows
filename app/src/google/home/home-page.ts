@@ -17,28 +17,36 @@ export function createHomePage({ webHost, now, log }: { webHost: HomeWebHost; no
 
   // While the page is still loading the bridge isn't listening yet (no listener) or the message is
   // lost to the navigation (timeout); either just means not ready yet
-  async function isReady() {
+  // Undefined once ready, else what is missing
+  async function readyProblem() {
     try {
-      return (await messenger.sendMessage(HomeMessage.READY)) === true;
-    } catch {
-      return false;
+      const isReady = (await messenger.sendMessage(HomeMessage.READY)) === true;
+      return isReady ? undefined : "no PC Lights tile with a state";
+    } catch (error) {
+      return errorMessage(error);
     }
   }
 
   async function waitReady() {
     const deadline = now() + READY_TIMEOUT_MS;
+    let problem: string | undefined;
     while (now() < deadline) {
       if (!webHost.core) {
+        log.write("home: not ready: the page is gone");
         return false;
       }
 
-      if (await isReady()) {
+      problem = await readyProblem();
+
+      if (problem === undefined) {
         return true;
       }
 
       await delay(READY_POLL_MS);
     }
 
+    const page = URL.parse(webHost.core?.source ?? "");
+    log.write(`home: not ready: ${problem}, page=${page?.host}${page?.pathname}`);
     return false;
   }
 
