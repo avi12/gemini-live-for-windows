@@ -21,7 +21,7 @@
     "@litertjs/core": "2.6.0",
     "@microsoft/dynwinrt": "0.1.0-preview.24",
     "svelte": "5.58.0",
-    "winui-svelte": "0.2.0",
+    "winui-svelte": "0.2.1",
     "ws": "^8.23.0",
     "zod": "^4.6.7"
   },

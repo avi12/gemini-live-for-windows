@@ -17,7 +17,7 @@
         "stylelint": "^17.16.0",
         "stylelint-config-ccb": "^3.32.0",
         "stylelint-config-standard": "^40.0.0",
-        "svelte": "5.57.3",
+        "svelte": "5.58.0",
         "svelte-eslint-parser": "1.11.0",
         "tsrs": "7.1.0-beta.tsrs4",
         "typescript": "^6.0.3",
@@ -34,7 +34,7 @@
         "@litertjs/core": "2.6.0",
         "@microsoft/dynwinrt": "0.1.0-preview.24",
         "svelte": "5.58.0",
-        "winui-svelte": "0.2.0",
+        "winui-svelte": "0.2.1",
         "ws": "^8.23.0",
         "zod": "^4.6.7",
       },
@@ -55,7 +55,7 @@
       "dependencies": {
         "@gemini-live/messaging": "workspace:*",
         "@gemini-live/protocol": "workspace:*",
-        "winui-svelte": "0.2.0",
+        "winui-svelte": "0.2.1",
       },
       "devDependencies": {
         "@types/node": "^24.10.0",
@@ -69,7 +69,7 @@
       "dependencies": {
         "@gemini-live/messaging": "workspace:*",
         "@gemini-live/protocol": "workspace:*",
-        "winui-svelte": "0.2.0",
+        "winui-svelte": "0.2.1",
       },
       "devDependencies": {
         "@types/chrome": "^0.3.7",
@@ -96,7 +96,7 @@
         "@gemini-live/protocol": "workspace:*",
         "@microsoft/dynwinrt": "0.1.0-preview.24",
         "svelte": "5.58.0",
-        "winui-svelte": "0.2.0",
+        "winui-svelte": "0.2.1",
         "zod": "^4.6.7",
       },
       "devDependencies": {
@@ -1065,7 +1065,7 @@
 
     "supports-preserve-symlinks-flag": ["supports-preserve-symlinks-flag@1.0.0", "", {}, "sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w=="],
 
-    "svelte": ["svelte@5.57.3", "", { "dependencies": { "@jridgewell/remapping": "2.3.5", "@jridgewell/sourcemap-codec": "1.6.0", "@sveltejs/acorn-typescript": "1.0.13", "@types/estree": "1.0.10", "acorn": "8.19.0", "aria-query": "5.3.1", "axobject-query": "4.1.0", "clsx": "2.1.1", "devalue": "5.9.4", "esm-env": "1.2.2", "esrap": "2.4.2", "is-reference": "3.0.3", "locate-character": "3.0.0", "magic-string": "0.30.21", "zimmerframe": "1.1.5" } }, "sha512-5mAftM3SoDV9X0zdF386F9p2pv8iKOwi/KfBS1XnBAkVCKFzVOLHUoa8iGWAt4buoicLmyWVRpuuD5wplXOQsg=="],
+    "svelte": ["svelte@5.58.0", "", { "dependencies": { "@jridgewell/remapping": "^2.3.5", "@jridgewell/sourcemap-codec": "^1.6.0", "@sveltejs/acorn-typescript": "^1.0.13", "@types/estree": "^1.0.9", "acorn": "^8.18.0", "aria-query": "5.3.1", "axobject-query": "^4.1.0", "clsx": "^2.1.1", "devalue": "^5.9.2", "esm-env": "^1.2.1", "esrap": "^2.4.2", "is-reference": "^3.0.3", "locate-character": "^3.0.0", "magic-string": "^0.30.11", "zimmerframe": "^1.1.2" } }, "sha512-rOMKTD9WP2C6ahWDmntey4p+JqUxtup1w9G3KdVuTbNGHi5u97iMw0CIc8a+F5rZtiH7x98kVniDlBRRR5e98w=="],
 
     "svelte-check": ["svelte-check@4.7.8", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.31", "@sveltejs/load-config": "0.2.3", "chokidar": "4.0.3", "fdir": "6.5.0", "picocolors": "1.1.1", "sade": "1.8.1" }, "peerDependencies": { "svelte": "^4.0.0 || ^5.0.0-next.0", "typescript": "^5.0.0 || ^6.0.0" }, "bin": { "svelte-check": "bin/svelte-check" } }, "sha512-laZ49GFHZ3b0z2PWinJWL0syehc/PTR8aHaUaTiBkWJ+4Y38nhxjmXsSz7CbGa3VdKopViVbrBH3bGNqIAI0bQ=="],
 
@@ -1129,7 +1129,7 @@
 
     "which": ["which@2.0.2", "", { "dependencies": { "isexe": "2.0.0" }, "bin": { "node-which": "./bin/node-which" } }, "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA=="],
 
-    "winui-svelte": ["winui-svelte@0.2.0", "", { "dependencies": { "@microsoft/dynwinrt": "0.1.0-preview.24", "zod": "^4.6.7" }, "peerDependencies": { "@microsoft/winappcli": "0.8.0", "node-api-dotnet": "0.9.47", "stylelint": ">=16", "svelte": "5.51.1 - 5.58.1", "vite": "^8.4.2" }, "optionalPeers": ["@microsoft/winappcli", "node-api-dotnet", "stylelint"], "os": "win32", "cpu": [ "x64", "arm64", ], "bin": { "winui": "./dist/cli/bin.js" } }, "sha512-cVgb6X8QL3FZN2lELkyO/ekj1/3vI8rzBnPxiA7vBwa8NC8Rl2ozn2EZXLOdhXRw0YQ6M6xWzBOWFBqFe511Cw=="],
+    "winui-svelte": ["winui-svelte@0.2.1", "", { "dependencies": { "@microsoft/dynwinrt": "0.1.0-preview.24", "zod": "^4.6.7" }, "peerDependencies": { "@microsoft/winappcli": "0.8.0", "node-api-dotnet": "0.9.47", "stylelint": ">=16", "svelte": "5.51.1 - 5.58.1", "vite": "^8.4.2" }, "optionalPeers": ["@microsoft/winappcli", "node-api-dotnet", "stylelint"], "os": "win32", "cpu": [ "x64", "arm64", ], "bin": { "winui": "dist/cli/bin.js" } }, "sha512-Pmcl6VVek38p58Z7DQEQhtEZvPDiKTb1DS9G6k8UD7tdPU1LVY5Lm6UkqHZZ/7rYxFpqp+Rakt2I9/nnAgfX5A=="],
 
     "word-wrap": ["word-wrap@1.2.5", "", {}, "sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA=="],
 
@@ -1172,10 +1172,6 @@
     "@es-joy/escodegen/source-map": ["source-map@0.8.0", "", {}, "sha512-d8EqvL+k/SOXCreS/SUzg2ciyHqBBLcN/yuRjFsbvVhHTE2pgei7oAhmPM7kWFbkX6OSMQfUq4KbkF3au9lhYQ=="],
 
     "@eslint-community/eslint-utils/eslint-visitor-keys": ["eslint-visitor-keys@3.4.3", "", {}, "sha512-wpc+LXeiyiisxPlEkUzU6svyS1frIO3Mgxj1fdy7Pm8Ygzguax2N3Fa/D/ag1WqbOprdI+uY6wMUl8/a2G+iag=="],
-
-    "@gemini-live/app/svelte": ["svelte@5.58.0", "", { "dependencies": { "@jridgewell/remapping": "^2.3.5", "@jridgewell/sourcemap-codec": "^1.6.0", "@sveltejs/acorn-typescript": "^1.0.13", "@types/estree": "^1.0.9", "acorn": "^8.18.0", "aria-query": "5.3.1", "axobject-query": "^4.1.0", "clsx": "^2.1.1", "devalue": "^5.9.2", "esm-env": "^1.2.1", "esrap": "^2.4.2", "is-reference": "^3.0.3", "locate-character": "^3.0.0", "magic-string": "^0.30.11", "zimmerframe": "^1.1.2" } }, "sha512-rOMKTD9WP2C6ahWDmntey4p+JqUxtup1w9G3KdVuTbNGHi5u97iMw0CIc8a+F5rZtiH7x98kVniDlBRRR5e98w=="],
-
-    "@gemini-live/pill/svelte": ["svelte@5.58.0", "", { "dependencies": { "@jridgewell/remapping": "^2.3.5", "@jridgewell/sourcemap-codec": "^1.6.0", "@sveltejs/acorn-typescript": "^1.0.13", "@types/estree": "^1.0.9", "acorn": "^8.18.0", "aria-query": "5.3.1", "axobject-query": "^4.1.0", "clsx": "^2.1.1", "devalue": "^5.9.2", "esm-env": "^1.2.1", "esrap": "^2.4.2", "is-reference": "^3.0.3", "locate-character": "^3.0.0", "magic-string": "^0.30.11", "zimmerframe": "^1.1.2" } }, "sha512-rOMKTD9WP2C6ahWDmntey4p+JqUxtup1w9G3KdVuTbNGHi5u97iMw0CIc8a+F5rZtiH7x98kVniDlBRRR5e98w=="],
 
     "@stylistic/eslint-plugin/eslint-visitor-keys": ["eslint-visitor-keys@4.2.1", "", {}, "sha512-Uhdk5sfqcee/9H/rCOJikYz67o0a2Tw2hGRPOG2Y1R2dg7brRe1uG0yaNQDHu+TO/uQPF/5eCapvYSmHUjt7JQ=="],
 
