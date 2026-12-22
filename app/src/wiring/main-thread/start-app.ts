@@ -2,6 +2,8 @@ import { roInitialize } from "@microsoft/dynwinrt";
 
 import { claimInstance } from "@/core/instance/instance.ts";
 import { refreshInstalledExtension } from "@/core/link/extension-setup.ts";
+import { clearLogAfterUpdate } from "@/core/log/clear-after-update.ts";
+import { keepLogToAnHour } from "@/core/log/prune-log.ts";
 import { keepRunningOnUnhandledErrors } from "@/core/log/unhandled-errors.ts";
 import { loadSettingsAtStart } from "@/core/settings/settings.ts";
 import { readInstalledVersion } from "@/core/updates/version/installed-version.ts";
@@ -61,6 +63,11 @@ export async function startApp({ files }: { files: ShippedFiles }) {
 
   const installedVersion = await readInstalledVersion();
   const isPackaged = installedVersion !== undefined;
+  if (clearLogAfterUpdate({ version: installedVersion })) {
+    writeLog(`log: cleared, the first start of ${installedVersion}`);
+  }
+
+  keepLogToAnHour();
   startWindowsAppSdk({ isPackaged });
   roInitialize();
 

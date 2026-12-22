@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { appDataDir } from "@gemini-live/protocol/app-data";
 
-const LOG_FILE = "log.txt";
+export const LOG_FILE = "log.txt";
 const DEBUG_FLAG_FILE = "debug.flag";
 const DEBUG_VARIABLE = "GEMINI_LIVE_DEBUG";
 const DEBUG_PORT_FLAG_FILE = "debug-port.flag";
