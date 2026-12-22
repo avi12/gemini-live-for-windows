@@ -113,8 +113,8 @@ function setup() {
     graph,
     clock: fakeClock.clock,
     onMicChunk: chunk => chunks.push(chunk),
-    onMicLevel: peak => micLevels.push(peak),
-    onSpeakerLevel: peak => speakerLevels.push(peak),
+    onMicLevel: rms => micLevels.push(rms),
+    onSpeakerLevel: rms => speakerLevels.push(rms),
     onFailure: message => failures.push(message)
   });
   return {

@@ -14,8 +14,9 @@ type MockProtocol = StateProtocol<PillAction> & WindowProtocol;
 const LEVEL_TICK_MILLISECONDS = 80;
 const LEVEL_PRECISION = 100;
 const LEVEL_WAVE_STEP = 0.35;
-const LEVEL_SWING = 0.2;
-const LEVEL_BASE = 0.22;
+// Speech on the Google app's 0..1 decibel scale, as followGlow sends it: 0.3 to 0.9
+const LEVEL_SWING = 0.3;
+const LEVEL_BASE = 0.6;
 const SPEECH_PERIOD_TICKS = 40;
 const SPEECH_PAUSE_TICKS = 12;
 const STREAM_TICK_MILLISECONDS = 200;

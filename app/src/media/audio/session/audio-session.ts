@@ -28,10 +28,10 @@ function throttled({
   emit
 }: {
   throttle: ReturnType<typeof createLevelThrottle>;
-  emit: (peak: number) => void;
+  emit: (rms: number) => void;
 }) {
-  return (peak: number) => {
-    const report = throttle.offer(peak);
+  return (rms: number) => {
+    const report = throttle.offer(rms);
     const hasReport = report !== undefined;
     if (hasReport) {
       emit(report);
@@ -54,8 +54,8 @@ function createPumps({
   clock: Clock;
   isMuted: () => boolean;
   onMicChunk: (pcm16: Uint8Array<ArrayBuffer>) => void;
-  onMicLevel: (peak: number) => void;
-  onSpeakerLevel: (peak: number) => void;
+  onMicLevel: (rms: number) => void;
+  onSpeakerLevel: (rms: number) => void;
 }) {
   const micThrottle = createLevelThrottle({
     intervalMilliseconds: LEVEL_MILLISECONDS,
@@ -105,8 +105,8 @@ export function createAudioSession({
   graph: SessionGraph;
   clock: Clock;
   onMicChunk: (pcm16: Uint8Array<ArrayBuffer>) => void;
-  onMicLevel: (peak: number) => void;
-  onSpeakerLevel: (peak: number) => void;
+  onMicLevel: (rms: number) => void;
+  onSpeakerLevel: (rms: number) => void;
   onFailure: (message: string) => void;
 }) {
   let isMuted = false;

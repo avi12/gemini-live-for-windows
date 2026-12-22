@@ -1,5 +1,5 @@
 import { MIC_CHUNK_SAMPLES, MIC_RATE } from "@/live/api/constants.ts";
-import { floatsToPcm16, mixToMono, peakOf } from "@/media/audio/signal/conversion/pcm.ts";
+import { floatsToPcm16, mixToMono, rmsOf } from "@/media/audio/signal/conversion/pcm.ts";
 import { createResampler } from "@/media/audio/signal/conversion/resampler.ts";
 import { createChunker } from "@/media/audio/signal/pacing/chunker.ts";
 
@@ -44,7 +44,7 @@ export function createMicPump({
   channels: number;
   isMuted: () => boolean;
   onChunk: (pcm16: Uint8Array<ArrayBuffer>) => void;
-  onLevel: (peak: number) => void;
+  onLevel: (rms: number) => void;
 }) {
   const resampler = createResampler({
     from: graphRate,
@@ -76,7 +76,7 @@ export function createMicPump({
       stats
     });
     const isMicMuted = isMuted();
-    onLevel(isMicMuted ? 0 : peakOf(mono));
+    onLevel(isMicMuted ? 0 : rmsOf(mono));
     const pcm = floatsToPcm16({
       samples: resampler.process(mono),
       isMuted: isMicMuted

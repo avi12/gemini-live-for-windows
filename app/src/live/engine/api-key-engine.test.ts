@@ -16,9 +16,9 @@ import {
   TEST_MONITOR
 } from "@/live/fakes.ts";
 
-const MIC_PEAK = 0.5;
-const LOUD_PEAK = 0.9;
-const SPEAKER_PEAK = 0.3;
+const MIC_RMS = 0.5;
+const LOUD_RMS = 0.9;
+const SPEAKER_RMS = 0.3;
 const IDLE_TICKS = 3;
 
 function setup() {
@@ -154,25 +154,25 @@ describe("api key engine", () => {
 
   it("reports levels per speaker and zeroes a muted mic", async () => {
     const { engine, audio, events } = await started();
-    audio.emitMicLevel(MIC_PEAK);
+    audio.emitMicLevel(MIC_RMS);
     engine.isMuted = true;
-    audio.emitMicLevel(LOUD_PEAK);
-    audio.emitSpeakerLevel(SPEAKER_PEAK);
+    audio.emitMicLevel(LOUD_RMS);
+    audio.emitSpeakerLevel(SPEAKER_RMS);
     const levels = events.filter(event => event.kind === LiveEventKind.LEVEL);
     assert.deepEqual(levels, [
       {
         kind: LiveEventKind.LEVEL,
-        peak: MIC_PEAK,
+        rms: MIC_RMS,
         isUser: true
       },
       {
         kind: LiveEventKind.LEVEL,
-        peak: 0,
+        rms: 0,
         isUser: true
       },
       {
         kind: LiveEventKind.LEVEL,
-        peak: SPEAKER_PEAK,
+        rms: SPEAKER_RMS,
         isUser: false
       }
     ]);

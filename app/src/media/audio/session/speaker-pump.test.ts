@@ -65,7 +65,7 @@ function setup({ maxQueuedSeconds = NUMBER_30 }: { maxQueuedSeconds?: number } =
     quantumSamples: QUANTUM,
     leadMilliseconds: LEAD_MILLISECONDS,
     maxQueuedSeconds,
-    onLevel: peak => levels.push(peak)
+    onLevel: rms => levels.push(rms)
   });
   return {
     fake,
@@ -121,7 +121,7 @@ describe("speaker pump", () => {
     assert.ok(pump.queuedMilliseconds < NUMBER_5);
   });
 
-  it("reports the peak of the frames it just fed", () => {
+  it("reports the RMS of the frames it just fed", () => {
     const { pump, levels } = setup();
     pump.write(pcm16BytesOf(new Float32Array(NUMBER_2400).fill(NUMBER_0_POINT_5)));
     pump.tick();

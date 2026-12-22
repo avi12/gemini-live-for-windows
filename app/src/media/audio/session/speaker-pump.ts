@@ -1,6 +1,6 @@
 import { SPEAKER_RATE } from "@/live/api/constants.ts";
 import { MILLISECONDS_PER_SECOND } from "@/media/audio/audio-format.ts";
-import { bytesToFloats, peakOf, spreadToChannels } from "@/media/audio/signal/conversion/pcm.ts";
+import { bytesToFloats, rmsOf, spreadToChannels } from "@/media/audio/signal/conversion/pcm.ts";
 import { createResampler } from "@/media/audio/signal/conversion/resampler.ts";
 
 import { createSpeakerQueue } from "./speaker-queue.ts";
@@ -27,13 +27,13 @@ function feedSink({
   quantumSamples: number;
   channels: number;
   leadSamples: number;
-  onLevel: (peak: number) => void;
+  onLevel: (rms: number) => void;
 }) {
-  let peak = 0;
+  let rms = 0;
   let isFed = false;
   for (let iQuantum = 0; iQuantum < MAX_QUANTA_PER_TICK && sink.queuedSamples < leadSamples; iQuantum++) {
     const mono = queue.take(quantumSamples);
-    peak = Math.max(peak, peakOf(mono));
+    rms = Math.max(rms, rmsOf(mono));
     sink.write(
       spreadToChannels({
         mono,
@@ -44,7 +44,7 @@ function feedSink({
   }
 
   if (isFed) {
-    onLevel(peak);
+    onLevel(rms);
   }
 }
 
@@ -65,7 +65,7 @@ export function createSpeakerPump({
   quantumSamples: number;
   leadMilliseconds: number;
   maxQueuedSeconds: number;
-  onLevel: (peak: number) => void;
+  onLevel: (rms: number) => void;
 }) {
   const resampler = createResampler({
     from: SPEAKER_RATE,

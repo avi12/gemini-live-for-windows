@@ -39,15 +39,15 @@ function createSessionHolder({
             kind: AudioEventKind.MIC_CHUNK,
             pcm16
           }),
-        onMicLevel: peak =>
+        onMicLevel: rms =>
           send({
             kind: AudioEventKind.MIC_LEVEL,
-            peak
+            rms
           }),
-        onSpeakerLevel: peak =>
+        onSpeakerLevel: rms =>
           send({
             kind: AudioEventKind.SPEAKER_LEVEL,
-            peak
+            rms
           }),
         onFailure: message =>
           send({

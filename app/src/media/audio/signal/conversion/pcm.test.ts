@@ -8,7 +8,7 @@ import {
   mixToMono,
   pcm16ToBytes,
   pcm16ToFloat,
-  peakOf,
+  rmsOf,
   spreadToChannels
 } from "./pcm.ts";
 
@@ -177,14 +177,24 @@ describe("spread to channels", () => {
   });
 });
 
-describe("peak", () => {
-  it("is the largest magnitude, either sign", () => {
+describe("rms", () => {
+  it("is the root mean square, either sign", () => {
+    const samples = Float32Array.of(
+      NUMBER_0_POINT_5,
+      NEGATIVE_NUMBER_0_POINT_5,
+      NUMBER_0_POINT_5,
+      NEGATIVE_NUMBER_0_POINT_5
+    );
+    assert.equal(rmsOf(samples), NUMBER_0_POINT_5);
+  });
+
+  it("sits below the peak when the samples differ", () => {
     const samples = Float32Array.of(NUMBER_0_POINT_1, NEGATIVE_NUMBER_0_POINT_7, NUMBER_0_POINT_3);
-    assert.equal(peakOf(samples), Math.fround(NUMBER_0_POINT_7));
+    assert.ok(rmsOf(samples) < Math.fround(NUMBER_0_POINT_7));
   });
 
   it("is zero for silence and for nothing", () => {
-    assert.equal(peakOf(new Float32Array(NUMBER_4)), 0);
-    assert.equal(peakOf(new Float32Array(0)), 0);
+    assert.equal(rmsOf(new Float32Array(NUMBER_4)), 0);
+    assert.equal(rmsOf(new Float32Array(0)), 0);
   });
 });

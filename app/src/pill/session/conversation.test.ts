@@ -47,13 +47,13 @@ describe("starting a conversation", () => {
     assert.equal(pill.controller.view()?.glow.mode, GlowMode.REST);
     pill.engine.emit({
       kind: LiveEventKind.LEVEL,
-      peak: 0.4349,
+      rms: 0.011_22,
       isUser: false
     });
     await settle();
     assert.deepEqual(pill.controller.view()?.glow, {
       mode: GlowMode.LEVEL,
-      level: 0.43,
+      level: 0.5,
       isUser: false
     });
   });

@@ -9,7 +9,8 @@ import { bytesToFloats } from "./signal/conversion/pcm.ts";
 import { concatenate, pcm16BytesOf, risingZeroCrossings, sine } from "./signal/test-signals.ts";
 import { createAudioWorkerLink } from "./worker/audio-worker-link.ts";
 
-const NUMBER_0_POINT_4 = 0.4;
+// The tone's RMS is its 0.5 amplitude over root two, about 0.35
+const MIN_TONE_RMS = 0.3;
 const NUMBER_12 = 12;
 const NUMBER_16_000 = 16_000;
 const NUMBER_0_POINT_2 = 0.2;
@@ -36,7 +37,7 @@ describe("audio loopback through the real worker", { skip: !IS_WINDOWS }, () => 
     const chunks: Uint8Array[] = [];
     const levels: number[] = [];
     duplex.onMicChunk(chunk => chunks.push(chunk));
-    duplex.onMicLevel(level => levels.push(level));
+    duplex.onMicLevel(rms => levels.push(rms));
     try {
       await duplex.start();
     } catch (error) {
@@ -66,6 +67,6 @@ describe("audio loopback through the real worker", { skip: !IS_WINDOWS }, () => 
     assert.ok(loud.length > SPEECH_RATE * (PLAY_SECONDS - NUMBER_0_POINT_2) * (NUMBER_16_000 / SPEECH_RATE));
     const crossings = risingZeroCrossings(heard);
     assert.ok(Math.abs(crossings - TONE * PLAY_SECONDS) <= NUMBER_12, String(crossings));
-    assert.ok(Math.max(...levels) > NUMBER_0_POINT_4);
+    assert.ok(Math.max(...levels) > MIN_TONE_RMS);
   });
 });

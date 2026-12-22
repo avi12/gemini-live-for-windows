@@ -33,7 +33,7 @@ function setup() {
 }
 
 describe("level throttle", () => {
-  it("reports the first peak at once", () => {
+  it("reports the first RMS at once", () => {
     const { throttle } = setup();
     assert.equal(throttle.offer(NUMBER_0_POINT_4), NUMBER_0_POINT_4);
   });
@@ -47,7 +47,7 @@ describe("level throttle", () => {
     assert.equal(throttle.offer(NUMBER_0_POINT_2), undefined);
   });
 
-  it("releases the loudest peak seen since the last report", () => {
+  it("releases the loudest RMS seen since the last report", () => {
     const { throttle, advance } = setup();
     throttle.offer(NUMBER_0_POINT_1);
     advance(NUMBER_10);

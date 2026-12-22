@@ -38,10 +38,10 @@ export type LiveEvent =
       readonly kind: typeof LiveEventKind.LINKS;
       readonly links: readonly FoundLink[];
     }
-  // Audio peak 0..1 for the glow; only sent when the engine reportsLevels
+  // Audio RMS 0..1 (full scale = 1) for the glow; only sent when the engine reportsLevels
   | {
       readonly kind: typeof LiveEventKind.LEVEL;
-      readonly peak: number;
+      readonly rms: number;
       readonly isUser: boolean;
     }
   | {

@@ -98,7 +98,7 @@ export const liveEventSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal(LiveEventKind.LEVEL),
-    peak: z.number(),
+    rms: z.number(),
     isUser: z.boolean()
   }),
   z.object({

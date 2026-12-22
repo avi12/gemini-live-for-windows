@@ -12,17 +12,17 @@ describe("levels", () => {
   it("reads a muted mic as silent", () => {
     assert.equal(
       micLevel({
-        peak: LOUD,
+        rms: LOUD,
         isMuted: true
       }),
       0
     );
   });
 
-  it("passes an unmuted peak through", () => {
+  it("passes an unmuted RMS through", () => {
     assert.equal(
       micLevel({
-        peak: QUIET,
+        rms: QUIET,
         isMuted: false
       }),
       QUIET

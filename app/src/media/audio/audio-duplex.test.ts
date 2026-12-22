@@ -116,11 +116,11 @@ describe("audio duplex", () => {
     });
     fake.emit({
       kind: AudioEventKind.MIC_LEVEL,
-      peak: 0.3
+      rms: 0.3
     });
     fake.emit({
       kind: AudioEventKind.SPEAKER_LEVEL,
-      peak: 0.6
+      rms: 0.6
     });
     stopChunks();
     fake.emit({

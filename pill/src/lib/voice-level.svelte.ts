@@ -4,9 +4,6 @@ import { z } from "@gemini-live/protocol/zod";
 import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
 import { view } from "@/lib/view.svelte.ts";
 
-const QUIET_LEVEL = 0.02;
-const LEVEL_BOOST = 3;
-
 class HeldLevel {
   level = $state(0);
   isUser = $state(false);
@@ -22,14 +19,14 @@ const held = keptAcrossSwaps({
 });
 
 export const voice = {
-  // The level as the pill shows it: speech is quiet on the raw scale, so it is boosted
+  // The level as the pill shows it, already on the Google app's 0..1 decibel scale
   get loudness() {
     const isFollowing = view.glow.mode === GlowMode.LEVEL;
     if (!isFollowing) {
       return 0;
     }
 
-    return Math.min(1, held.level * LEVEL_BOOST);
+    return held.level;
   },
   get isUser() {
     return held.isUser;
@@ -40,7 +37,8 @@ export function holdVoiceLevel() {
   $effect(() => {
     const { mode, level, isUser } = view.glow;
     const isFollowing = mode === GlowMode.LEVEL;
-    const isUserQuiet = isUser && level < QUIET_LEVEL;
+    // A user at level 0 is below -50 dBFS, the same quiet the app's followGlow leaves to Gemini
+    const isUserQuiet = isUser && level === 0;
     const isSkipped = !isFollowing || isUserQuiet;
     if (isSkipped) {
       return;

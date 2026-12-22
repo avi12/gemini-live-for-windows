@@ -137,8 +137,8 @@ export function createFakeAudio() {
   const calls: string[] = [];
   const played: Uint8Array[] = [];
   const chunkListeners: ((pcm16: Uint8Array) => void)[] = [];
-  const micLevelListeners: ((peak: number) => void)[] = [];
-  const speakerLevelListeners: ((peak: number) => void)[] = [];
+  const micLevelListeners: ((rms: number) => void)[] = [];
+  const speakerLevelListeners: ((rms: number) => void)[] = [];
   const audio: AudioDuplex = {
     isMuted: false,
     async start() {
@@ -175,14 +175,14 @@ export function createFakeAudio() {
         listener(pcm16);
       }
     },
-    emitMicLevel(peak: number) {
+    emitMicLevel(rms: number) {
       for (const listener of micLevelListeners) {
-        listener(peak);
+        listener(rms);
       }
     },
-    emitSpeakerLevel(peak: number) {
+    emitSpeakerLevel(rms: number) {
       for (const listener of speakerLevelListeners) {
-        listener(peak);
+        listener(rms);
       }
     }
   };

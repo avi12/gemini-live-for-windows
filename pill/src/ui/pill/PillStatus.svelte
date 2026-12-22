@@ -13,7 +13,8 @@
   const isListening = $derived(view.status === LiveStatus.LISTENING);
   // While it listens and nobody speaks, the pill invites a request, as Gemini Live does; the waveform
   // shows once there is speech to follow, and stays a moment after it so a pause does not flicker it
-  const SPEECH_LEVEL = 0.08;
+  // 0.2 on the 0..1 decibel scale is about -46 dBFS: above room noise, below speech (0.3 and up)
+  const SPEECH_LEVEL = 0.2;
   const WAVEFORM_HOLD_MILLISECONDS = 900;
   let isSpeechRecent = $state(false);
 

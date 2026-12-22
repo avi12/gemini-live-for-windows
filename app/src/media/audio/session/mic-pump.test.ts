@@ -45,7 +45,7 @@ function setup({
     channels,
     isMuted: () => state.isMuted,
     onChunk: chunk => chunks.push(chunk),
-    onLevel: peak => levels.push(peak)
+    onLevel: rms => levels.push(rms)
   });
   return {
     pump,
@@ -107,7 +107,7 @@ describe("mic pump", () => {
     assert.ok(Math.abs(risingZeroCrossings(heard) - TONE) <= 2);
   });
 
-  it("reports the peak of the mono mix before it is cut into chunks", () => {
+  it("reports the RMS of the mono mix before it is cut into chunks", () => {
     const { pump, frames, levels } = setup();
     frames.push(
       interleave({

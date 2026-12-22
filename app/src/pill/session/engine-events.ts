@@ -66,7 +66,7 @@ function onEngineEvent({ context, engine, event }: { context: PillContext; engin
     case LiveEventKind.LEVEL:
       state.glow = followGlow({
         glow: state.glow,
-        level: event.peak,
+        rms: event.rms,
         isUser: event.isUser
       });
       context.changed();

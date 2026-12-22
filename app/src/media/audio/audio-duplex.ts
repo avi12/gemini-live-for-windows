@@ -109,10 +109,10 @@ function listenToWorker({
         hubs.chunks.emit(event.pcm16);
         break;
       case AudioEventKind.MIC_LEVEL:
-        hubs.micLevels.emit(event.peak);
+        hubs.micLevels.emit(event.rms);
         break;
       case AudioEventKind.SPEAKER_LEVEL:
-        hubs.speakerLevels.emit(event.peak);
+        hubs.speakerLevels.emit(event.rms);
         break;
       case AudioEventKind.FAILED:
         gate.failed(event.message);

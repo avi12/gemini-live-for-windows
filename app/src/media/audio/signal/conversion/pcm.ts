@@ -67,10 +67,15 @@ export function spreadToChannels({ mono, channels }: { mono: Float32Array; chann
   return interleaved;
 }
 
-export function peakOf(samples: Float32Array) {
-  let peak = 0;
-  for (const sample of samples) {
-    peak = Math.max(peak, Math.abs(sample));
+// Root mean square of samples in -1..1, which equals the RMS in int16 units over 32768
+export function rmsOf(samples: Float32Array) {
+  if (samples.length === 0) {
+    return 0;
   }
-  return peak;
+
+  let sumOfSquares = 0;
+  for (const sample of samples) {
+    sumOfSquares += sample * sample;
+  }
+  return Math.sqrt(sumOfSquares / samples.length);
 }

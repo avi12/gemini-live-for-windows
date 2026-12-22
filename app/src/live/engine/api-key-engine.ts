@@ -62,20 +62,20 @@ function subscribeAudio({
 }) {
   return [
     audio.onMicChunk(sendAudio),
-    audio.onMicLevel(peak =>
+    audio.onMicLevel(rms =>
       emit({
         kind: LiveEventKind.LEVEL,
-        peak: micLevel({
-          peak,
+        rms: micLevel({
+          rms,
           isMuted: audio.isMuted
         }),
         isUser: true
       })
     ),
-    audio.onSpeakerLevel(peak =>
+    audio.onSpeakerLevel(rms =>
       emit({
         kind: LiveEventKind.LEVEL,
-        peak: speakerLevel(peak),
+        rms: speakerLevel(rms),
         isUser: false
       })
     )

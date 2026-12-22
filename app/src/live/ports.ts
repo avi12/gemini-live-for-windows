@@ -21,10 +21,10 @@ export interface AudioDuplex {
   start(): Promise<void>;
   // 16 kHz mono PCM16 little-endian, one chunk per 40 ms
   onMicChunk(listener: (pcm16: Uint8Array) => void): Unsubscribe;
-  // Mic peak 0..1 per capture quantum, before muting
-  onMicLevel(listener: (peak: number) => void): Unsubscribe;
-  // Speaker peak 0..1 per playback quantum, measured on what is actually being played
-  onSpeakerLevel(listener: (peak: number) => void): Unsubscribe;
+  // Mic RMS 0..1 per capture quantum, before muting
+  onMicLevel(listener: (rms: number) => void): Unsubscribe;
+  // Speaker RMS 0..1 per playback quantum, measured on what is actually being played
+  onSpeakerLevel(listener: (rms: number) => void): Unsubscribe;
   // Queues model speech: 24 kHz mono PCM16 little-endian
   play(pcm16: Uint8Array): void;
   // Barge-in: drops everything queued and not yet heard

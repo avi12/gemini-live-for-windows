@@ -49,11 +49,11 @@ export const audioEventSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     kind: z.literal(AudioEventKind.MIC_LEVEL),
-    peak: z.number()
+    rms: z.number()
   }),
   z.object({
     kind: z.literal(AudioEventKind.SPEAKER_LEVEL),
-    peak: z.number()
+    rms: z.number()
   }),
   z.object({ kind: z.literal(AudioEventKind.DISPOSED) })
 ]);
