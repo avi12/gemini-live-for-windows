@@ -21,7 +21,6 @@ import type { SharedView } from "@/google/shared-view.ts";
 import type { createEmitter } from "@/lib/emitter.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
-import { captionLogLine } from "./caption-log.ts";
 import { createGlicRecovery } from "./glic-recovery.ts";
 import type { FrameKeeper } from "./last-frame.ts";
 
@@ -125,7 +124,6 @@ export function registerGlicPageMessages({
       return;
     }
 
-    log.write(captionLogLine(parsed.data));
     events.emit({
       kind: GlicHostEventKind.CAPTION,
       text: parsed.data.text,

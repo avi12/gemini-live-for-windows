@@ -56,8 +56,6 @@ import {
 
 const REQUEST_TIMEOUT_MS = 3000;
 const UNAVAILABLE_POLL_MS = 500;
-/** A command from the app, as far as the log needs it; a reply carries no type. */
-const commandSchema = z.object({ type: z.string() });
 
 /** The page's own part, kept across a hot swap. */
 const pagePart = guardedPart({
@@ -98,7 +96,7 @@ function startGlicBridge({ installation, part }: BridgeStart) {
 
   const fullDuplex = enableFullDuplex({
     installation,
-    report: text => reports.diagnostic(`full duplex: ${text}`)
+    report: () => undefined
   });
 
   const mic = installDesktopMic({
@@ -227,21 +225,6 @@ function startGlicBridge({ installation, part }: BridgeStart) {
   // ===========================================================================
   // Commands from GlicHost.
   // ===========================================================================
-
-  // Tells a command that never reached the page from one whose reply never reached the app
-  const channel = window.chrome?.webview;
-  if (channel) {
-    installation.listen<MessageEvent<unknown>>({
-      target: channel,
-      type: "message",
-      listener(event) {
-        const command = commandSchema.safeParse(event.data);
-        if (command.success) {
-          reports.diagnostic(`got ${command.data.type}`);
-        }
-      }
-    });
-  }
 
   app.onMessage(GlicMessage.START, () => live.startCommand());
   app.onMessage(GlicMessage.STOP, () => live.stopCommand());
