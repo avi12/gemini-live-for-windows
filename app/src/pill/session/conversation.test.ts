@@ -82,7 +82,7 @@ describe("starting a conversation", () => {
 });
 
 describe("a new session after muting", () => {
-  it("stays muted, even while connecting", async () => {
+  it("opens unmuted on a tap, even while connecting", async () => {
     const pill = await started();
     await pill.controller.apply({ kind: PillActionKind.MUTE });
     await pill.controller.onTrigger(KeyTrigger.TAP);
@@ -91,8 +91,8 @@ describe("a new session after muting", () => {
     seen.length = 0;
     await pill.controller.onTrigger(KeyTrigger.TAP);
     await settle();
-    assert.deepEqual([...new Set(seen)], [true]);
-    assert.equal(pill.engine.engine.isMuted, true);
+    assert.deepEqual([...new Set(seen)], [false]);
+    assert.equal(pill.engine.engine.isMuted, false);
   });
 
   it("is unmuted by a hold", async () => {

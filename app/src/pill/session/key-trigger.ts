@@ -3,7 +3,8 @@ import type { PillContext } from "@/pill/context.ts";
 import { endConversation, startConversation } from "@/pill/session/conversation.ts";
 import { setMuted } from "@/pill/session/session-state.ts";
 
-// The Copilot key: a tap toggles, a hold starts and unmutes
+// The Copilot key: a tap toggles, a hold starts; either way the mic opens unmuted, so a mute left from
+// the last conversation never greets the next one
 export function handleTrigger({ context, trigger }: { context: PillContext; trigger: KeyTrigger }) {
   const { deps, state } = context;
   deps.log(`trigger ${trigger}`);
@@ -15,14 +16,14 @@ export function handleTrigger({ context, trigger }: { context: PillContext; trig
   }
 
   const isHoldStart = trigger === KeyTrigger.HOLD_START;
-  if (isHoldStart) {
+  const isStarting = isTap || (isHoldStart && !isLive);
+  if (isHoldStart || isStarting) {
     setMuted({
       context,
       isMuted: false
     });
   }
 
-  const isStarting = isTap || (isHoldStart && !isLive);
   if (isStarting) {
     return startConversation({
       context,
