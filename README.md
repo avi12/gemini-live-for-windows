@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/46c1a0e1-f0db-4c0c-8835-ba38f46a29fb
 - A Google account you use Gemini with, or your own Gemini API key
 - Only for the browser extension way of connecting: a Chromium browser (Chrome, Edge, Brave…) that can sideload an extension in Developer mode, signed in to that account
 
-Nothing else to install by hand: the package carries its own Node, which the app runs on (about 90 MB of the download) and the install script adds the Windows App SDK 2.2 runtime if your PC lacks it.
+Nothing else to install by hand: the package carries its own Node, which the app runs on (about 90 MB of the download) and the install script adds the Windows App SDK 2.7 runtime if your PC lacks it.
 
 ## Install
 
@@ -32,7 +32,7 @@ Download the files from the [latest release](https://github.com/avi12/gemini-liv
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\Install-GeminiLive.ps1
    ```
-   The release is signed with a self-signed certificate, so the first install asks once (UAC) to trust it. If the Windows App SDK 2.2 runtime is missing, the script first installs it from Microsoft's installer, which it runs only when the signature is Microsoft's. Later versions install over it and keep your microphone permission.
+   The release is signed with a self-signed certificate, so the first install asks once (UAC) to trust it. If the Windows App SDK 2.7 runtime is missing, the script first installs it from Microsoft's installer, which it runs only when the signature is Microsoft's. Later versions install over it and keep your microphone permission.
 3. **Set it as Win+C.** The script opens the Settings page that has **Customize Copilot key on keyboard**: Settings › Bluetooth & devices › Keyboard (on older Windows builds, Settings › Personalization › Text input). Open its dropdown, choose **Open an app**, then pick **Gemini Live**. That setting covers both the Copilot key and Win+C.
 
 ### Connect Gemini
@@ -134,7 +134,7 @@ The last command prints the key. `--api-target` restricts it to the Gemini API a
 
 ## Build from source
 
-Needs the Windows 10 SDK (for `makeappx` and `signtool`), Node 24 and Bun. Node is also what the installed app runs on: the install script downloads the Node version in `package\build-config.json` (checked against nodejs.org's SHA-256) into `build\node` and turns its `node.exe` into `GeminiLive.exe`. It also installs the Windows App SDK 2.2 runtime if it is missing.
+Needs the Windows 10 SDK (for `makeappx` and `signtool`), Node 24 and Bun. Node is also what the installed app runs on: the install script downloads the Node version in `package\build-config.json` (checked against nodejs.org's SHA-256) into `build\node` and turns its `node.exe` into `GeminiLive.exe`. It also installs the Windows App SDK 2.7 runtime if it is missing.
 
 ```powershell
 bun install
