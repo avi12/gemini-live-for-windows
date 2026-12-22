@@ -18,10 +18,6 @@ on:
 permissions:
   contents: write
 
-env:
-  # The winui-svelte commit the release builds against; move it forward with the app
-  WINUI_SVELTE_SHA: 3a524da75f9ec6cb9b0577c1f06225442a0b0d26
-
 jobs:
   release:
     runs-on: windows-latest
@@ -36,14 +32,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      # The app links winui-svelte from beside the repository (link:../winui-svelte), so the release
-      # builds it there from a pinned commit, the way winui-svelte's own CI does: dist, the x64
-      # native addons and the shell server
-      - uses: ./.github/actions/winui-svelte
-        with:
-          sha: ${{ env.WINUI_SVELTE_SHA }}
-          token: ${{ github.token }}
-      - name: Type-check the app against winui-svelte
+      - name: Type-check the app
         if: github.ref_type != 'tag'
         run: |
           bun install --frozen-lockfile

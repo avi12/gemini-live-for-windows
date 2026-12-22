@@ -19,9 +19,9 @@
     "@gemini-live/pill": "workspace:*",
     "@gemini-live/protocol": "workspace:*",
     "@litertjs/core": "2.6.0",
-    "@microsoft/dynwinrt": "link:../../winui-svelte/node_modules/@microsoft/dynwinrt",
-    "svelte": "link:../../winui-svelte/node_modules/svelte",
-    "winui-svelte": "link:../../winui-svelte",
+    "@microsoft/dynwinrt": "0.1.0-preview.24",
+    "svelte": "5.58.0",
+    "winui-svelte": "0.2.0",
     "ws": "^8.23.0",
     "zod": "^4.6.7"
   },
@@ -33,7 +33,7 @@
     "stylelint-config-ccb": "^3.32.0",
     "svelte-check": "^4.7.8",
     "tsrs": "7.1.0-beta.tsrs4",
-    "vite": "link:../../winui-svelte/node_modules/vite"
+    "vite": "8.4.2"
   },
   "engines": {
     "node": ">=24"

@@ -14,11 +14,11 @@
   "dependencies": {
     "@gemini-live/messaging": "workspace:*",
     "@gemini-live/protocol": "workspace:*",
-    "winui-svelte": "link:../../winui-svelte"
+    "winui-svelte": "0.2.0"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",
     "tsrs": "7.1.0-beta.tsrs4",
-    "vite": "link:../../winui-svelte/node_modules/vite"
+    "vite": "8.4.2"
   }
 }
