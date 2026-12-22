@@ -22,7 +22,7 @@ export function createLiveEngine({
 
   const engine: LiveEngine = {
     kind: EngineKind.GOOGLE,
-    reportsLevels: false,
+    reportsLevels: true,
     get monitor() {
       return view.monitor;
     },

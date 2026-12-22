@@ -27,6 +27,7 @@ import { installBootstrap } from "@/glic/host/bootstrap";
 import { createGlicHost } from "@/glic/host/glic_host";
 import { appToolCalls } from "@/glic/host/tool_calls";
 import { appReports } from "@/glic/live/app_reports";
+import { reportLevels } from "@/glic/live/level_meter";
 import { createLiveControl } from "@/glic/live/live_control";
 import { enableFullDuplex } from "@/glic/live/live_flags";
 import { muteTones } from "@/glic/live/tone_gate";
@@ -104,6 +105,15 @@ function startGlicBridge({ installation, part }: BridgeStart) {
     installation,
     reopen: () => live.reopenMic(),
     part
+  });
+
+  reportLevels({
+    installation,
+    readers: {
+      speaker: () => voice.rms(),
+      microphone: () => mic.rms()
+    },
+    report: level => reports.level(level)
   });
 
   const glic = createGlicHost({

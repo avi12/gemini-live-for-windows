@@ -23,6 +23,7 @@ export enum GlicMessage {
   READY = "ready",
   STATE = "state",
   TRANSCRIPT = "transcript",
+  LEVEL = "level",
   ERROR = "error",
   CAPTURE = "capture",
   DIAGNOSTIC = "diagnostic"
@@ -64,6 +65,12 @@ export interface TranscriptLine {
   text: string;
   direction: Direction;
   index: number;
+}
+
+/** How loud the voice or the microphone is: its RMS, 0 to 1 of full scale. */
+export interface LevelReport {
+  rms: number;
+  isUser: boolean;
 }
 
 export const mutedSchema = z.boolean();
@@ -119,6 +126,7 @@ export interface GlicProtocolMap {
   [GlicMessage.READY](): void;
   [GlicMessage.STATE](state: State): void;
   [GlicMessage.TRANSCRIPT](line: TranscriptLine): void;
+  [GlicMessage.LEVEL](level: LevelReport): void;
   /** A failure: one of ErrorMessage's codes, or a message to show. */
   [GlicMessage.ERROR](message: ErrorMessage): void;
   /** A picture of the shared screen or camera; null when there is none. */

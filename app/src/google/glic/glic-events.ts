@@ -1,6 +1,7 @@
 export const GlicHostEventKind = {
   STATE: "state",
   CAPTION: "caption",
+  LEVEL: "level",
   NOTICE: "notice",
   FAILED: "failed",
   EXTENSION_NEEDED: "extensionNeeded"
@@ -16,6 +17,11 @@ export type GlicHostEvent =
       readonly text: string;
       readonly isUser: boolean;
       readonly index: number;
+    }
+  | {
+      readonly kind: typeof GlicHostEventKind.LEVEL;
+      readonly rms: number;
+      readonly isUser: boolean;
     }
   | {
       readonly kind: typeof GlicHostEventKind.NOTICE;

@@ -5,6 +5,7 @@
 import { z } from "@gemini-live/protocol/zod";
 
 import { GlicPart } from "@/glic/glic_parts";
+import { tapLevel } from "@/glic/live/level_meter";
 import type { Installation } from "@/shared/installation";
 import { guardedPart, type TakePart } from "@/shared/page_script";
 
@@ -26,12 +27,15 @@ const voicePart = guardedPart({
     gains: z.instanceof(WeakMap<BaseAudioContext, GainNode>),
     // A WeakMap cannot be walked, so the gains made are also kept here, weakly, to hush them all
     made: z.instanceof(Set<WeakRef<GainNode>>),
-    isHushed: z.boolean()
+    isHushed: z.boolean(),
+    // What reads the loudness of each context's speakers, in front of the gate (the voice as spoken)
+    readers: z.instanceof(Set<() => number>)
   }),
   create: () => ({
     gains: new WeakMap<BaseAudioContext, GainNode>(),
     made: new Set<WeakRef<GainNode>>(),
-    isHushed: false
+    isHushed: false,
+    readers: new Set<() => number>()
   })
 });
 
@@ -46,7 +50,7 @@ interface PatchableNode {
 /** Routes every connection to a context's speakers through a gain the app can shut. */
 export function gateVoice({ installation, part }: { installation: Installation; part: TakePart }) {
   const state = part(GlicPart.VOICE, voicePart);
-  const { gains, made } = state;
+  const { gains, made, readers } = state;
   let reopenTimer: ReturnType<typeof setTimeout> | undefined;
 
   const nodePrototype: PatchableNode = AudioNode.prototype;
@@ -68,6 +72,13 @@ export function gateVoice({ installation, part }: { installation: Installation; 
     gain.gain.value = levelOf(state.isHushed);
     connect.call(gain, speakers);
     gains.set(context, gain);
+    readers.add(
+      tapLevel({
+        context,
+        source: gain,
+        connect: (from, to) => connect.call(from, to)
+      })
+    );
     made.add(new WeakRef(gain));
     return gain;
   }
@@ -120,5 +131,18 @@ export function gateVoice({ installation, part }: { installation: Installation; 
 
   installation.onDispose(() => clearTimeout(reopenTimer));
 
-  return { setHushed };
+  /** The loudest RMS the voice has now, over every context that plays it, 0 to 1. */
+  function rms() {
+    let loudest = 0;
+    for (const read of readers) {
+      loudest = Math.max(loudest, read());
+    }
+
+    return loudest;
+  }
+
+  return {
+    setHushed,
+    rms
+  };
 }

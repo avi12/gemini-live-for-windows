@@ -11,6 +11,7 @@ import {
   Direction,
   GlicMessage,
   glicStateSchema,
+  levelReportSchema,
   GlicState as PageState,
   toolRequestSchema,
   transcriptLineSchema
@@ -130,6 +131,17 @@ export function registerGlicPageMessages({
       text: parsed.data.text,
       isUser: parsed.data.direction === Direction.USER,
       index: parsed.data.index
+    });
+  });
+  messenger.onMessage(GlicMessage.LEVEL, message => {
+    const parsed = levelReportSchema.safeParse(message.data);
+    if (!parsed.success) {
+      return;
+    }
+
+    events.emit({
+      kind: GlicHostEventKind.LEVEL,
+      ...parsed.data
     });
   });
   messenger.onMessage(GlicMessage.DIAGNOSTIC, message => {

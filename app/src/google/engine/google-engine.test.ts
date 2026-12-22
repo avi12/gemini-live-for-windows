@@ -158,10 +158,22 @@ afterEach(() => {
 });
 
 describe("the engine contract", () => {
-  test("is the Google engine with no levels", () => {
-    const { engine } = setup();
+  test("is the Google engine, with the levels the page reads", () => {
+    const { engine, events, hostSays } = setup();
     assert.equal(engine.kind, EngineKind.GOOGLE);
-    assert.equal(engine.reportsLevels, false);
+    assert.equal(engine.reportsLevels, true);
+    hostSays({
+      kind: GlicHostEventKind.LEVEL,
+      rms: 0.4,
+      isUser: false
+    });
+    assert.deepEqual(events, [
+      {
+        kind: LiveEventKind.LEVEL,
+        rms: 0.4,
+        isUser: false
+      }
+    ]);
   });
 
   test("mute, share and region go to the host and the shared view", () => {

@@ -39,6 +39,8 @@ interface DesktopAudioConstraints extends MediaTrackConstraints {
 }
 
 interface DesktopMic {
+  /** The loudest RMS the microphone has now through its gates, 0 to 1. */
+  rms(): number;
   setMuted(muted: boolean): void;
   /** A running session holds its stream, so a new pick reopens the mic. */
   setMic(id: string | null): void;
@@ -206,6 +208,15 @@ export function installDesktopMic({
   }
 
   return {
+    /** The loudest RMS the microphone has now through its gates, 0 to 1. */
+    rms() {
+      let loudest = 0;
+      for (const gate of micGates) {
+        loudest = Math.max(loudest, gate.rms?.() ?? 0);
+      }
+
+      return loudest;
+    },
     setMuted(value) {
       state.isMuted = value;
       for (const gate of micGates) {

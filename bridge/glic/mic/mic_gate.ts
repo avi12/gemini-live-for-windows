@@ -4,6 +4,8 @@
 // Ported from interview-prep's mic mixer (apps/gemini-live/src/lib/mic-mixer.ts).
 import { z } from "@gemini-live/protocol/zod";
 
+import { tapLevel } from "@/glic/live/level_meter";
+
 const COMFORT_NOISE_LEVEL = 0.001;
 const GATE_RAMP_SECONDS = 0.01;
 // A hidden page may not be allowed to run audio; past this, keep the raw microphone instead.
@@ -18,7 +20,14 @@ export const micGateSchema = z.looseObject({
   setOpen: z.function({
     input: [z.boolean()],
     output: z.void()
-  })
+  }),
+  // The RMS of what the gate lets through; a gate made before it was added has none
+  rms: z
+    .function({
+      input: [],
+      output: z.number()
+    })
+    .optional()
 });
 
 export type MicGate = z.infer<typeof micGateSchema>;
@@ -45,7 +54,8 @@ function trackGate(microphone: MediaStream) {
       for (const track of microphone.getAudioTracks()) {
         track.enabled = open;
       }
-    }
+    },
+    rms: () => 0
   } satisfies MicGate;
 }
 
@@ -72,6 +82,11 @@ async function audioGate(microphone: MediaStream) {
   const destination = context.createMediaStreamDestination();
   const gate = context.createGain();
   context.createMediaStreamSource(microphone).connect(gate).connect(destination);
+  const rms = tapLevel({
+    context,
+    source: gate,
+    connect: (from, to) => from.connect(to)
+  });
   comfortNoise(context).connect(destination);
 
   // Stopping the gated track stops the microphone too.
@@ -91,6 +106,7 @@ async function audioGate(microphone: MediaStream) {
     stream: destination.stream,
     setOpen(open) {
       gate.gain.setTargetAtTime(open ? 1 : 0, context.currentTime, GATE_RAMP_SECONDS);
-    }
+    },
+    rms
   } satisfies MicGate;
 }

@@ -21,6 +21,7 @@ export const GlicMessage = {
   READY: "ready",
   STATE: "state",
   TRANSCRIPT: "transcript",
+  LEVEL: "level",
   ERROR: "error",
   CAPTURE: "capture",
   DIAGNOSTIC: "diagnostic"
@@ -57,6 +58,12 @@ export const transcriptLineSchema = z.object({
   text: z.string(),
   direction: z.enum(Direction),
   index: z.number().int()
+});
+
+// How loud the voice or the microphone is: its RMS, 0 to 1 (full scale)
+export const levelReportSchema = z.object({
+  rms: z.number(),
+  isUser: z.boolean()
 });
 
 export const textAnswerSchema = z.object({
@@ -107,6 +114,7 @@ export interface GlicProtocolMap {
   [GlicMessage.READY](): void;
   [GlicMessage.STATE](state: unknown): void;
   [GlicMessage.TRANSCRIPT](line: unknown): void;
+  [GlicMessage.LEVEL](level: unknown): void;
   [GlicMessage.ERROR](message: unknown): void;
   // A picture of the shared screen or camera; null when there is none
   [GlicMessage.CAPTURE](): Picture | null;

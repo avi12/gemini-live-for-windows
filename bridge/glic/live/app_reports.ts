@@ -2,7 +2,14 @@
 // so a report that fails is dropped.
 import type { Messenger } from "@gemini-live/messaging";
 
-import { ErrorMessage, GlicMessage, type GlicProtocolMap, type State, type TranscriptLine } from "@/glic/glic_protocol";
+import {
+  ErrorMessage,
+  GlicMessage,
+  type GlicProtocolMap,
+  type LevelReport,
+  type State,
+  type TranscriptLine
+} from "@/glic/glic_protocol";
 import { isSignedOut } from "@/glic/page/glic_page";
 
 /** Sends a report to C#, which may be gone (no WebView2, or the app is closing): drops a failure. */
@@ -22,6 +29,7 @@ export function appReports(app: Messenger<GlicProtocolMap>) {
     booted: () => report(app.sendMessage(GlicMessage.BOOTED)),
     ready: () => report(app.sendMessage(GlicMessage.READY)),
     transcript: (line: TranscriptLine) => report(app.sendMessage(GlicMessage.TRANSCRIPT, line)),
+    level: (level: LevelReport) => report(app.sendMessage(GlicMessage.LEVEL, level)),
     diagnostic: (text: string) => report(app.sendMessage(GlicMessage.DIAGNOSTIC, text)),
     error,
     /** Reports a failed start, preferring "signed-out" so the host can wait for a session. */

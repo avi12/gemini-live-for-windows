@@ -36,6 +36,16 @@ function routeHostEvent({
     return;
   }
 
+  const isLevel = event.kind === GlicHostEventKind.LEVEL;
+  if (isLevel) {
+    sink.emit({
+      kind: LiveEventKind.LEVEL,
+      rms: event.rms,
+      isUser: event.isUser
+    });
+    return;
+  }
+
   const isNotice = event.kind === GlicHostEventKind.NOTICE;
   if (isNotice) {
     sink.status(event.notice);
@@ -55,7 +65,7 @@ function routeHostEvent({
 }
 
 // The Google-account engine: one Live session on the long-lived glic host. Gemini's own client
-// does the audio, so there are no levels to show; captions arrive as whole utterances.
+// does the audio; its levels are read off the page; captions arrive as whole utterances.
 export function createGoogleEngine({
   host,
   home,

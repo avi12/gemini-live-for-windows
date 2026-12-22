@@ -97,7 +97,7 @@ function remoteEngine({ messaging, engineId, route, monitor, onDisposed }: Engin
 
   const engine: LiveEngine = {
     kind: EngineKind.GOOGLE,
-    reportsLevels: false,
+    reportsLevels: true,
     get monitor() {
       return state.monitor;
     },
