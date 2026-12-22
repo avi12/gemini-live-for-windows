@@ -1,4 +1,5 @@
 import { cubicOut } from "svelte/easing";
+import { slide } from "svelte/transition";
 
 import { emphasizedAccelerate } from "@/ui/motion/easing.ts";
 
@@ -59,5 +60,31 @@ function liftOf({ rise }: { rise: number }) {
 }
 
 export const cardLift = liftOf({ rise: Motion.CARD_RISE });
+
+// A panel leaving its place in the card: it fades as it folds away, so the card eases down to what
+// shares the place with it (the voice card giving way to the conversation) rather than snap after it
+export function panelFold(node: Element) {
+  const folding = slide(node, {
+    duration: Motion.STANDARD_MILLISECONDS,
+    easing: cubicOut
+  });
+  return {
+    ...folding,
+    css(progress: number, remaining: number) {
+      return `${folding.css?.(progress, remaining) ?? ""}; opacity: ${progress}`;
+    }
+  };
+}
+
+// The card leaving: it fades as it sinks back the way it rose, speeding up as it goes
+export function cardDrop(_node: Element) {
+  return {
+    duration: Motion.STANDARD_MILLISECONDS,
+    css(progress: number) {
+      const sunk = emphasizedAccelerate(1 - progress);
+      return `opacity: ${progress}; translate: 0 ${sunk * Motion.CARD_RISE}px`;
+    }
+  };
+}
 
 export const lineLift = liftOf({ rise: Motion.LINE_RISE });

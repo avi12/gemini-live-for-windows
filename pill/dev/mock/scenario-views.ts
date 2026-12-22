@@ -17,7 +17,8 @@ export const ScenarioName = {
   CAMERA_SHARED: "cameraShared",
   EXTENSION_NEEDED: "extensionNeeded",
   EXTENSION_SETUP: "extensionSetup",
-  STREAMING: "streaming"
+  STREAMING: "streaming",
+  VOICES: "voices"
 } as const;
 
 export type ScenarioName = (typeof ScenarioName)[keyof typeof ScenarioName];
@@ -220,6 +221,19 @@ export const SCENARIO_VIEWS: Record<ScenarioName, PillView> = {
       // Any folder that exists serves as the one to load
       folder: path.resolve(import.meta.dirname, "../../../extension/.output/chrome-mv3"),
       isPathFirst: false
+    }
+  },
+  [ScenarioName.VOICES]: {
+    ...IDLE,
+    voicePicker: {
+      voices: ["Polaris", "Glow", "Orbit", "Flare", "Pegasus", "Ursa", "Dipper", "Vega"].map(name => ({
+        name,
+        description: ""
+      })),
+      current: "Vega",
+      shown: "Vega",
+      playing: "Vega",
+      problem: null
     }
   }
 };

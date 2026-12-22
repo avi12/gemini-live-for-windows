@@ -1,4 +1,4 @@
-import type { ClipToData, GoogleAccount, GoogleWay, PillNamed } from "@gemini-live/protocol/view";
+import type { ClipToData, GoogleAccount, GoogleWay, PillNamed, VoiceChoices } from "@gemini-live/protocol/view";
 
 import type { EngineKind, LiveEngine } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
@@ -92,6 +92,14 @@ export interface DisplaysPort {
   onChanged(listener: () => void): () => void;
 }
 
+// Gemini's own voice picker: list() opens it, preview() plays a sample, use() keeps a voice
+export interface VoicesPort {
+  list(): Promise<VoiceChoices>;
+  preview(voice: string): Promise<unknown>;
+  use(voice: string): Promise<unknown>;
+  close(): Promise<unknown>;
+}
+
 export interface MicrophonesPort {
   list(): Promise<readonly PillNamed[]>;
   select(id: string | null): void;
@@ -136,6 +144,7 @@ export interface PillDeps {
   google: GooglePort;
   displays: DisplaysPort;
   microphones: MicrophonesPort;
+  voices: VoicesPort;
   shareBorder: ShareBorderPort;
   previousApp: PreviousAppPort;
   window: PillWindowPort;

@@ -49,6 +49,16 @@ function setup() {
     setMicrophone(id) {
       microphoneIds.push(id);
     },
+    voices: {
+      list: () =>
+        Promise.resolve({
+          voices: [],
+          current: null
+        }),
+      preview: () => Promise.resolve(),
+      use: () => Promise.resolve(),
+      close: () => Promise.resolve()
+    },
     listMicrophones: () =>
       Promise.resolve([
         {

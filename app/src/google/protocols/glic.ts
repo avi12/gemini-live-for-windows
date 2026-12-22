@@ -15,6 +15,10 @@ export const GlicMessage = {
   BEGIN_ACTION: "beginAction",
   SUBMIT_AND_READ: "submitAndRead",
   HUSH_VOICE: "hushVoice",
+  LIST_VOICES: "listVoices",
+  PREVIEW_VOICE: "previewVoice",
+  USE_VOICE: "useVoice",
+  CLOSE_VOICES: "closeVoices",
   TOOL_RESULT: "toolResult",
   CALL_TOOL: "callTool",
   BOOTED: "booted",
@@ -100,6 +104,10 @@ export interface GlicProtocolMap {
   [GlicMessage.SET_MUTED](muted: boolean): void;
   [GlicMessage.LIST_MICS](): unknown;
   [GlicMessage.SET_MIC](id: string | null): void;
+  [GlicMessage.LIST_VOICES](): unknown;
+  [GlicMessage.PREVIEW_VOICE](voice: string): void;
+  [GlicMessage.USE_VOICE](voice: string): void;
+  [GlicMessage.CLOSE_VOICES](): void;
   // Switches to text mode; whether a focused, empty text box is ready for typing
   [GlicMessage.BEGIN_ACTION](): unknown;
   // Submits the typed request; the answer and its links

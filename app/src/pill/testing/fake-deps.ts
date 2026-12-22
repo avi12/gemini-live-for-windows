@@ -254,6 +254,16 @@ function createFakeShell({ world, calls, listeners }: { world: FakeWorld; calls:
         calls.push(`selectMicrophone ${id}`);
       }
     },
+    voices: {
+      list: () =>
+        Promise.resolve({
+          voices: [],
+          current: null
+        }),
+      preview: () => Promise.resolve(),
+      use: () => Promise.resolve(),
+      close: () => Promise.resolve()
+    },
     previousApp: {
       settle() {
         calls.push("settle");
@@ -267,7 +277,7 @@ function createFakeShell({ world, calls, listeners }: { world: FakeWorld; calls:
       moveBy: ({ deltaX, deltaY }) => calls.push(`moveBy ${deltaX} ${deltaY}`),
       clipTo: ({ region }) => calls.push(`clipTo ${JSON.stringify(region)}`)
     }
-  } satisfies Pick<PillDeps, "google" | "microphones" | "previousApp" | "window">;
+  } satisfies Pick<PillDeps, "google" | "microphones" | "previousApp" | "voices" | "window">;
 }
 
 function createFakeEnginesPort({

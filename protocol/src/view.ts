@@ -103,6 +103,28 @@ export const namedSchema = z.object({
   name: z.string()
 });
 
+// The voices Gemini offers, and the one in use
+export const voiceChoicesSchema = z.object({
+  voices: z.array(
+    z.object({
+      name: z.string(),
+      description: z.string()
+    })
+  ),
+  current: z.string().nullable()
+});
+export type VoiceChoices = z.infer<typeof voiceChoicesSchema>;
+
+// The voice card: the choices (none while they load), the one it marks, the one whose sample is
+// playing (from the press until it falls silent), and what went wrong, if anything
+const voicePickerSchema = z.object({
+  ...voiceChoicesSchema.shape,
+  shown: z.string().nullable(),
+  playing: z.string().nullable(),
+  problem: z.string().nullable()
+});
+export type PillVoicePicker = z.infer<typeof voicePickerSchema>;
+
 const updateSchema = z.object({
   readyVersion: z.string().nullable(),
   isAutoUpdateOn: z.boolean()
@@ -161,6 +183,8 @@ export const pillViewSchema = z.object({
   microphoneId: z.string().nullable(),
   isCameraShared: z.boolean(),
   cameraProblem: cameraProblemSchema.nullable(),
+  // Null while the voice card is closed
+  voicePicker: voicePickerSchema.nullable(),
   update: updateSchema.nullable(),
   glow: glowSchema,
   isShown: z.boolean(),
@@ -219,6 +243,7 @@ export const EMPTY_PILL_VIEW: PillView = {
   microphoneId: null,
   isCameraShared: false,
   cameraProblem: null,
+  voicePicker: null,
   update: null,
   glow: REST_GLOW,
   isShown: false,
@@ -263,6 +288,11 @@ export const PillActionKind = {
   CANCEL_SIGN_IN: "cancelSignIn",
   DISCONNECT_GOOGLE: "disconnectGoogle",
   OPEN_CONNECTION: "openConnection",
+  OPEN_VOICES: "openVoices",
+  SELECT_VOICE: "selectVoice",
+  PREVIEW_VOICE: "previewVoice",
+  USE_VOICE: "useVoice",
+  CLOSE_VOICES: "closeVoices",
   OPEN_LOG_FOLDER: "openLogFolder",
   CLOSE_CONNECTION: "closeConnection",
   OPEN_CAMERA_SETTINGS: "openCameraSettings",
@@ -320,6 +350,20 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal(PillActionKind.CANCEL_SIGN_IN) }),
   z.object({ kind: z.literal(PillActionKind.DISCONNECT_GOOGLE) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_CONNECTION) }),
+  z.object({ kind: z.literal(PillActionKind.OPEN_VOICES) }),
+  z.object({
+    kind: z.literal(PillActionKind.SELECT_VOICE),
+    voice: z.string()
+  }),
+  z.object({
+    kind: z.literal(PillActionKind.PREVIEW_VOICE),
+    voice: z.string()
+  }),
+  z.object({
+    kind: z.literal(PillActionKind.USE_VOICE),
+    voice: z.string()
+  }),
+  z.object({ kind: z.literal(PillActionKind.CLOSE_VOICES) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_LOG_FOLDER) }),
   z.object({ kind: z.literal(PillActionKind.CLOSE_CONNECTION) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_CAMERA_SETTINGS) }),

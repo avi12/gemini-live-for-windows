@@ -76,6 +76,9 @@ export function buildView(context: PillContext) {
     microphoneId: deps.settings.microphoneId,
     isCameraShared: state.conversation?.isCameraShared ?? false,
     cameraProblem: state.cameraProblem,
+    voicePicker: state.voicePicker && {
+      ...state.voicePicker
+    },
     update: describeUpdate(context),
     glow: state.glow,
     isShown: state.isShown,

@@ -7,7 +7,7 @@ import { UpdateMessage } from "@/core/updates/update-protocol.ts";
 import type { connectGoogle } from "@/google/remote/google-client.ts";
 import { createApiKeyEngine } from "@/live/engine/api-key-engine.ts";
 import type { Media } from "@/media/media.ts";
-import type { DisplaysPort, EnginesPort, GooglePort, MicrophonesPort, UpdatesPort } from "@/pill/ports.ts";
+import type { DisplaysPort, EnginesPort, GooglePort, MicrophonesPort, UpdatesPort, VoicesPort } from "@/pill/ports.ts";
 
 type GoogleLink = ReturnType<typeof connectGoogle>;
 
@@ -65,6 +65,16 @@ export function createMicrophonesPort(google: Pick<GoogleLink, "microphones">) {
   const port: MicrophonesPort = {
     list: () => google.microphones.list(),
     select: id => google.microphones.select(id)
+  };
+  return port;
+}
+
+export function createVoicesPort(google: Pick<GoogleLink, "voices">) {
+  const port: VoicesPort = {
+    list: () => google.voices.list(),
+    preview: voice => google.voices.preview(voice),
+    use: voice => google.voices.use(voice),
+    close: () => google.voices.close()
   };
   return port;
 }

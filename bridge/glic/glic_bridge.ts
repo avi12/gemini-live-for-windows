@@ -30,11 +30,13 @@ import { appReports } from "@/glic/live/app_reports";
 import { reportLevels } from "@/glic/live/level_meter";
 import { createLiveControl } from "@/glic/live/live_control";
 import { enableFullDuplex } from "@/glic/live/live_flags";
+import { watchPlayback } from "@/glic/live/playback_watch";
 import { muteTones } from "@/glic/live/tone_gate";
 import { gateVoice } from "@/glic/live/voice_gate";
 import { installDesktopMic } from "@/glic/mic/desktop_mic";
 import { keepPageVisible, pageSays, Phrase } from "@/glic/page/glic_page";
 import { submitAndRead } from "@/glic/page/text_action";
+import { closeVoices, listVoices, previewVoice, useVoice } from "@/glic/page/voice_picker";
 import { readCaptions } from "@/glic/transcript/captions";
 import { tapLiveTranscript } from "@/glic/transcript/live_wire";
 import { transcriptRelay, type Utterance } from "@/glic/transcript/transcript";
@@ -51,7 +53,8 @@ import {
   microphoneIdSchema,
   mutedSchema,
   pictureReplySchema,
-  State
+  State,
+  voiceNameSchema
 } from "./glic_protocol";
 
 const REQUEST_TIMEOUT_MS = 3000;
@@ -89,6 +92,7 @@ function startGlicBridge({ installation, part }: BridgeStart) {
     installation,
     part
   });
+  const playback = watchPlayback({ installation });
   const callTool = appToolCalls({
     app,
     installation
@@ -234,6 +238,37 @@ function startGlicBridge({ installation, part }: BridgeStart) {
   app.onMessage(GlicMessage.BEGIN_ACTION, () => live.beginAction());
   app.onMessage(GlicMessage.SUBMIT_AND_READ, () => submitAndRead());
   app.onMessage(GlicMessage.HUSH_VOICE, ({ data }) => voice.setHushed(hushedSchema.parse(data)));
+  // Gemini's picker speaks the voice in use the moment it opens: hushed, so the voice is first heard
+  // from the card's own preview, once its list is up
+  app.onMessage(GlicMessage.LIST_VOICES, async () => {
+    voice.setHushed(true);
+    try {
+      const choices = await listVoices(text => reports.diagnostic(text));
+      if (!choices.current) {
+        voice.setHushed(false);
+      }
+
+      return choices;
+    } catch (error) {
+      voice.setHushed(false);
+      throw error;
+    }
+  });
+  app.onMessage(GlicMessage.PREVIEW_VOICE, ({ data }) =>
+    previewVoice({
+      voice: voiceNameSchema.parse(data),
+      nextPlayedOut: playback.nextPlayedOut,
+      onLastStep: () => voice.setHushed(false)
+    })
+  );
+  app.onMessage(GlicMessage.USE_VOICE, async ({ data }) => {
+    voice.setHushed(false);
+    await useVoice(voiceNameSchema.parse(data));
+  });
+  app.onMessage(GlicMessage.CLOSE_VOICES, async () => {
+    voice.setHushed(false);
+    await closeVoices();
+  });
 }
 
 installBridge({

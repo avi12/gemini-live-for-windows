@@ -16,6 +16,10 @@ export enum GlicMessage {
   BEGIN_ACTION = "beginAction",
   SUBMIT_AND_READ = "submitAndRead",
   HUSH_VOICE = "hushVoice",
+  LIST_VOICES = "listVoices",
+  PREVIEW_VOICE = "previewVoice",
+  USE_VOICE = "useVoice",
+  CLOSE_VOICES = "closeVoices",
   TOOL_RESULT = "toolResult",
   // page → app
   CALL_TOOL = "callTool",
@@ -88,6 +92,18 @@ export const toolReplySchema = z.object({
   id: z.number().int(),
   result: toolResultSchema
 });
+/** A voice by the name Gemini shows for it. */
+export const voiceNameSchema = z.string();
+
+/** The voices Gemini offers, and the one in use. */
+export interface VoiceChoices {
+  voices: {
+    name: string;
+    description: string;
+  }[];
+  current: string | null;
+}
+
 /** The picked microphone's id; null is Windows' default. */
 export const microphoneIdSchema = z.string().nullable();
 
@@ -117,6 +133,13 @@ export interface GlicProtocolMap {
   [GlicMessage.SUBMIT_AND_READ](): TextAnswer;
   /** Silences (true) or restores (false) Gemini's voice; the session keeps running either way. */
   [GlicMessage.HUSH_VOICE](hushed: boolean): void;
+  /** Opens Gemini's voice picker, which stays up until USE_VOICE or CLOSE_VOICES. */
+  [GlicMessage.LIST_VOICES](): VoiceChoices;
+  /** Plays a voice's sample. */
+  [GlicMessage.PREVIEW_VOICE](voice: string): void;
+  /** Keeps a voice on the account. */
+  [GlicMessage.USE_VOICE](voice: string): void;
+  [GlicMessage.CLOSE_VOICES](): void;
   /** The result of a CALL_TOOL, by its id. */
   [GlicMessage.TOOL_RESULT](reply: z.infer<typeof toolReplySchema>): void;
   /** The model called a declared tool; the app runs it and answers with TOOL_RESULT. */

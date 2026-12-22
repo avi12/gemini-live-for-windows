@@ -1,3 +1,4 @@
+import { voiceChoicesSchema } from "@gemini-live/protocol/view";
 import type { GoogleAccount, GoogleWay } from "@gemini-live/protocol/view";
 import { defineMessaging } from "winui-svelte/messaging";
 import type { Transport } from "winui-svelte/state/host";
@@ -224,6 +225,15 @@ export function connectGoogle({ transport, log }: { transport: Transport; log: L
     async isExtensionLinked() {
       const reply = await messaging.sendMessage(GoogleMessage.EXTENSION_LINK_STATE);
       return unwrapParsed(flagReplySchema.safeParse(reply));
+    },
+    voices: {
+      async list() {
+        const listed = await messaging.sendMessage(GoogleMessage.LIST_VOICES);
+        return unwrapParsed(voiceChoicesSchema.safeParse(listed));
+      },
+      preview: (voice: string) => messaging.sendMessage(GoogleMessage.PREVIEW_VOICE, { voice }),
+      use: (voice: string) => messaging.sendMessage(GoogleMessage.USE_VOICE, { voice }),
+      close: () => messaging.sendMessage(GoogleMessage.CLOSE_VOICES)
     },
     microphones: {
       async list() {

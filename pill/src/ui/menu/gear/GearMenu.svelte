@@ -33,6 +33,14 @@
     {/if}
     <MenuFlyoutSeparator />
     <EnginePicker />
+    <!-- Gemini's own voices, which only a Google account's page offers -->
+    {#if view.engine === EngineKind.GOOGLE}
+      <MenuFlyoutItem onclick={() => sendAction({ kind: PillActionKind.OPEN_VOICES })} text="Choose Gemini's voice">
+        {#snippet icon()}
+          <MenuIcon glyph={Glyph.HEADSET} />
+        {/snippet}
+      </MenuFlyoutItem>
+    {/if}
     <MenuFlyoutSeparator />
     <UpdateItems />
     <MenuFlyoutItem onclick={() => sendAction({ kind: PillActionKind.OPEN_LOG_FOLDER })} text="Open log folder">

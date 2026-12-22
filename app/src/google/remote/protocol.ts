@@ -1,4 +1,5 @@
 import { ConnectionMethod, googleAccountSchema, namedSchema, regionSchema } from "@gemini-live/protocol/view";
+import type { VoiceChoices } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
 import type { ProtocolWithReturn } from "winui-svelte/messaging";
 
@@ -20,6 +21,10 @@ export const GoogleMessage = {
   USE_CAMERA: "google/useCamera",
   LIST_MICROPHONES: "google/listMicrophones",
   SELECT_MICROPHONE: "google/selectMicrophone",
+  LIST_VOICES: "google/listVoices",
+  PREVIEW_VOICE: "google/previewVoice",
+  USE_VOICE: "google/useVoice",
+  CLOSE_VOICES: "google/closeVoices",
   SIGN_IN: "google/signIn",
   SIGN_OUT: "google/signOut",
   SET_GOOGLE_WAY: "google/setGoogleWay",
@@ -67,6 +72,9 @@ type UseCamera = z.infer<typeof useCameraSchema>;
 
 export const selectMicrophoneSchema = z.object({ id: z.string().nullable() });
 type SelectMicrophone = z.infer<typeof selectMicrophoneSchema>;
+
+export const voiceSchema = z.object({ voice: z.string() });
+type Voice = z.infer<typeof voiceSchema>;
 
 export const setGoogleWaySchema = z.object({ way: z.enum([ConnectionMethod.SIGN_IN, ConnectionMethod.EXTENSION]) });
 type SetGoogleWay = z.infer<typeof setGoogleWaySchema>;
@@ -139,6 +147,10 @@ export interface GoogleProtocol {
   [GoogleMessage.USE_CAMERA]: ProtocolWithReturn<UseCamera, boolean>;
   [GoogleMessage.LIST_MICROPHONES]: ProtocolWithReturn<void, Microphones>;
   [GoogleMessage.SELECT_MICROPHONE]: ProtocolWithReturn<SelectMicrophone, void>;
+  [GoogleMessage.LIST_VOICES]: ProtocolWithReturn<void, VoiceChoices>;
+  [GoogleMessage.PREVIEW_VOICE]: ProtocolWithReturn<Voice, void>;
+  [GoogleMessage.USE_VOICE]: ProtocolWithReturn<Voice, void>;
+  [GoogleMessage.CLOSE_VOICES]: ProtocolWithReturn<void, void>;
   [GoogleMessage.SIGN_IN]: ProtocolWithReturn<void, void>;
   [GoogleMessage.SIGN_OUT]: ProtocolWithReturn<void, void>;
   [GoogleMessage.SET_GOOGLE_WAY]: ProtocolWithReturn<SetGoogleWay, void>;

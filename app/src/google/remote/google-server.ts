@@ -1,4 +1,4 @@
-import type { GoogleAccount, GoogleWay } from "@gemini-live/protocol/view";
+import type { GoogleAccount, GoogleWay, VoiceChoices } from "@gemini-live/protocol/view";
 import { defineMessaging } from "winui-svelte/messaging";
 import type { Transport } from "winui-svelte/state/host";
 
@@ -18,7 +18,8 @@ import {
   setMutedSchema,
   setRegionSchema,
   shareSchema,
-  useCameraSchema
+  useCameraSchema,
+  voiceSchema
 } from "./protocol.ts";
 
 // What the server needs of the Google services: createGoogleServices satisfies it
@@ -30,6 +31,12 @@ export interface GoogleHostServices {
   onSignedIn(listener: (account: GoogleAccount | null) => void): () => void;
   readonly isExtensionLinked: boolean;
   onExtensionLinkChanged(listener: (isLinked: boolean) => void): () => void;
+  readonly voices: {
+    list(): Promise<VoiceChoices>;
+    preview(voice: string): Promise<unknown>;
+    use(voice: string): Promise<unknown>;
+    close(): Promise<unknown>;
+  };
   setMicrophone(id: string | null): unknown;
   listMicrophones(): Promise<
     readonly {
@@ -101,6 +108,10 @@ function serveHandlers({
       engines
     }),
     ...serveMicrophones({
+      messaging,
+      services
+    }),
+    ...serveVoices({
       messaging,
       services
     }),
@@ -202,6 +213,25 @@ function serveEngineControls({ messaging, engines }: { messaging: Messaging; eng
     messaging.onMessage(GoogleMessage.USE_CAMERA, message => {
       const { isOn } = unwrapParsed(useCameraSchema.safeParse(message.data));
       return engineOf(message.data).useCamera(isOn);
+    })
+  ];
+}
+
+function serveVoices({ messaging, services }: { messaging: Messaging; services: GoogleHostServices }) {
+  function voiceOf(data: unknown) {
+    return unwrapParsed(voiceSchema.safeParse(data)).voice;
+  }
+
+  return [
+    messaging.onMessage(GoogleMessage.LIST_VOICES, () => services.voices.list()),
+    messaging.onMessage(GoogleMessage.PREVIEW_VOICE, async message => {
+      await services.voices.preview(voiceOf(message.data));
+    }),
+    messaging.onMessage(GoogleMessage.USE_VOICE, async message => {
+      await services.voices.use(voiceOf(message.data));
+    }),
+    messaging.onMessage(GoogleMessage.CLOSE_VOICES, async () => {
+      await services.voices.close();
     })
   ];
 }

@@ -407,3 +407,140 @@ text-block {
     opacity: 1;
   }
 }
+
+/* A voice in the list: a whole row, tinted once picked */
+.live-voice {
+  justify-content: stretch;
+  justify-self: stretch;
+  min-height: 44px;
+  padding: 0 16px;
+  border-width: 0;
+  border-radius: 14px;
+  background-color: transparent;
+  --button-background: transparent;
+  --button-background-pointer-over: var(--live-hover-layer);
+  --button-background-pressed: var(--live-pressed-layer);
+  --button-foreground: var(--live-text);
+  --button-foreground-pointer-over: var(--live-text);
+  --button-foreground-pressed: var(--live-text);
+}
+
+.live-voice-picked {
+  background-color: var(--live-selected-container);
+  --button-background: var(--live-selected-container);
+}
+
+/* A voice, taking what is left, and its speaker at the end */
+.voice-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* A voice's speaker: a round, quiet button that plays its sample */
+.live-voice-speaker {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-width: 0;
+  border-radius: 22px;
+  background-color: transparent;
+  --button-background: transparent;
+  --button-background-pointer-over: var(--live-hover-layer);
+  --button-background-pressed: var(--live-pressed-layer);
+  --button-foreground: var(--live-text);
+}
+
+.live-voice-speaker-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--live-text);
+}
+
+/* The speaker's disc: clear at rest; filled while its sample plays, the icon pulsing until it ends */
+.voice-speaker-disc {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background-color: transparent;
+}
+
+.voice-speaker-disc-playing {
+  background-color: var(--live-selected-container);
+}
+
+.live-voice-speaker-icon-playing {
+  animation: live-voice-playing 900ms ease-in-out infinite alternate;
+}
+
+@keyframes live-voice-playing {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.4;
+  }
+}
+
+/* The screen's one filled button */
+.live-confirm {
+  min-height: 32px;
+  padding: 0 16px;
+  border-width: 0;
+  border-radius: 16px;
+  --button-background: var(--live-selected-container);
+  --button-background-pointer-over: var(--live-control-hover);
+  --button-background-pressed: var(--live-control-hover);
+  --button-foreground: var(--live-text);
+  --button-foreground-pointer-over: var(--live-text);
+  --button-foreground-pressed: var(--live-text);
+}
+
+/* The voice card: a centred title, the voices scrolling under it, the two answers at the end */
+.voice-picker {
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.voice-title {
+  justify-self: center;
+  font-weight: 500;
+}
+
+/* About five and a half rows, so it is plain there are more */
+.voices {
+  max-height: 242px;
+}
+
+/* The card's one cell, shared by the conversation and the voice card so closing the voices cross-fades
+   them: a grid gives each child its own row unless told */
+.shared-place {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+/* The conversation keeps to the bottom of the place, beside the pill, so as the voice card folds away
+   only the card's top edge moves, never the lines */
+.conversation-place {
+  align-self: end;
+}
+
+/* The scroll bar draws over the list's right edge, so the speakers keep clear of it */
+.voice-list {
+  padding-right: 16px;
+}
+
+.voice-row {
+  width: 100%;
+}
+
+.voice-actions {
+  display: flex;
+  flex-direction: row;
+  justify-self: end;
+  gap: 8px;
+}
+
+.voice-note {
+  text-wrap: wrap;
+}

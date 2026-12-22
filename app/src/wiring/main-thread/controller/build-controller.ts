@@ -26,7 +26,8 @@ import {
   createEnginesPort,
   createGooglePort,
   createMicrophonesPort,
-  createUpdatesPort
+  createUpdatesPort,
+  createVoicesPort
 } from "@/wiring/main-thread/controller/pill-ports.ts";
 import { createRebuildableController } from "@/wiring/main-thread/controller/rebuildable-controller.ts";
 import type { ShippedFiles } from "@/wiring/main-thread/shipped-files.ts";
@@ -177,6 +178,7 @@ function buildPillDeps({
     }),
     displays: createDisplaysPort(media),
     microphones: createMicrophonesPort(google),
+    voices: createVoicesPort(google),
     shareBorder: overlays.shareBorder,
     previousApp: createPreviousApp({
       window: pillLink.windowPort,

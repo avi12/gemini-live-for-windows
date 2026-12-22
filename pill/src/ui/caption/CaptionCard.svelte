@@ -2,9 +2,11 @@
   import { view } from "@/lib/view.svelte.ts";
   import { PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
   import LinkChips from "@/ui/caption/LinkChips.svelte";
-  import { cardLift } from "@/ui/motion/motion.ts";
+  import { cardDrop, cardLift, Motion } from "@/ui/motion/motion.ts";
+  import { fade } from "svelte/transition";
   import CameraPanel from "@/ui/caption/panels/CameraPanel.svelte";
   import ConnectPanel from "@/ui/caption/panels/connect/ConnectPanel.svelte";
+  import VoicePanel from "@/ui/caption/panels/VoicePanel.svelte";
   import Transcript from "@/ui/caption/Transcript.svelte";
   import { StackPanel } from "winui-svelte/components";
 
@@ -17,26 +19,36 @@
     || view.extensionSetup !== null
     || view.isSigningIn
   );
-  const isConversationShown = $derived(!isSetupShown);
+  // The voice card stands alone too, like the connect card
+  const isConversationShown = $derived(!isSetupShown && view.voicePicker === null);
   const hasContent = $derived(
     view.lines.length > 0
     || view.links.length > 0
     || isSetupShown
     || view.cameraProblem !== null
-  );
-</script>
+    || view.voicePicker !== null
+  );</script>
 
 {#snippet body()}
   <!-- The card takes its new height at once: a height glide clips what it has not grown to yet, which
        cut through a line of the conversation as the reply arrived -->
   <border class="live-card">
     <StackPanel>
-      {#if isConversationShown}
-        <Transcript />
-        {#if view.links.length > 0}
-          <LinkChips />
+      <!-- The conversation and the voice card share one place, so closing the voices cross-fades
+           them rather than stacking the two for a moment -->
+      <grid>
+        {#if isConversationShown}
+          <grid class="shared-place conversation-place" in:fade={{ duration: Motion.STANDARD_MILLISECONDS }}>
+            <StackPanel>
+              <Transcript />
+              {#if view.links.length > 0}
+                <LinkChips />
+              {/if}
+            </StackPanel>
+          </grid>
         {/if}
-      {/if}
+        <VoicePanel />
+      </grid>
       {#if isSetupShown}
         <ConnectPanel />
       {/if}
@@ -46,7 +58,7 @@
 {/snippet}
 
 {#if hasContent}
-  <grid style:width="{PILL_WIDTH}px" class="card" in:cardLift>
+  <grid style:width="{PILL_WIDTH}px" class="card" in:cardLift out:cardDrop>
     {@render body()}
   </grid>
 {/if}

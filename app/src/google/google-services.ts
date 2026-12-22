@@ -277,6 +277,7 @@ function googleServices({
     },
     setMicrophone: glic.setMicrophone,
     listMicrophones: glic.listMicrophones,
+    voices: glic.voices,
     // Dev: the connected extensions take a build's changed files live, with no reload
     requestExtensionSwap: (request: DevSwapRequest) => link.requestExtensionSwap(request),
     // Dev: the connected extensions reload, for a change they cannot take live

@@ -1,5 +1,5 @@
 import { REST_GLOW } from "@gemini-live/protocol/view";
-import type { PillCameraProblem, PillGlow, PillNamed } from "@gemini-live/protocol/view";
+import type { PillCameraProblem, PillGlow, PillNamed, PillVoicePicker } from "@gemini-live/protocol/view";
 
 import type { LiveEngine } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
@@ -30,6 +30,7 @@ export interface PillState {
   isChromiumMissing: boolean;
   // Why the camera last failed to switch on, until it works or the note is closed
   cameraProblem: PillCameraProblem | null;
+  voicePicker: PillVoicePicker | null;
   isKeyPromptShown: boolean;
   // The key given is being checked with Gemini Live, and the box waits for the answer
   isCheckingKey: boolean;
@@ -71,6 +72,7 @@ export function createPillState() {
     isScreenReaderOn: false,
     isChromiumMissing: false,
     cameraProblem: null,
+    voicePicker: null,
     isKeyPromptShown: false,
     isCheckingKey: false,
     isKeyAccepted: false,

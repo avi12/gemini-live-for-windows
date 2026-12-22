@@ -94,6 +94,7 @@ export function createGlicHost({
     ...lifecycle,
     onEvent: events.subscribe,
     listMicrophones: pageRequests.listMicrophones,
+    voices: pageRequests.voices,
     runAction: pageRequests.runAction,
     // Silences Gemini's voice for a reply that would contradict what the app just did
     hushVoice: commands.sendHushed,

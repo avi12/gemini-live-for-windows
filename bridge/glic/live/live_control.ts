@@ -14,6 +14,7 @@ import {
   RESUME_BUTTONS
 } from "@/glic/page/glic_page";
 import { openTextEditor } from "@/glic/page/text_action";
+import { isVoicePickerOpen } from "@/glic/page/voice_picker";
 import type { Installation } from "@/shared/installation";
 import { guardedPart, type TakePart } from "@/shared/page_script";
 
@@ -139,7 +140,9 @@ export function createLiveControl({
   }
 
   function monitorTick() {
-    if (!session.isSessionActive) {
+    // The voice picker takes Live's buttons away while it is up; that is no pause to resume
+    const isNothingToWatch = !session.isSessionActive || isVoicePickerOpen();
+    if (isNothingToWatch) {
       return;
     }
 
