@@ -34,6 +34,10 @@ export async function mountPill({
   const { connectView } = await import("@/lib/view.svelte.ts");
   const { installPreviewSource } = await import("@/lib/display/display-previews.svelte.ts");
   const { createWindowsPreviewSource } = await import("@/lib/capture/windows-preview-source.ts");
+  const { enableElementStyling } = await import("winui-svelte/element-styling");
+  // The compiler enables styling inside each component that writes a class, but misses components compiled for hot
+  // swapping, as the packaged app's are; enabling it up front keeps every window on this thread styled
+  enableElementStyling();
   const channel = createHostChannel<PillAction, WindowProtocol>({ transport: createMessagePortTransport({ port }) });
 
   await connectView({ channel });
