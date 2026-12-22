@@ -1,7 +1,6 @@
 import { z } from "@gemini-live/protocol/zod";
 
 import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
-import { clipPillWindow } from "@/lib/pill-window.ts";
 import { announceFold } from "@/ui/fold/fold-listeners.ts";
 import { Motion } from "@/ui/motion/motion.ts";
 
@@ -41,25 +40,12 @@ export const collapse = keptAcrossSwaps({
   create: () => new CollapseState()
 });
 
-export async function toggleCollapse() {
+export function toggleCollapse() {
   collapse.isFoldWanted = !collapse.isFoldWanted;
   collapse.latestClick += 1;
   const click = collapse.latestClick;
   const { isFoldWanted } = collapse;
-  const isUnfolding = !isFoldWanted;
-
-  // Only the orb at rest is clipped; the window shows all of itself again before the capsule starts
-  // to grow into it
-  const isClipped = collapse.isCollapsed && !collapse.isGliding;
-  if (isUnfolding && isClipped) {
-    await clipPillWindow(null);
-  }
-
-  const isOvertaken = click !== collapse.latestClick;
-  if (isOvertaken) {
-    return;
-  }
-
+  // Gliding, the window shows all of itself (shownRegionOf), so the capsule grows into it
   collapse.isGliding = true;
   collapse.isCollapsed = isFoldWanted;
   announceFold(isFoldWanted);

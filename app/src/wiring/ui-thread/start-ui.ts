@@ -9,7 +9,6 @@ import { noop } from "@/lib/noop.ts";
 import { reassertTopmost } from "@/pill/host/window/topmost.ts";
 import { serveWindowAbilities } from "@/pill/host/window/window-abilities.ts";
 import type { PillWindowSurface } from "@/pill/host/window/window-abilities.ts";
-import { clipWindow } from "@/pill/host/window/window-clip.ts";
 import { keepSurroundClear } from "@/pill/host/window/window-surround.svelte.ts";
 import { onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
 import { startKeyTriggers } from "@/wiring/ui-thread/ui-entry.ts";
@@ -84,7 +83,6 @@ function serveAbilitiesAcrossSwaps(pill: MountedPill) {
       surface: () => surfaceOf(pill.window()),
       memory,
       bringToFrontOf: bringWindowToFront,
-      clipWindow,
       log: writeLog
     });
   }
@@ -155,9 +153,6 @@ export async function startUi(data: UiWorkerData) {
   writeLog("startup: window thread running, mounting the pill");
   await mountPill({
     port: data.ports.pill,
-    // The fold clips the window on this thread, at once: through the main thread an unfold waited
-    // most of a second before it could start
-    clipWindow,
     onStart(pill) {
       writeLog("startup: pill mounted, starting its services");
       startUiServices({

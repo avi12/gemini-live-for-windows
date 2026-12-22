@@ -53,9 +53,6 @@ export async function applyAppAction({ context, action }: { context: PillContext
         deltaY: action.dy
       });
       return true;
-    case PillActionKind.CLIP_TO:
-      context.deps.window.clipTo({ region: action.region });
-      return true;
     default:
       return false;
   }

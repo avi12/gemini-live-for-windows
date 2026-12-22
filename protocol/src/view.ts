@@ -1,4 +1,4 @@
-import { DEFAULT_REFRESH_RATE_HERTZ, displaySchema, windowClipSchema } from "./pill/pill-display.ts";
+import { DEFAULT_REFRESH_RATE_HERTZ, displaySchema } from "./pill/pill-display.ts";
 import { z } from "./zod.ts";
 
 // The pill's state, owned by the app's controller and sent to the Svelte window as a `view` snapshot,
@@ -9,20 +9,11 @@ export {
   DEFAULT_REFRESH_RATE_HERTZ,
   dockableDisplaySchema,
   knownRefreshRate,
-  NOTHING_SHOWN,
   type PillDisplay,
   refreshRateSchema,
-  regionSchema,
-  type WindowClip,
-  windowClipSchema
+  regionSchema
 } from "./pill/pill-display.ts";
-export {
-  type ClipToData,
-  clipToDataSchema,
-  moveByDataSchema,
-  WindowMessage,
-  type WindowProtocol
-} from "./pill/pill-window.ts";
+export { moveByDataSchema, WindowMessage, type WindowProtocol } from "./pill/pill-window.ts";
 
 // Why switching to the camera failed: Windows' camera access is off for the app (the user declined its
 // prompt, or turned it off in Settings), another app is using the camera, or it would not open otherwise
@@ -249,17 +240,6 @@ export const EMPTY_PILL_VIEW: PillView = {
   isShown: false,
   isFocusable: false
 };
-// Shows only `region` of a window and takes clicks only there (windowClipSchema)
-export const windowClipperSchema = z.function({
-  input: [
-    z.object({
-      hwnd: z.bigint(),
-      region: windowClipSchema
-    })
-  ],
-  output: z.void()
-});
-export type WindowClipper = z.infer<typeof windowClipperSchema>;
 
 export function previewFramesPerSecond({ displays, pillDisplay }: Pick<PillView, "displays" | "pillDisplay">) {
   const own = displays.find(display => display.id === pillDisplay);
@@ -304,8 +284,7 @@ export const PillActionKind = {
   SET_AUTO_UPDATE: "setAutoUpdate",
   QUIT: "quit",
   SET_FOCUSABLE: "setFocusable",
-  MOVE_BY: "moveBy",
-  CLIP_TO: "clipTo"
+  MOVE_BY: "moveBy"
 } as const;
 
 // The actions back to the controller, one variant per kind, each answered with nothing or an error.
@@ -391,13 +370,6 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
     kind: z.literal(PillActionKind.MOVE_BY),
     dx: z.number(),
     dy: z.number()
-  }),
-  // The part of the window that is shown and takes clicks (windowClipSchema). The folded orb clips the
-  // window to itself, so the window never has to resize (a resize blanks it for a frame) and the space
-  // beside the orb takes no clicks.
-  z.object({
-    kind: z.literal(PillActionKind.CLIP_TO),
-    region: windowClipSchema
   })
 ]);
 

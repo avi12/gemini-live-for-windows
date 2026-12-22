@@ -20,7 +20,7 @@
   import { sendAction, view } from "@/lib/view.svelte.ts";
   import { holdVoiceLevel } from "@/lib/voice-level.svelte.ts";
   import CaptionCard from "@/ui/caption/CaptionCard.svelte";
-  import { collapse, PILL_WIDTH } from "@/ui/fold/collapse.svelte.ts";
+  import { collapse } from "@/ui/fold/collapse.svelte.ts";
   import { foldWithPill } from "@/ui/motion/card-fold.ts";
   import { pillShowMotion } from "@/ui/motion/pill-show.ts";
   import Glow from "@/ui/pill/Glow.svelte";
@@ -28,7 +28,7 @@
   import { heldWindowRegions } from "@/ui/window/held-regions.svelte.ts";
   import { measureParts, PillPart, trackPart } from "@/ui/window/places.svelte.ts";
   import { themeRebuilds } from "@/ui/window/theme-rebuild.svelte.ts";
-  import { clipToShownPart } from "@/ui/window/window-clip.svelte.ts";
+  import { shownRegionOf } from "@/ui/window/window-clip.svelte.ts";
   import { dockPillWindow, followDisplayChanges, RISE_ROOM } from "@/ui/window/window-dock.ts";
   import { PillActionKind } from "@gemini-live/protocol/view";
   import { elementSize } from "winui-svelte";
@@ -39,6 +39,10 @@
 
   // The glow's room under the pill; the rise room (RISE_ROOM) reaches below it
   const GLOW_BELOW = 8;
+  // Above the tallest the pill and its card get (the card's panels cap near 250): winui-svelte holds the
+  // window at this height from the start, so a card appearing or growing never resizes it (a resize
+  // shows the old picture at the new place for a frame); what the card leaves empty is clipped away
+  const MAX_WINDOW_HEIGHT = 720;
 
   enableElementAnimation();
   holdVoiceLevel();
@@ -51,15 +55,8 @@
 
   const theme = themeRebuilds(() => settings.isDarkTheme);
 
-  // Clipped only once the entrance is over (see clipToShownPart). The scale is kept as state so a change
-  // of resolution or scaling clips the window again in its new physical pixels.
+  // Cut to what it shows only once the entrance is over (see shownRegionOf)
   let isEntered = $state(false);
-  let windowScale = $state(1);
-  clipToShownPart({
-    handle: () => windowRef.handle,
-    scale: () => windowScale,
-    isEntered: () => isEntered
-  });
 
   const isWindowHidden = $derived(!isDocked && isExitDone);
 
@@ -117,10 +114,8 @@
       }
     }));
 
-  // A new scale (scaling changed, or the window reached a display with another): back to its corner,
-  // and clipped again in the new pixels
-  function rescale(scale: number) {
-    windowScale = scale;
+  // A new scale (scaling changed, or the window reached a display with another): back to its corner
+  function rescale() {
     dock();
   }
 
@@ -149,10 +144,12 @@
   isHidden={isWindowHidden}
   isResizable={false}
   isToolWindow
+  maxHeight={MAX_WINDOW_HEIGHT}
   onactivechanged={dropFocusable}
   onclosed={exitApplication}
   onscalechanged={rescale}
   passthroughRegions={regions.passthroughRegions}
+  shownRegion={shownRegionOf(isEntered)}
   sizeToContent="both"
   theme={settings.isDarkTheme ? "dark" : "light"}
   title="Gemini Live"
@@ -173,20 +170,9 @@
       <stack-panel class="dock" {@attach showMotion.attach}>
         <!-- Kept in the layout while folded, only unseen (foldWithPill owns its opacity); the clip
              around the orb leaves it out entirely once the orb settles -->
+        <!-- The window takes the card's own height (sizeToContent), so it grows and shrinks with the card -->
         <grid>
-          <!-- An unseen card with a full transcript, always laid out under the real one: the window takes
-               the height of the tallest conversation from the start, since a window that grows with each
-               line shows the pill jumping for a frame. The clip leaves the empty part out
-               (window-clip.svelte.ts) -->
-          <border style:width="{PILL_WIDTH}px" class="live-card card-room" isHitTestVisible={false}>
-            <border class="transcript-room"></border>
-          </border>
-          <border
-            class="card"
-            {@attach foldWithPill()}
-            {@attach trackPart(PillPart.CARD)}
-            isHitTestVisible={!collapse.isCollapsed}
-          >
+          <border class="card" {@attach foldWithPill()} isHitTestVisible={!collapse.isCollapsed}>
             <CaptionCard />
           </border>
         </grid>
@@ -213,11 +199,5 @@
   .card {
     align-self: end;
     transform-origin: right bottom;
-  }
-
-  /* As far from the pill as the card it stands in for (CaptionCard.svelte) */
-  .card-room {
-    margin-bottom: 16px;
-    opacity: 0;
   }
 </style>

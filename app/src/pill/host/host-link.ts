@@ -27,8 +27,7 @@ export function openPillLink({ transport, log }: PillLinkSetup) {
   const windowPort: PillWindowPort = {
     bringToFront: () => messaging.notify(WindowMessage.BRING_TO_FRONT),
     restorePreviousApp: () => messaging.notify(WindowMessage.RESTORE_PREVIOUS_APP),
-    moveBy: data => messaging.notify(WindowMessage.MOVE_BY, data),
-    clipTo: data => messaging.notify(WindowMessage.CLIP_TO, data)
+    moveBy: data => messaging.notify(WindowMessage.MOVE_BY, data)
   };
 
   // Serves the view over the state protocol: a snapshot first, then a patch after each change

@@ -1,4 +1,4 @@
-import type { ClipToData, GoogleAccount, GoogleWay, PillNamed, VoiceChoices } from "@gemini-live/protocol/view";
+import type { GoogleAccount, GoogleWay, PillNamed, VoiceChoices } from "@gemini-live/protocol/view";
 
 import type { EngineKind, LiveEngine } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
@@ -125,7 +125,6 @@ export interface PillWindowPort {
   bringToFront(): void;
   restorePreviousApp(): void;
   moveBy(options: MoveByOptions): void;
-  clipTo(data: ClipToData): void;
 }
 
 export interface UpdatesPort {

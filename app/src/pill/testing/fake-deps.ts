@@ -274,8 +274,7 @@ function createFakeShell({ world, calls, listeners }: { world: FakeWorld; calls:
     window: {
       bringToFront: () => calls.push("bringToFront"),
       restorePreviousApp: () => calls.push("restorePreviousApp"),
-      moveBy: ({ deltaX, deltaY }) => calls.push(`moveBy ${deltaX} ${deltaY}`),
-      clipTo: ({ region }) => calls.push(`clipTo ${JSON.stringify(region)}`)
+      moveBy: ({ deltaX, deltaY }) => calls.push(`moveBy ${deltaX} ${deltaY}`)
     }
   } satisfies Pick<PillDeps, "google" | "microphones" | "previousApp" | "voices" | "window">;
 }

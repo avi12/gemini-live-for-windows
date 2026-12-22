@@ -19,24 +19,6 @@ export const regionSchema = z.object({
   height: z.number().int().positive()
 });
 
-// The part of a window that is shown and takes clicks, in physical pixels from its top-left corner:
-// a rectangle, an empty one (zero size) for none of it, or null for all of it
-export const windowClipSchema = regionSchema
-  .extend({
-    width: z.number().int().nonnegative(),
-    height: z.number().int().nonnegative()
-  })
-  .nullable();
-export type WindowClip = z.infer<typeof windowClipSchema>;
-
-// A clip that shows nothing and lets every click through to the windows below
-export const NOTHING_SHOWN = {
-  x: 0,
-  y: 0,
-  width: 0,
-  height: 0
-} as const satisfies WindowClip;
-
 // A display the pill can dock on, however it is named. The work edges are where the taskbar leaves it
 // free: they move when the taskbar comes back after a graphics driver reset, and the pill docks again on
 // that change

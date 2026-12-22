@@ -28,9 +28,6 @@
   --live-glic-blue: #3186ff;
   /* How tall the conversation grows before it scrolls */
   --transcript-max-height: 200px;
-  /* The room the window keeps above the pill: at least the tallest card, which is the setup card with a
-     way's steps open, so that opening them never resizes the window */
-  --card-room-height: 480px;
   --live-share: #d3e3fd;
   --live-on-share: #041e49;
   /* The muted mic as Gemini Live on Android draws it (its Lumi colours): a faint neutral wash
@@ -367,11 +364,6 @@ text-block {
 
 .transcript {
   max-height: var(--transcript-max-height);
-}
-
-/* The unseen card that holds the window's room (PillWindow.svelte) */
-.transcript-room {
-  height: var(--card-room-height);
 }
 
 .share-frame {

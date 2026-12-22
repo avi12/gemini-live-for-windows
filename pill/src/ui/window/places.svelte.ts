@@ -9,7 +9,6 @@ import { collapse } from "@/ui/fold/collapse.svelte.ts";
 
 export const PillPart = {
   PILL: "pill",
-  CARD: "card",
   ROOT: "root",
   SHARE: "share",
   MIC: "mic",
