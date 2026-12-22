@@ -72,7 +72,10 @@ export type LinkInfo = z.infer<typeof linkInfoSchema>;
 
 // The active tab's text, and whether its browser window has the focus: the app hands it to Gemini
 // only while that window is the one in front
-export const activeTabTextSchema = pageTextSchema.extend({ isFocused: z.boolean() });
+export const activeTabTextSchema = z.object({
+  ...pageTextSchema.shape,
+  isFocused: z.boolean()
+});
 export type ActiveTabText = z.infer<typeof activeTabTextSchema>;
 
 // winui-svelte's swap message as it crosses the link: the files a dev build changed, relative to the

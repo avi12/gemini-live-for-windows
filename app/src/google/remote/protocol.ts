@@ -35,19 +35,34 @@ export const GoogleMessage = {
 export const engineRefSchema = z.object({ engineId: z.number().int() });
 type EngineRef = z.infer<typeof engineRefSchema>;
 
-export const createEngineSchema = engineRefSchema.extend({ monitor: monitorSchema });
+export const createEngineSchema = z.object({
+  ...engineRefSchema.shape,
+  monitor: monitorSchema
+});
 type CreateEngine = z.infer<typeof createEngineSchema>;
 
-export const setMutedSchema = engineRefSchema.extend({ isMuted: z.boolean() });
+export const setMutedSchema = z.object({
+  ...engineRefSchema.shape,
+  isMuted: z.boolean()
+});
 type SetMuted = z.infer<typeof setMutedSchema>;
 
-export const shareSchema = engineRefSchema.extend({ monitor: monitorSchema });
+export const shareSchema = z.object({
+  ...engineRefSchema.shape,
+  monitor: monitorSchema
+});
 type Share = z.infer<typeof shareSchema>;
 
-export const setRegionSchema = engineRefSchema.extend({ region: regionSchema.nullable() });
+export const setRegionSchema = z.object({
+  ...engineRefSchema.shape,
+  region: regionSchema.nullable()
+});
 type SetRegion = z.infer<typeof setRegionSchema>;
 
-export const useCameraSchema = engineRefSchema.extend({ isOn: z.boolean() });
+export const useCameraSchema = z.object({
+  ...engineRefSchema.shape,
+  isOn: z.boolean()
+});
 type UseCamera = z.infer<typeof useCameraSchema>;
 
 export const selectMicrophoneSchema = z.object({ id: z.string().nullable() });
@@ -92,10 +107,16 @@ export const liveEventSchema = z.discriminatedUnion("kind", [
   })
 ]) satisfies z.ZodType<LiveEvent>;
 
-export const engineEventSchema = engineRefSchema.extend({ event: liveEventSchema });
+export const engineEventSchema = z.object({
+  ...engineRefSchema.shape,
+  event: liveEventSchema
+});
 type EngineEvent = z.infer<typeof engineEventSchema>;
 
-export const extensionNeededSchema = engineRefSchema.extend({ isNeeded: z.boolean() });
+export const extensionNeededSchema = z.object({
+  ...engineRefSchema.shape,
+  isNeeded: z.boolean()
+});
 type ExtensionNeeded = z.infer<typeof extensionNeededSchema>;
 
 // Sent when the sign-in window finishes: who signed in, or null when Google did not say

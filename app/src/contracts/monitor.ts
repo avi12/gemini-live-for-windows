@@ -3,7 +3,10 @@ import { z } from "@gemini-live/protocol/zod";
 
 // One physical display, in physical pixels (the process is per-monitor DPI aware), under the name
 // Windows gives it
-export const monitorSchema = dockableDisplaySchema.extend({ deviceName: z.string() });
+export const monitorSchema = z.object({
+  ...dockableDisplaySchema.shape,
+  deviceName: z.string()
+});
 
 export type Monitor = z.infer<typeof monitorSchema>;
 
