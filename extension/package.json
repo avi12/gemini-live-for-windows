@@ -19,7 +19,7 @@
   "dependencies": {
     "@gemini-live/messaging": "workspace:*",
     "@gemini-live/protocol": "workspace:*",
-    "winui-svelte": "0.2.1"
+    "winui-svelte": "0.2.2"
   },
   "devDependencies": {
     "@types/chrome": "^0.3.7",
