@@ -26,7 +26,10 @@ export function shownRegionOf(isEntered: boolean) {
   }
 
   return collapse.isCollapsed
-    ? orbRegionOf(pill)
+    ? orbRegionOf({
+        pill,
+        root
+      })
     : restRegionOf({
         root,
         room: RISE_ROOM

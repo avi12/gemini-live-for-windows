@@ -30,15 +30,16 @@ export function restRegionOf({ root, room }: { root: Place; room: number }) {
 }
 
 /**
- * The folded orb, with a small margin.
+ * The folded orb, with a small margin. Places are measured in the window, while the region counts from
+ * the content's top-left (the root), which sits lower when the window is taller than the content.
  *
- * @param pill - The orb's place.
+ * @param options - The orb's place and the root's.
  * @returns The region.
  */
-export function orbRegionOf(pill: Place) {
+export function orbRegionOf({ pill, root }: { pill: Place; root: Place }) {
   return {
-    x: pill.x - CLIP_MARGIN,
-    y: pill.y - CLIP_MARGIN,
+    x: pill.x - root.x - CLIP_MARGIN,
+    y: pill.y - root.y - CLIP_MARGIN,
     width: pill.width + CLIP_MARGIN * 2,
     height: pill.height + CLIP_MARGIN * 2
   };
