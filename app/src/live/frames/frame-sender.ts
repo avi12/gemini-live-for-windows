@@ -41,19 +41,20 @@ export function createFrameSender({ source, monitor, send, now, log }: FrameSend
   async function tick() {
     const jpeg = await capture(target);
     if (!jpeg) {
-      return;
+      return false;
     }
 
     const hash = hashOf(jpeg);
     const isUnchanged = hash === lastHash;
     const isFresh = isUnchanged && now() - lastSentAt < FRAME_REFRESH_MS;
     if (isFresh) {
-      return;
+      return false;
     }
 
     lastHash = hash;
     lastSentAt = now();
     send(jpeg);
+    return !isUnchanged;
   }
 
   return {

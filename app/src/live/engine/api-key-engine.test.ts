@@ -51,7 +51,7 @@ function setup() {
 }
 
 async function started() {
-  mock.timers.enable({ apis: ["setInterval"] });
+  mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
   const fixture = setup();
   await fixture.engine.start();
   const socket = fixture.network.sockets[0];
@@ -229,7 +229,8 @@ describe("api key engine", () => {
     });
     assert.equal(engine.region, undefined);
     assert.equal(engine.monitor.index, 2);
-    mock.timers.tick(FRAME_INTERVAL_MS);
+    // The unchanged still above backed the loop off by one extra step
+    mock.timers.tick(FRAME_INTERVAL_MS * 2);
     await flush();
     assert.equal(screen.targets.at(-1)?.monitor.index, 2);
     assert.ok(socket.sent.some(message => "realtimeInput" in message && message.realtimeInput.video));

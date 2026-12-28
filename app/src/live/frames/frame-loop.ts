@@ -2,37 +2,43 @@ import { FRAME_INTERVAL_MS } from "@/live/api/constants.ts";
 
 import type { createFrameSender } from "./frame-sender.ts";
 
-// Ticks the frame sender once a second. A tick still waiting on its screen grab makes the next one
-// skip, so slow captures never pile up behind each other.
+// Each quiet tick waits this much longer, up to the cap, so a still screen is grabbed and encoded
+// less often; the first change snaps the pace back to FRAME_INTERVAL_MS.
+const QUIET_STEP_MS = FRAME_INTERVAL_MS;
+const MAX_QUIET_INTERVAL_MS = 3 * FRAME_INTERVAL_MS;
+
+// Ticks the frame sender about once a second while the screen moves and backs off to every few
+// seconds while it does not. A tick still waiting on its screen grab makes the next one skip, so slow
+// captures never pile up behind each other.
 export function createFrameLoop(frames: ReturnType<typeof createFrameSender>) {
-  let timer: ReturnType<typeof setInterval> | undefined;
-  let isInFlight = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let intervalMs = FRAME_INTERVAL_MS;
   let isStopped = false;
 
   async function tick() {
-    const isSkipped = isInFlight || isStopped;
-    if (isSkipped) {
-      return;
-    }
+    const isChanged = await frames.tick();
+    intervalMs = isChanged ? FRAME_INTERVAL_MS : Math.min(intervalMs + QUIET_STEP_MS, MAX_QUIET_INTERVAL_MS);
+  }
 
-    isInFlight = true;
+  async function run() {
     try {
-      await frames.tick();
+      await tick();
     } finally {
-      isInFlight = false;
+      if (!isStopped) {
+        timer = setTimeout(() => {
+          void run();
+        }, intervalMs);
+      }
     }
   }
 
   return {
     start() {
-      void tick();
-      timer = setInterval(() => {
-        void tick();
-      }, FRAME_INTERVAL_MS);
+      void run();
     },
     stop() {
       isStopped = true;
-      clearInterval(timer);
+      clearTimeout(timer);
     }
   };
 }
