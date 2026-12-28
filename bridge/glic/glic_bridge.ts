@@ -264,10 +264,13 @@ function startGlicBridge({ installation, part }: BridgeStart) {
   app.onMessage(GlicMessage.USE_VOICE, async ({ data }) => {
     voice.setHushed(false);
     await useVoice(voiceNameSchema.parse(data));
+    // The picker leaves Live's microphone stream dead while its buttons still look running: start it over
+    live.reopenMic();
   });
   app.onMessage(GlicMessage.CLOSE_VOICES, async () => {
     voice.setHushed(false);
     await closeVoices();
+    live.reopenMic();
   });
 }
 
