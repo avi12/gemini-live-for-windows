@@ -25,6 +25,8 @@
   const MILLISECONDS_PER_SECOND = 1000;
   // A longer gap (the window was hidden, the thread busy) moves the glow on by this much at most
   const MAX_STEP_SECONDS = 0.1;
+  // The settled glow drifts slowly, so it is drawn at about 30 frames a second, not every refresh
+  const AMBIENT_FRAME_MILLISECONDS = 30;
   const TRIANGLE_VERTICES = 3;
   const DARK_QUERY = "(prefers-color-scheme: dark)";
   const CONNECTING_STATUSES = new Set<string>([LiveStatus.CONNECTING, LiveStatus.RECONNECTING, LiveStatus.RESUMING]);
@@ -113,7 +115,22 @@
 
     let lastTime: number | undefined;
     let frameId = 0;
+    let drawnAlpha = Number.NaN;
+    let drawnInset = Number.NaN;
     function onFrame(time: number) {
+      frameId = requestAnimationFrame(onFrame);
+
+      // Only the slow ambient clock moves (nothing fading, folding, blending or following the voice):
+      // draw every other refresh, steps accumulate so the clock keeps its pace
+      const inset = leftInsetAt(time);
+      const isSteady = motion.isSettled && alpha === drawnAlpha && inset === drawnInset;
+      const isSkipped = isSteady && lastTime !== undefined && time - lastTime < AMBIENT_FRAME_MILLISECONDS;
+      if (isSkipped) {
+        return;
+      }
+
+      drawnAlpha = alpha;
+      drawnInset = inset;
       const seconds = lastTime === undefined ? 0 : Math.min((time - lastTime) / MILLISECONDS_PER_SECOND, MAX_STEP_SECONDS);
       lastTime = time;
       motion.step({
@@ -122,7 +139,6 @@
         isStill: reducedMotion.matches
       });
       draw();
-      frameId = requestAnimationFrame(onFrame);
     }
 
     frameId = requestAnimationFrame(onFrame);

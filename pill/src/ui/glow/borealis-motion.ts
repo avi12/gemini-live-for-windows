@@ -11,6 +11,8 @@ const LEVEL_KEEP_PER_FRAME = 0.85;
 const REFERENCE_FPS = 60;
 const CLOCK_RATE = 0.5;
 const HALF = 0.5;
+// Below this gap the level and height count as arrived (well under one 8-bit shade of the glow)
+const SETTLED_EPSILON = 0.002;
 const CUBIC = 3;
 
 // The app's ease in and out (cubic), for a change of look and the intro
@@ -29,6 +31,7 @@ export class BorealisMotion {
   #to: BorealisLook;
   #blendSeconds = LOOK_BLEND_SECONDS;
   #introSeconds = 0;
+  #isSettled = false;
   look: BorealisLook;
   time = 0;
   level = 0;
@@ -39,6 +42,11 @@ export class BorealisMotion {
     this.#to = look;
     this.look = look;
     this.height = look.baseHeight;
+  }
+
+  // True once only the slow ambient clock moves: no blend, no intro, the level and height at rest
+  get isSettled() {
+    return this.#isSettled;
   }
 
   // The intro's progress, 0 to 1
@@ -81,6 +89,11 @@ export class BorealisMotion {
     const easing = Math.min(Math.max(1 - LEVEL_KEEP_PER_FRAME ** (REFERENCE_FPS * seconds), 0), 1);
     this.level += (aimedLevel - this.level) * easing;
     this.height += (aimedHeight - this.height) * easing;
+    this.#isSettled =
+      !isBlending &&
+      this.#introSeconds >= INTRO_SECONDS &&
+      Math.abs(aimedLevel - this.level) < SETTLED_EPSILON &&
+      Math.abs(aimedHeight - this.height) < SETTLED_EPSILON;
 
     if (!isStill) {
       this.time += seconds * look.speed * CLOCK_RATE;
