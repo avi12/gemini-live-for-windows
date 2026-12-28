@@ -11,6 +11,10 @@ import { refreshMicrophones } from "@/pill/menus/microphones.ts";
 import { detach, setMuted, setStatus } from "@/pill/session/session-state.ts";
 
 const API_KEY_ERROR = /API key/i;
+// About 12 views a second for a moving level: the glow eases between them on its own
+const LEVEL_PUSH_MILLISECONDS = 80;
+// When a view last went out for a level
+const levelPush = { at: 0 };
 
 // A session died: keep the pill up with the reason, so the failure shows
 function fail({ context, engine, reason }: { context: PillContext; engine: LiveEngine; reason: string }) {
@@ -64,12 +68,27 @@ function onEngineEvent({ context, engine, event }: { context: PillContext; engin
       captions.showLinks(event.links);
       break;
     case LiveEventKind.LEVEL:
-      state.glow = followGlow({
-        glow: state.glow,
-        rms: event.rms,
-        isUser: event.isUser
-      });
-      context.changed();
+      {
+        const next = followGlow({
+          glow: state.glow,
+          rms: event.rms,
+          isUser: event.isUser
+        });
+        // Levels arrive about 30 times a second; a repeat of the same glow rebuilds and sends nothing
+        const isSameGlow =
+          next.mode === state.glow.mode && next.isUser === state.glow.isUser && next.level === state.glow.level;
+        // A change of level alone is sent at most every LEVEL_PUSH_MILLISECONDS: a view at every level
+        // kept the pill's thread so busy that a press (Confirm on the voice card) waited seconds
+        const isLevelOnly = !isSameGlow && next.mode === state.glow.mode && next.isUser === state.glow.isUser;
+        state.glow = next;
+        const now = performance.now();
+        const isTooSoon = isLevelOnly && next.level > 0 && now - levelPush.at < LEVEL_PUSH_MILLISECONDS;
+        const isPushed = !isSameGlow && !isTooSoon;
+        if (isPushed) {
+          levelPush.at = now;
+          context.changed();
+        }
+      }
       break;
     case LiveEventKind.ENDED:
       fail({
