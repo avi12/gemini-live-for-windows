@@ -1,5 +1,5 @@
 import { PillActionKind } from "@gemini-live/protocol/view";
-import type { PillAction } from "@gemini-live/protocol/view";
+import type { PillAction, VoiceChoices } from "@gemini-live/protocol/view";
 
 import { errorMessage } from "@/lib/error-message.ts";
 import type { PillContext } from "@/pill/context.ts";
@@ -28,6 +28,12 @@ function onPicker({ context, task, name }: { context: PillContext; task: () => P
   });
 }
 
+// Gemini puts the voice in use first and shuffles the rest: by name, each voice keeps its place, and the
+// list opens scrolled to the one in use
+function sortVoices(voices: VoiceChoices["voices"]) {
+  return voices.toSorted((first, second) => first.name.localeCompare(second.name));
+}
+
 function openVoices(context: PillContext) {
   const { state, deps } = context;
   state.voicePicker = {
@@ -51,6 +57,7 @@ function openVoices(context: PillContext) {
 
       state.voicePicker = {
         ...choices,
+        voices: sortVoices(choices.voices),
         shown: choices.current,
         playing: null,
         problem: null
