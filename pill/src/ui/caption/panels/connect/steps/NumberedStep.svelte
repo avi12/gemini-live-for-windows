@@ -17,14 +17,14 @@
 <!-- One step of a procedure: its number beside what to do, and the control that does it right under,
      lined up with the words -->
 <stack-panel class="numbered-step">
-  <stack-panel class="step-head">
+  <grid class="step-head">
     <border class="live-step-number" automationAccessibilityView="Raw" verticalAlignment="Center">
       <TextBlock class="live-step-number-text">
         {props.position}
       </TextBlock>
     </border>
-    <TextBlock class="live-step-text">{props.text}</TextBlock>
-  </stack-panel>
+    <TextBlock class="live-step-text" gridColumn={1}>{props.text}</TextBlock>
+  </grid>
   {#if props.children}
     <stack-panel class="step-control">
       {@render props.children()}
@@ -39,14 +39,18 @@
     gap: 8px;
   }
 
+  /* The words take what the number leaves, so a long step wraps */
   .step-head {
-    display: flex;
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 12px;
   }
 
   /* Under the words, not under the number: 24 px of number and 12 px between */
   .step-control {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     margin-inline-start: 36px;
   }
 
