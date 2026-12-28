@@ -7,7 +7,9 @@ import type { MicFrameSource } from "./mic-pump.ts";
 import { createSpeakerPump } from "./speaker-pump.ts";
 import type { SpeakerSink } from "./speaker-pump.ts";
 
-export const POLL_MILLISECONDS = 10;
+// 20 ms: half the wakeups of the old 10 ms, still a quarter of the speaker's 80 ms lead and half of a
+// 40 ms mic chunk
+export const POLL_MILLISECONDS = 20;
 const LEVEL_MILLISECONDS = 33;
 const SPEAKER_LEAD_MILLISECONDS = 80;
 const MAX_SPEAKER_QUEUE_SECONDS = 30;
@@ -30,12 +32,22 @@ function throttled({
   throttle: ReturnType<typeof createLevelThrottle>;
   emit: (rms: number) => void;
 }) {
+  // Silence is reported once, when it begins: repeated zeros would wake the glow 30 times a second for nothing
+  let lastEmitted = 0;
   return (rms: number) => {
     const report = throttle.offer(rms);
     const hasReport = report !== undefined;
-    if (hasReport) {
-      emit(report);
+    if (!hasReport) {
+      return;
     }
+
+    const isRepeatedSilence = report === 0 && lastEmitted === 0;
+    if (isRepeatedSilence) {
+      return;
+    }
+
+    lastEmitted = report;
+    emit(report);
   };
 }
 

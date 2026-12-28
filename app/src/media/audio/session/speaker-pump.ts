@@ -14,9 +14,37 @@ export interface SpeakerSink {
   discard(): void;
 }
 
+// Nothing to say: top the lead up with one reused zeroed quantum, no allocation, no level to report. The
+// sink copies the bytes it is given, so the same frame serves every write.
+function feedSilence({
+  sink,
+  queue,
+  silence,
+  leadSamples,
+  onLevel
+}: {
+  sink: SpeakerSink;
+  queue: ReturnType<typeof createSpeakerQueue>;
+  silence: Float32Array;
+  leadSamples: number;
+  onLevel: (rms: number) => void;
+}) {
+  let isFed = false;
+  for (let iQuantum = 0; iQuantum < MAX_QUANTA_PER_TICK && sink.queuedSamples < leadSamples; iQuantum++) {
+    queue.markUnderrun();
+    sink.write(silence);
+    isFed = true;
+  }
+
+  if (isFed) {
+    onLevel(0);
+  }
+}
+
 function feedSink({
   sink,
   queue,
+  silence,
   quantumSamples,
   channels,
   leadSamples,
@@ -24,11 +52,24 @@ function feedSink({
 }: {
   sink: SpeakerSink;
   queue: ReturnType<typeof createSpeakerQueue>;
+  silence: Float32Array;
   quantumSamples: number;
   channels: number;
   leadSamples: number;
   onLevel: (rms: number) => void;
 }) {
+  const isIdle = queue.queuedSamples === 0;
+  if (isIdle) {
+    feedSilence({
+      sink,
+      queue,
+      silence,
+      leadSamples,
+      onLevel
+    });
+    return;
+  }
+
   let rms = 0;
   let isFed = false;
   for (let iQuantum = 0; iQuantum < MAX_QUANTA_PER_TICK && sink.queuedSamples < leadSamples; iQuantum++) {
@@ -73,6 +114,8 @@ export function createSpeakerPump({
   });
   const queue = createSpeakerQueue({ maxSamples: graphRate * maxQueuedSeconds });
   const leadSamples = Math.round((graphRate * leadMilliseconds) / MILLISECONDS_PER_SECOND);
+  // Zeroed once: one interleaved quantum of silence, reused by every idle feed
+  const silence = new Float32Array(quantumSamples * channels);
 
   function write(pcm16: Uint8Array) {
     return queue.enqueue(resampler.process(bytesToFloats(pcm16)));
@@ -90,6 +133,7 @@ export function createSpeakerPump({
       feedSink({
         sink,
         queue,
+        silence,
         quantumSamples,
         channels,
         leadSamples,

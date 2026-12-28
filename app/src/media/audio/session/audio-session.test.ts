@@ -17,6 +17,7 @@ const NUMBER_34 = 34;
 const NUMBER_24 = 24;
 const NUMBER_0_POINT_3 = 0.3;
 const NUMBER_100 = 100;
+const NUMBER_10 = 10;
 const NUMBER_0_POINT_1 = 0.1;
 
 const GRAPH_RATE = 48_000;
@@ -158,7 +159,7 @@ describe("audio session", () => {
   it("throttles levels to about thirty a second", () => {
     const { fakeClock, state, session, micLevels } = setup();
     session.start();
-    for (let iTick = 0; iTick < NUMBER_100; iTick++) {
+    for (let iTick = 0; iTick < NUMBER_100 / (POLL_MILLISECONDS / NUMBER_10); iTick++) {
       state.micFrames.push(new Float32Array(QUANTUM * CHANNELS).fill(NUMBER_0_POINT_3));
       fakeClock.advance(POLL_MILLISECONDS);
     }

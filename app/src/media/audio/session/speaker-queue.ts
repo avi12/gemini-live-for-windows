@@ -72,6 +72,11 @@ export function createSpeakerQueue({ maxSamples }: { maxSamples: number }) {
     return drained.output;
   }
 
+  // A read that was answered with silence without touching the queue (the pump's idle fast path)
+  function markUnderrun() {
+    underruns += 1;
+  }
+
   function clear() {
     pieces.length = 0;
     headOffset = 0;
@@ -81,6 +86,7 @@ export function createSpeakerQueue({ maxSamples }: { maxSamples: number }) {
   return {
     enqueue,
     take,
+    markUnderrun,
     clear,
     get queuedSamples() {
       return queued;
