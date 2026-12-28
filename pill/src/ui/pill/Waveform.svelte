@@ -1,74 +1,31 @@
 <script lang="ts">
   import { voice } from "@/lib/voice-level.svelte.ts";
-  import { Motion, REDUCED_MOTION_QUERY } from "@/ui/motion/motion.ts";
-  import { linear } from "svelte/easing";
-  import { Tween } from "svelte/motion";
-  import { mediaQuery } from "winui-svelte/window";
+  import WaveBar from "@/ui/pill/WaveBar.svelte";
+  import WaveLevel from "@/ui/pill/WaveLevel.svelte";
 
+  // Drawn by the compositor, in CSS alone: each bar has its height once (WaveBar), and the loudness
+  // reaches CSS as one of a few steps that scale the whole row (WaveLevel). Nothing ticks in JavaScript,
+  // and a step restyles one element, never the bars.
   const BAR_COUNT = 12;
-  const REST_HEIGHT = 4;
-  const PEAK_HEIGHT = 40;
-  const IDLE_ACTIVITY = 0.1;
-  const TICK_MILLISECONDS = 60;
-  const PHASE_STEP = 0.45;
-  const PHASE_SPREAD = 0.8;
-  const SHIMMER_FLOOR = 0.55;
-  const TAPER = 0.55;
-  const HALF_BAR = 0.5;
+  const LEVEL_STEPS = 4;
 
-  const reducedMotion = mediaQuery(REDUCED_MOTION_QUERY);
-
-  const envelope = Array.from({ length: BAR_COUNT }, (_, iBar) => {
-    const centered = (iBar + HALF_BAR) / BAR_COUNT * 2 - 1;
-    return 1 - TAPER * centered * centered;
-  });
-
-  const smoothLevel = new Tween(0);
-  let phase = $state(0);
-
-  const activity = $derived(IDLE_ACTIVITY + (1 - IDLE_ACTIVITY) * smoothLevel.current);
-
-  const heights = $derived(
-    envelope.map((weight, iBar) => {
-      const shimmer = SHIMMER_FLOOR + (1 - SHIMMER_FLOOR) * Math.abs(Math.sin(phase + iBar * PHASE_SPREAD));
-      return REST_HEIGHT + (PEAK_HEIGHT - REST_HEIGHT) * weight * activity * shimmer;
-    })
-  );
-
-  $effect(() => {
-    void smoothLevel.set(voice.loudness, {
-      duration: Motion.FOLLOW_MILLISECONDS,
-      easing: linear
-    });
-  });
-
-  $effect(() => {
-    if (reducedMotion.matches) {
-      return;
-    }
-
-    const timer = setInterval(() => {
-      phase += PHASE_STEP;
-    }, TICK_MILLISECONDS);
-    return () => clearInterval(timer);
-  });
+  const bars = Array.from({ length: BAR_COUNT }, (_, iBar) => iBar);
+  const levelStep = $derived(Math.round(Math.min(1, voice.loudness) * LEVEL_STEPS));
 </script>
 
-<stack-panel class="wave">
-  {#each heights as height, iBar (iBar)}
-    <!-- The height goes straight to the property: an inline style is built through XAML's parser for
-         each new value, and these change every tick -->
-    <border class="live-wave-bar" {height}></border>
-  {/each}
-</stack-panel>
+<WaveLevel {levelStep}>
+  <stack-panel class="bar-row">
+    {#each bars as index (index)}
+      <WaveBar {index} />
+    {/each}
+  </stack-panel>
+</WaveLevel>
 
 <style>
-  .wave {
+  .bar-row {
     display: flex;
     flex-direction: row;
     gap: 4px;
     align-items: center;
-    align-self: center;
-    justify-self: center;
   }
 </style>
