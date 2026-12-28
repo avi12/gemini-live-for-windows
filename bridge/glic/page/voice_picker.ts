@@ -23,6 +23,23 @@ enum Selector {
 
 const PICKER_MENU_ITEM = "Select voice";
 
+// The picker's steps run one at a time: a Confirm pressed while a preview was still moving the carousel
+// would otherwise move it at the same moment
+let pickerQueue: Promise<unknown> = Promise.resolve();
+// Ends the wait for the sample now playing, when a later step supersedes it
+let stopSampleWait: (() => void) | undefined;
+
+function inTurn<T>(task: () => Promise<T>) {
+  const run = pickerQueue.then(task);
+  pickerQueue = run.catch(() => undefined);
+  return run;
+}
+
+function supersedeSample() {
+  stopSampleWait?.();
+  stopSampleWait = undefined;
+}
+
 export function isVoicePickerOpen() {
   return document.querySelector(Selector.PICKER) !== null;
 }
@@ -156,19 +173,21 @@ async function restingIndex() {
 }
 
 /** Every voice on offer, and the one in use. */
-export async function listVoices(report: (text: string) => void) {
-  await open();
-  const openedAt = currentIndex();
-  const restedAt = await restingIndex();
-  report(`voices: the picker opened at ${openedAt}, rested at ${restedAt}`);
-  const voices = names().map(name => ({
-    name: name.textContent?.trim() ?? "",
-    description: name.parentElement?.querySelector(Selector.DESCRIPTION)?.textContent?.trim() ?? ""
-  }));
-  return {
-    voices,
-    current: voices[restedAt]?.name ?? null
-  };
+export function listVoices(report: (text: string) => void) {
+  return inTurn(async () => {
+    await open();
+    const openedAt = currentIndex();
+    const restedAt = await restingIndex();
+    report(`voices: the picker opened at ${openedAt}, rested at ${restedAt}`);
+    const voices = names().map(name => ({
+      name: name.textContent?.trim() ?? "",
+      description: name.parentElement?.querySelector(Selector.DESCRIPTION)?.textContent?.trim() ?? ""
+    }));
+    return {
+      voices,
+      current: voices[restedAt]?.name ?? null
+    };
+  });
 }
 
 /**
@@ -186,26 +205,32 @@ export async function previewVoice({
   // Told just before the step that plays the voice's own sample
   onLastStep: () => void;
 }) {
-  const target = await indexOf(voice);
-  const isShown = currentIndex() === target;
-  if (isShown) {
-    const isLast = target === names().length - 1;
-    await step(isLast ? Selector.PREVIOUS : Selector.NEXT);
-  }
-
-  let playedOut: Promise<void> | undefined;
-  await moveTo({
-    voice,
-    beforeLastStep() {
-      playedOut = nextPlayedOut();
-      onLastStep();
-    }
+  supersedeSample();
+  const superseded = new Promise<void>(resolve => {
+    stopSampleWait = resolve;
   });
-  await playedOut;
+  let playedOut: Promise<void> | undefined;
+  await inTurn(async () => {
+    const target = await indexOf(voice);
+    const isShown = currentIndex() === target;
+    if (isShown) {
+      const isLast = target === names().length - 1;
+      await step(isLast ? Selector.PREVIOUS : Selector.NEXT);
+    }
+
+    await moveTo({
+      voice,
+      beforeLastStep() {
+        playedOut = nextPlayedOut();
+        onLastStep();
+      }
+    });
+  });
+  // Outside the turn: Confirm waits for the carousel, never for the sample to fall silent
+  await Promise.race([playedOut ?? Promise.resolve(), superseded]);
 }
 
-/** Leaves the picker without changing the voice; a sample still playing stops. */
-export async function closeVoices() {
+async function leavePicker() {
   if (!isVoicePickerOpen()) {
     return;
   }
@@ -214,11 +239,20 @@ export async function closeVoices() {
   await until({ isReached: () => !isVoicePickerOpen() });
 }
 
-export async function useVoice(voice: string) {
-  await moveTo({ voice });
-  click(Selector.CONFIRM);
+/** Leaves the picker without changing the voice; a sample still playing stops. */
+export function closeVoices() {
+  supersedeSample();
+  return inTurn(leavePicker);
+}
 
-  if (!(await until({ isReached: () => !isVoicePickerOpen() }))) {
-    await closeVoices();
-  }
+export function useVoice(voice: string) {
+  supersedeSample();
+  return inTurn(async () => {
+    await moveTo({ voice });
+    click(Selector.CONFIRM);
+
+    if (!(await until({ isReached: () => !isVoicePickerOpen() }))) {
+      await leavePicker();
+    }
+  });
 }
