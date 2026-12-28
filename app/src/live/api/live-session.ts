@@ -236,7 +236,7 @@ function wireSocket({
 // Resolves once the server answers setup with setupComplete, which it does before anything else
 function openSocket(context: SessionContext) {
   return new Promise<void>((resolve, reject) => {
-    const url = `${LIVE_ENDPOINT}?key=${encodeURIComponent(context.config.apiKey())}`;
+    const url = `${LIVE_ENDPOINT}?${new URLSearchParams({ key: context.config.apiKey() })}`;
     let socket: LiveSocket;
     try {
       socket = context.connect(url);
