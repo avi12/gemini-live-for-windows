@@ -1,11 +1,12 @@
-// Tells when the page's sounds have played out, from Web Audio itself: every scheduled source (a
-// buffer of speech, a tone) is counted from its start to its "ended", so a voice sample is over the
-// moment the last source it started has finished, however long it runs and however it pauses.
+// Tells when the page's sounds have played out. Web Audio: every scheduled source (a buffer of speech,
+// a tone) is counted from its start to its "ended". Audio elements (the picker's voice samples): the
+// last one set playing is followed to its "ended", since the page's blips before it never end.
 import type { Installation } from "@/shared/installation";
 
 /** Waits on the page's playback: told when a source starts, when none is left playing, and when let go. */
 interface PlaybackWaiter {
   onStart(): void;
+  onMedia(element: HTMLMediaElement): void;
   onQuiet(): void;
   onRelease(): void;
 }
@@ -13,6 +14,11 @@ interface PlaybackWaiter {
 /** AudioScheduledSourceNode's start as a plain function property, so it can be kept and called. */
 interface PatchableSource {
   start: (this: AudioScheduledSourceNode, when?: number, offset?: number, duration?: number) => void;
+}
+
+/** HTMLMediaElement's play as a plain function property, so it can be kept and called. */
+interface PatchableMedia {
+  play: (this: HTMLMediaElement) => Promise<void>;
 }
 
 /** Counts the page's playing sources, so a caller can wait for what is about to play to play out. */
@@ -47,6 +53,21 @@ export function watchPlayback({ installation }: { installation: Installation }) 
     }
   });
 
+  const mediaPrototype: PatchableMedia = HTMLMediaElement.prototype;
+  const { play } = mediaPrototype;
+
+  installation.replace({
+    target: mediaPrototype,
+    key: "play",
+    value(this: HTMLMediaElement) {
+      for (const waiter of waiters) {
+        waiter.onMedia(this);
+      }
+
+      return play.call(this);
+    }
+  });
+
   /**
    * Settles once a sound that starts from now on, and everything playing with it, has finished.
    * Take it before setting the sound off, so a start that comes at once is not missed.
@@ -54,9 +75,24 @@ export function watchPlayback({ installation }: { installation: Installation }) 
   function nextPlayedOut() {
     return new Promise<void>(resolve => {
       let hasStarted = false;
+      let latest: HTMLMediaElement | undefined;
       const waiter: PlaybackWaiter = {
         onStart() {
           hasStarted = true;
+        },
+        onMedia(element) {
+          latest = element;
+          element.addEventListener(
+            "ended",
+            () => {
+              const isLatest = latest === element;
+              if (isLatest) {
+                waiters.delete(waiter);
+                resolve();
+              }
+            },
+            { once: true }
+          );
         },
         onQuiet() {
           if (!hasStarted) {
