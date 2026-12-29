@@ -1,4 +1,4 @@
 [install]
-# One day, the age pnpm required of a release
+# One day, the minimum age of a release before bun installs it
 minimumReleaseAge = 86400
 minimumReleaseAgeExcludes = ["winui-svelte"]
