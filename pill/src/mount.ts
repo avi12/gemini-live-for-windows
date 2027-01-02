@@ -1,10 +1,18 @@
 import type { MessagePort } from "node:worker_threads";
 
 import type { PillAction, WindowProtocol } from "@gemini-live/protocol/view";
-import type { HostChannel } from "winui-svelte/state";
+import { mountControl } from "winui-svelte";
+import { createHostChannel, createMessagePortTransport, type HostChannel } from "winui-svelte/state";
+import { installAnimations } from "winui-svelte/web-apis/animations";
+import { installPage } from "winui-svelte/web-apis/page";
+import { exitWhenHostEnds, runWindow } from "winui-svelte/window";
 
+import App from "@/App.svelte";
 import type { PreviewSource } from "@/lib/capture/capture-schema.ts";
+import { createWindowsPreviewSource } from "@/lib/capture/windows-preview-source.ts";
+import { installPreviewSource } from "@/lib/display/display-previews.svelte.ts";
 import { pillWindow } from "@/lib/pill-window.ts";
+import { connectView } from "@/lib/view.svelte.ts";
 
 // What the host gets once the pill is up: the typed link to answer its own messages on, and the
 // pill's window
@@ -16,6 +24,10 @@ export interface MountedPill {
 // Mounts the pill on the UI thread, over the port that carries the host's state protocol: the
 // sidecar's window.ts and the app's UI worker both call it from inside `runOnUiThread`. `onStart`
 // runs once the window thread's message pump has started.
+//
+// Nothing here is imported on demand. The bundler leaves out what a plain import does not use, but keeps
+// all of a module imported on demand, and all of `winui-svelte` is every control there is: 40 MB of code,
+// which takes 120 MB of memory.
 export async function mountPill({
   port,
   previewSource,
@@ -25,15 +37,6 @@ export async function mountPill({
   previewSource?: PreviewSource;
   onStart?: (pill: MountedPill) => void;
 }) {
-  const { mountControl } = await import("winui-svelte");
-  const { createHostChannel, createMessagePortTransport } = await import("winui-svelte/state");
-  const { installAnimations } = await import("winui-svelte/web-apis/animations");
-  const { installPage } = await import("winui-svelte/web-apis/page");
-  const { exitWhenHostEnds, runWindow } = await import("winui-svelte/window");
-  const { default: appComponent } = await import("@/App.svelte");
-  const { connectView } = await import("@/lib/view.svelte.ts");
-  const { installPreviewSource } = await import("@/lib/display/display-previews.svelte.ts");
-  const { createWindowsPreviewSource } = await import("@/lib/capture/windows-preview-source.ts");
   const channel = createHostChannel<PillAction, WindowProtocol>({ transport: createMessagePortTransport({ port }) });
 
   await connectView({ channel });
@@ -43,7 +46,7 @@ export async function mountPill({
       installPreviewSource(previewSource ?? createWindowsPreviewSource());
       exitWhenHostEnds({ link: channel });
       mountControl({
-        component: appComponent,
+        component: App,
         props: {}
       });
       onStart?.({
