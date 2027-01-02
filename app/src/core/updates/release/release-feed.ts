@@ -23,9 +23,8 @@ function isTrustedAddress(url: string) {
   const address = URL.parse(url);
   return address?.protocol === "https:" || address?.hostname === "localhost";
 }
-
-// The release the manifest names, or undefined when there is none or it can't be trusted. Like a
-// browser extension's update URL, the app polls a small file, and nothing is offered until that
+// The release the manifest names, or undefined when there is none or it can't be trusted. The app polls
+// a small file, and nothing is offered until that file names a release.
 // file names a release.
 export async function latestRelease({
   fetchFeed = fetch,

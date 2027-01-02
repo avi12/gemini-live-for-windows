@@ -84,6 +84,69 @@ describe("createUpdateChecker", () => {
     assert.equal(checker.ready, undefined);
   });
 
+  it("shares one download between checks at the same time, and looks anew after", async () => {
+    let downloads = 0;
+    const { checker } = checkerWith({
+      async download() {
+        downloads += 1;
+        return "C:\\temp\\a.msix";
+      }
+    });
+    const answers = await Promise.all([checker.check({ isManual: false }), checker.check({ isManual: true })]);
+    assert.deepEqual(answers, [UpdateCheck.READY, UpdateCheck.READY]);
+    assert.equal(downloads, 1);
+    await checker.check({ isManual: false });
+    assert.equal(downloads, 2);
+  });
+
+  it("no longer offers a release that was withdrawn", async () => {
+    const feed: { latest: AppRelease | undefined } = { latest: NEWER };
+    const { checker } = checkerWith({ findLatest: async () => feed.latest });
+    await checker.check({ isManual: false });
+    const seen: (AppRelease | null)[] = [];
+    checker.events.onMessage(UpdateMessage.READY_CHANGED, message => {
+      seen.push(message.data);
+    });
+    feed.latest = undefined;
+    assert.equal(await checker.check({ isManual: false }), UpdateCheck.UP_TO_DATE);
+    assert.equal(checker.ready, undefined);
+    assert.equal(checker.install(), false);
+    assert.deepEqual(seen, [null]);
+  });
+
+  it("drops an update whose own file could not be fetched again, and keeps it when a later one fails", async () => {
+    const later: AppRelease = {
+      ...NEWER,
+      version: "0.3.0.0"
+    };
+    const failures = [
+      async () => undefined,
+      async () => {
+        throw new Error("offline");
+      }
+    ];
+    for (const failing of failures) {
+      for (const latest of [NEWER, later]) {
+        const feed: {
+          latest: AppRelease;
+          download: () => Promise<string | undefined>;
+        } = {
+          latest: NEWER,
+          download: async () => "C:\\temp\\a.msix"
+        };
+        const { checker } = checkerWith({
+          findLatest: async () => feed.latest,
+          download: () => feed.download()
+        });
+        await checker.check({ isManual: false });
+        feed.latest = latest;
+        feed.download = failing;
+        assert.equal(await checker.check({ isManual: false }), UpdateCheck.FAILED);
+        assert.equal(checker.ready, latest === later ? NEWER : undefined);
+      }
+    }
+  });
+
   it("fails and logs when the feed throws", async () => {
     const { checker, logs } = checkerWith({
       async findLatest() {
@@ -114,6 +177,7 @@ describe("createUpdateChecker", () => {
     });
     const stop = checker.watch();
     assert.equal(delay, UPDATE_INTERVAL_MS);
+    await new Promise(resolve => setImmediate(resolve));
     tick();
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(looks, 2);

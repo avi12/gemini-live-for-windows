@@ -97,6 +97,25 @@ describe("downloadRelease", () => {
     assert.equal(count(), 1);
   });
 
+  it("stops at the next piece once it may not go on, and leaves the older package as it was", async () => {
+    const filePath = path.join(folder, "GeminiLive-0.2.0.0.msix");
+    await fileSystem.writeFile(filePath, "the package published before");
+    const { fetchPackage } = serving(PACKAGE);
+    await assert.rejects(
+      downloadRelease({
+        release: releaseFor(PACKAGE),
+        folder,
+        fetchPackage,
+        throwIfStopped() {
+          throw new Error("turned off");
+        }
+      }),
+      /turned off/u
+    );
+    assert.deepEqual(await fileSystem.readdir(folder), [path.basename(filePath)]);
+    assert.equal(await fileSystem.readFile(filePath, "utf8"), "the package published before");
+  });
+
   it("rejects when the server refuses", async () => {
     async function fetchPackage() {
       return new Response("no", { status: HTTP_ERROR });

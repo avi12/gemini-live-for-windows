@@ -1,12 +1,11 @@
-import { createWriteStream } from "node:fs";
 import fileSystem from "node:fs/promises";
 import operatingSystem from "node:os";
 import path from "node:path";
-import { pipeline } from "node:stream/promises";
 
 import { log } from "@/core/log/log.ts";
 import { openFile } from "@/core/shell/open-external.ts";
 import type { AppRelease } from "@/core/updates/app-release.ts";
+import { noop } from "@/lib/noop.ts";
 import { sha256OfFile } from "@/lib/sha256.ts";
 
 import { USER_AGENT } from "./release-feed.ts";
@@ -28,12 +27,21 @@ async function matches({ filePath, release }: { filePath: string; release: AppRe
 async function fetchPackage({
   release,
   filePath,
-  fetchPackage: request
+  fetchPackage: request,
+  throwIfStopped
 }: {
   release: AppRelease;
   filePath: string;
   fetchPackage: Fetch;
+  throwIfStopped: () => void;
 }) {
+  async function* untilStopped(pieces: AsyncIterable<Uint8Array>) {
+    for await (const piece of pieces) {
+      throwIfStopped();
+      yield piece;
+    }
+  }
+
   const response = await request(release.msixUrl, {
     headers: {
       "User-Agent": USER_AGENT
@@ -47,19 +55,27 @@ async function fetchPackage({
     throw new Error("download had no body");
   }
 
-  await pipeline(response.body, createWriteStream(filePath));
+  // Settles only once the file is closed, also when it breaks off: a stream's pipeline may still be opening
+  // the file then, which comes back after whoever asked has deleted it
+  await fileSystem.writeFile(filePath, untilStopped(response.body));
 }
 
 // Downloads the release into the folder, checked against its hash: the file's path, or undefined
-// when it fails the hash. A copy that already matches is reused.
+// when it fails the hash. A copy that already matches is reused. `throwIfStopped` is asked at every
+// piece that comes, and what it throws ends the download.
+//
+// The file is only ever whole: the release offered before may have the same path (a version published
+// again), and App Installer may be told to open it while this one is still coming in.
 export async function downloadRelease({
   release,
   folder = defaultDownloadFolder(),
-  fetchPackage: request = fetch
+  fetchPackage: request = fetch,
+  throwIfStopped = noop
 }: {
   release: AppRelease;
   folder?: string;
   fetchPackage?: Fetch;
+  throwIfStopped?: () => void;
 }) {
   await fileSystem.mkdir(folder, { recursive: true });
   const filePath = path.join(folder, `GeminiLive-${release.version}.msix`);
@@ -72,24 +88,28 @@ export async function downloadRelease({
     return filePath;
   }
 
-  await fetchPackage({
-    release,
-    filePath,
-    fetchPackage: request
-  });
-
-  if (
-    await matches({
-      filePath,
+  const comingPath = `${filePath}.part`;
+  try {
+    await fetchPackage({
+      release,
+      filePath: comingPath,
+      fetchPackage: request,
+      throwIfStopped
+    });
+    const isWhole = await matches({
+      filePath: comingPath,
       release
-    })
-  ) {
-    return filePath;
-  }
+    });
+    if (!isWhole) {
+      log.write("update: the download didn't match its hash");
+      return undefined;
+    }
 
-  await fileSystem.rm(filePath, { force: true });
-  log.write("update: the download didn't match its hash");
-  return undefined;
+    await fileSystem.rename(comingPath, filePath);
+    return filePath;
+  } finally {
+    await fileSystem.rm(comingPath, { force: true });
+  }
 }
 
 // Opens the package in App Installer, where the user chooses Update. Windows checks the package's
