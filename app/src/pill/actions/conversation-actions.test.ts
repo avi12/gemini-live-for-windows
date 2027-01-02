@@ -96,6 +96,27 @@ describe("the camera", () => {
     });
   });
 
+  it("says nothing about the camera of a conversation that was replaced while it opened", async () => {
+    const pill = await started();
+    const { cameraControl } = pill.engine;
+    const camera = Promise.withResolvers<void>();
+    cameraControl.isOpenable = false;
+    cameraControl.answered = camera.promise;
+    await pill.controller.apply({
+      kind: PillActionKind.SET_CAMERA,
+      isOn: true
+    });
+    await pill.controller.apply({
+      kind: PillActionKind.SET_ENGINE,
+      engine: EngineKind.ANONYMOUS
+    });
+    await settle();
+    camera.resolve();
+    await settle();
+    assert.equal(pill.engines.length, 2);
+    assert.equal(pill.controller.view()?.cameraProblem, null);
+  });
+
   it("leaves the camera alone on the API key engine, and logs why", async () => {
     const pill = await started({ engineKind: EngineKind.API_KEY });
     await pill.controller.apply({

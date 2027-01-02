@@ -3,10 +3,12 @@ import type { PillAction } from "@gemini-live/protocol/view";
 
 import { EngineKind } from "@/contracts/live-engine.ts";
 import type { PillContext } from "@/pill/context.ts";
-import { runInBackground } from "@/pill/context.ts";
+import { isCurrent, runInBackground } from "@/pill/context.ts";
 import { shareDisplay } from "@/pill/menus/displays.ts";
-import { endConversation, switchEngine } from "@/pill/session/conversation.ts";
+import { askAnew } from "@/pill/menus/newest-ask.ts";
+import { endConversation } from "@/pill/session/conversation.ts";
 import { setMuted } from "@/pill/session/session-state.ts";
+import { isMicShut } from "@/pill/session/state/mic.ts";
 
 const NEEDS_GOOGLE_ENGINE = "Camera sharing needs the Gemini subscription engine";
 const NO_SESSION_FOR_CAMERA = "Camera sharing needs a running session";
@@ -28,8 +30,21 @@ async function setCamera({ context, isOn }: { context: PillContext; isOn: boolea
   }
 
   // A camera that would not open leaves the screen shared, and says why in the card
+  const ask = askAnew(conversation);
   const isSwitched = await conversation.useCamera(isOn);
-  state.cameraProblem = isSwitched ? null : await problemOfCamera(context);
+  const problem = isSwitched ? null : await problemOfCamera(context);
+  // Switched again since, or another conversation took its place, whose camera was never asked for
+  const isPassedOver =
+    ask.aborted ||
+    !isCurrent({
+      context,
+      engine: conversation
+    });
+  if (isPassedOver) {
+    return;
+  }
+
+  state.cameraProblem = problem;
   context.changed();
 }
 
@@ -55,14 +70,14 @@ function closeCameraProblem(context: PillContext) {
   context.changed();
 }
 
-// What the running conversation does: mute, end, the shared display, the camera and the engine
+// What the running conversation does: mute, end, the shared display and the camera
 export async function applyConversationAction({ context, action }: { context: PillContext; action: PillAction }) {
   switch (action.kind) {
     case PillActionKind.MUTE:
       // The tracked state, not the engine's, so it works across a reconnect
       setMuted({
         context,
-        isMuted: !context.state.isMuted
+        isMuted: !isMicShut(context.state.mic)
       });
       return true;
     case PillActionKind.END:
@@ -93,16 +108,6 @@ export async function applyConversationAction({ context, action }: { context: Pi
       return true;
     case PillActionKind.CLOSE_CAMERA_PROBLEM:
       closeCameraProblem(context);
-      return true;
-    case PillActionKind.SET_ENGINE:
-      runInBackground({
-        context,
-        task: switchEngine({
-          context,
-          kind: action.engine
-        }),
-        name: "switching the engine"
-      });
       return true;
     default:
       return false;

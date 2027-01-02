@@ -6,7 +6,7 @@ import { ConnectionMethod, PillActionKind } from "@gemini-live/protocol/view";
 import { EngineKind, LiveEventKind, LiveStatus } from "@/contracts/live-engine.ts";
 import { KeyTrigger } from "@/core/instance/key-trigger.ts";
 import { expectedView, started } from "@/pill/testing/expected-view.ts";
-import { DESK, HEADSET } from "@/pill/testing/fake-deps.ts";
+import { DESK, HEADSET, LOUDSPEAKER } from "@/pill/testing/fake-deps.ts";
 import { createFakePill, settle } from "@/pill/testing/fake-pill.ts";
 
 describe("the engine's events", () => {
@@ -93,6 +93,7 @@ describe("the engine's events", () => {
         isShown: true,
         isMuted: false,
         microphones: [HEADSET, DESK],
+        speakers: [LOUDSPEAKER],
         lines: [
           {
             id: "line-0",
@@ -137,7 +138,9 @@ describe("a start that fails", () => {
         status: LiveStatus.STOPPED,
         statusDetail: "Gemini is unreachable",
         isShown: true,
+        isMuted: true,
         microphones: [HEADSET, DESK],
+        speakers: [LOUDSPEAKER],
         lines: [
           {
             id: "line-0",
@@ -166,9 +169,13 @@ describe("a start that fails", () => {
         // A key is saved, though Gemini refused it
         activeMethod: ConnectionMethod.API_KEY,
         isShown: true,
+        isMuted: true,
+        isMicLocked: true,
+        isConnectionOpen: true,
         isKeyPromptShown: true,
         isFocusable: true,
         microphones: [HEADSET, DESK],
+        speakers: [LOUDSPEAKER],
         lines: [
           {
             id: "line-0",

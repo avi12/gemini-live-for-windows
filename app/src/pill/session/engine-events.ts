@@ -1,14 +1,20 @@
 import { BREATHING_GLOW } from "@gemini-live/protocol/view";
 
-import { LiveEventKind, LiveStatus } from "@/contracts/live-engine.ts";
+import { failureOf, failureWords } from "@/anonymous/failure-words.ts";
+import { AnonymousFailure } from "@/anonymous/session/constants.ts";
+import { EngineKind, LiveEventKind, LiveStatus } from "@/contracts/live-engine.ts";
 import type { LiveEngine, LiveEvent } from "@/contracts/live-engine.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import type { PillContext } from "@/pill/context.ts";
-import { isCurrent, runInBackground } from "@/pill/context.ts";
+import { isCurrent } from "@/pill/context.ts";
+import { dispatch } from "@/pill/flow/dispatch.ts";
+import { FlowEventKind } from "@/pill/flow/flow.ts";
 import { followGlow } from "@/pill/glow/glow-state.ts";
-import { askForKey, onExtensionNeeded } from "@/pill/menus/connect/setup-panels.ts";
-import { refreshMicrophones } from "@/pill/menus/microphones.ts";
-import { detach, setMuted, setStatus } from "@/pill/session/session-state.ts";
+import { refreshAudioDevices } from "@/pill/menus/audio-devices.ts";
+import { askToSignIn } from "@/pill/menus/connect/setup-panels.ts";
+import { moveSession, stopSession } from "@/pill/session/session-state.ts";
+import type { SessionEvent } from "@/pill/session/state/session.ts";
+import { isListening, SessionEventKind } from "@/pill/session/state/session.ts";
 
 const API_KEY_ERROR = /API key/i;
 // About 12 views a second for a moving level: the glow eases between them on its own
@@ -16,28 +22,49 @@ const LEVEL_PUSH_MILLISECONDS = 80;
 // When a view last went out for a level
 const levelPush = { at: 0 };
 
-// A session died: keep the pill up with the reason, so the failure shows
-function fail({ context, engine, reason }: { context: PillContext; engine: LiveEngine; reason: string }) {
-  const isReplaced = !isCurrent({
-    context,
-    engine
-  });
-  if (isReplaced) {
-    return;
-  }
+// The conversation died: keep the pill up with the reason, so the failure shows
+function fail({ context, engine, reason: rawReason }: { context: PillContext; engine: LiveEngine; reason: string }) {
+  // The log keeps the raw reason; the pill says it in words
+  context.deps.log(`ended: ${rawReason}`);
+  const failure = failureOf(rawReason);
+  const reason =
+    failureWords({
+      reason: rawReason,
+      kind: engine.kind
+    }) ?? rawReason;
+  const isSignInEnded = failure === AnonymousFailure.SIGN_IN_REQUIRED && engine.kind === EngineKind.GOOGLE;
+  context.inOneTurn(() => {
+    stopSession({
+      context,
+      ranOn: engine.kind,
+      status: isSignInEnded ? LiveStatus.NEEDS_SIGN_IN : LiveStatus.STOPPED,
+      detail: reason
+    });
 
-  context.deps.log(`ended: ${reason}`);
-  detach(context);
-  setStatus({
-    context,
-    status: LiveStatus.STOPPED,
-    detail: reason
+    if (isSignInEnded) {
+      askToSignIn(context);
+    }
+
+    context.captions.addNote(reason);
   });
-  context.captions.addNote(reason);
-  runInBackground({
-    context,
-    task: engine.dispose(),
-    name: "disposing the ended engine"
+}
+
+// The engine says how it goes. Once it listens, nothing is missing any more.
+function say({ context, event }: { context: PillContext; event: SessionEvent }) {
+  context.inOneTurn(() => {
+    moveSession({
+      context,
+      event
+    });
+
+    if (isListening(context.state.session)) {
+      dispatch({
+        context,
+        event: {
+          kind: FlowEventKind.LISTENING
+        }
+      });
+    }
   });
 }
 
@@ -53,16 +80,16 @@ function onEngineEvent({ context, engine, event }: { context: PillContext; engin
 
   switch (event.kind) {
     case LiveEventKind.STATUS:
-      setStatus({
+      say({
         context,
-        status: event.status
+        event: {
+          kind: SessionEventKind.SAID,
+          status: event.status
+        }
       });
       break;
     case LiveEventKind.TRANSCRIPT:
-      captions.show({
-        text: event.text,
-        isUser: event.isUser
-      });
+      captions.show(event);
       break;
     case LiveEventKind.LINKS:
       captions.showLinks(event.links);
@@ -109,73 +136,73 @@ export function followEngine({ context, engine }: { context: PillContext; engine
       event
     })
   );
-
-  engine.onExtensionNeeded(isNeeded => {
-    const isReplaced = !isCurrent({
-      context,
-      engine
-    });
-    if (isReplaced) {
-      return;
-    }
-
-    onExtensionNeeded({
-      context,
-      isNeeded
-    });
-  });
 }
 
-// Starts the engine and, once it listens, applies the mute again; a start that fails shows why, and a
-// missing or refused API key brings up the key prompt
-export async function connect({ context, engine }: { context: PillContext; engine: LiveEngine }) {
-  const { state, deps } = context;
-  function isReplaced() {
-    return !isCurrent({
-      context,
-      engine
-    });
-  }
-
+// Why the engine would not start; undefined once it has
+async function problemWithStart(engine: LiveEngine) {
   try {
     await engine.start();
+    return undefined;
   } catch (error) {
-    if (isReplaced()) {
-      return;
-    }
+    return errorMessage(error);
+  }
+}
 
-    const message = errorMessage(error);
-    deps.log(`start failed: ${message}`);
+// Shows why the start failed; a missing or refused API key brings up the key prompt
+function failToStart({ context, engine, problem }: { context: PillContext; engine: LiveEngine; problem: string }) {
+  context.deps.log(`start failed: ${problem}`);
+  context.inOneTurn(() => {
     fail({
       context,
       engine,
-      reason: message
+      reason: problem
     });
 
-    if (API_KEY_ERROR.test(message)) {
-      askForKey(context);
+    if (API_KEY_ERROR.test(problem)) {
+      dispatch({
+        context,
+        event: {
+          kind: FlowEventKind.KEY_MISSING
+        }
+      });
+    }
+  });
+}
+
+// Starts the engine, for as long as it is the conversation
+export async function connect({ context, engine }: { context: PillContext; engine: LiveEngine }) {
+  const problem = await problemWithStart(engine);
+  // Ended, or replaced, while connecting
+  const isReplaced = !isCurrent({
+    context,
+    engine
+  });
+  if (isReplaced) {
+    return;
+  }
+
+  if (problem !== undefined) {
+    failToStart({
+      context,
+      engine,
+      problem
+    });
+    return;
+  }
+
+  context.inOneTurn(() => {
+    say({
+      context,
+      event: {
+        kind: SessionEventKind.CONNECTED
+      }
+    });
+
+    if (!engine.reportsLevels) {
+      context.state.glow = BREATHING_GLOW;
+      context.changed();
     }
 
-    return;
-  }
-
-  // Ended while connecting
-  if (isReplaced()) {
-    return;
-  }
-
-  setStatus({
-    context,
-    status: LiveStatus.LISTENING
+    refreshAudioDevices(context);
   });
-
-  if (!engine.reportsLevels) {
-    state.glow = BREATHING_GLOW;
-  }
-
-  setMuted({
-    context,
-    isMuted: state.isMuted
-  });
-  refreshMicrophones(context);
 }
