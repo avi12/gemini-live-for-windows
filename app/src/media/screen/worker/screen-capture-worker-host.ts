@@ -1,5 +1,6 @@
 import { isArrayBuffer } from "@/lib/buffer-guards.ts";
 import { errorMessage } from "@/lib/error-message.ts";
+import { createQueue } from "@/lib/state/queue.ts";
 import type { OcrLine, ReadLinesRequest } from "@/media/ocr/ocr-geometry.ts";
 import type { ScreenCapture } from "@/media/screen/screen-capture.ts";
 
@@ -34,7 +35,9 @@ export function serveScreenCapture({
   readLines: (request: ReadLinesRequest) => Promise<OcrLine[]>;
   exit: () => void;
 }) {
-  let settled: Promise<unknown> = Promise.resolve();
+  // Every answer on its way. They are worked out side by side, so a slow text read holds up no grab; the
+  // end waits for its turn behind them
+  const answers = createQueue();
 
   async function grab({ id, monitor, region, detail }: GrabCommand) {
     const frame = await screenCapture.grab({
@@ -83,11 +86,11 @@ export function serveScreenCapture({
     const isDispose = command.kind === CaptureCommandKind.DISPOSE;
     if (!isDispose) {
       const next = answer(command);
-      settled = settled.then(() => next);
+      void answers.run(() => next);
       return;
     }
 
-    void settled.then(() => {
+    void answers.run(() => {
       screenCapture.dispose();
       exit();
     });

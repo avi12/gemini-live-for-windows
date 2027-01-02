@@ -8,9 +8,10 @@ import type { OcrLine } from "@/media/ocr/ocr-geometry.ts";
 import { ScreenDetail } from "@/media/screen/capture-geometry.ts";
 import type { GrabRequest, ScreenCapture } from "@/media/screen/screen-capture.ts";
 
+import { CaptureCommandKind, CaptureReplyKind } from "./screen-capture-protocol.ts";
 import type { CaptureCommand } from "./screen-capture-protocol.ts";
 import { serveScreenCapture } from "./screen-capture-worker-host.ts";
-import { CAPTURE_TIMEOUT_MS, createScreenCaptureWorker } from "./screen-capture-worker-link.ts";
+import { CAPTURE_REST_MS, CAPTURE_TIMEOUT_MS, createScreenCaptureWorker } from "./screen-capture-worker-link.ts";
 import type { CaptureWorker } from "./screen-capture-worker-link.ts";
 
 const JPEG_BYTES = [0xff, 0xd8, 0xff];
@@ -30,6 +31,11 @@ const MONITOR: Monitor = {
   workBottom: 1040,
   refreshRateHertz: 60
 };
+
+interface ThreadByHand {
+  worker: EventEmitter;
+  asked: CaptureCommand[];
+}
 
 // The link and the host joined by a real MessageChannel, standing in for the worker thread
 function connect({
@@ -191,6 +197,118 @@ describe("screen capture worker", () => {
     hung.resolve();
     await retried;
     link.dispose();
+  });
+
+  it("hears a given-up worker's end without failing what the next one is reading", async ctx => {
+    ctx.mock.timers.enable({ apis: ["setTimeout"] });
+    const workers: EventEmitter[] = [];
+    const asked: CaptureCommand[] = [];
+    const link = createScreenCaptureWorker({
+      spawn() {
+        const worker = Object.assign(new EventEmitter(), {
+          postMessage: (command: CaptureCommand) => asked.push(command),
+          terminate() {}
+        });
+        workers.push(worker);
+        return worker;
+      },
+      log() {}
+    });
+    const image = new Uint8Array(JPEG_BYTES);
+    const stuck = link.readLines({ image });
+    ctx.mock.timers.tick(CAPTURE_TIMEOUT_MS);
+    await assert.rejects(stuck, /did not answer/);
+
+    const read = link.readLines({ image });
+    const [givenUp, next] = workers;
+    givenUp?.emit("exit", EXIT_OK);
+    const last = asked.at(-1);
+    next?.emit("message", {
+      kind: CaptureReplyKind.LINES,
+      id: last !== undefined && "id" in last ? last.id : undefined,
+      lines: []
+    });
+    assert.deepEqual(await read, []);
+    link.dispose();
+  });
+
+  // Threads that answer when they are told to, with what was asked of each
+  function connectByHand() {
+    const threads: ThreadByHand[] = [];
+    const link = createScreenCaptureWorker({
+      spawn() {
+        const asked: CaptureCommand[] = [];
+        const worker = Object.assign(new EventEmitter(), {
+          postMessage: (command: CaptureCommand) => asked.push(command)
+        });
+        threads.push({
+          worker,
+          asked
+        });
+        return worker;
+      },
+      log() {}
+    });
+
+    function answer(index: number) {
+      const thread = threads[index];
+      const last = thread?.asked.at(-1);
+      thread?.worker.emit("message", {
+        kind: CaptureReplyKind.LINES,
+        id: last !== undefined && "id" in last ? last.id : undefined,
+        lines: []
+      });
+    }
+
+    return {
+      link,
+      threads,
+      answer,
+      read: () => link.readLines({ image: new Uint8Array(JPEG_BYTES) }),
+      isLetGo: (index: number) => threads[index]?.asked.some(({ kind }) => kind === CaptureCommandKind.DISPOSE) ?? false
+    };
+  }
+
+  it("lets a thread go that nothing is asked of, and starts another for the next request", async ctx => {
+    ctx.mock.timers.enable({ apis: ["setTimeout"] });
+    const { link, threads, answer, read, isLetGo } = connectByHand();
+    const first = read();
+    answer(0);
+    await first;
+    ctx.mock.timers.tick(CAPTURE_REST_MS - 1);
+    assert.equal(isLetGo(0), false);
+    ctx.mock.timers.tick(1);
+    assert.equal(isLetGo(0), true);
+
+    const second = read();
+    threads[0]?.worker.emit("exit", EXIT_OK);
+    answer(1);
+    assert.deepEqual(await second, []);
+    assert.equal(threads.length, 2);
+    link.dispose();
+  });
+
+  it("keeps a thread for as long as it is asked something", async ctx => {
+    ctx.mock.timers.enable({ apis: ["setTimeout"] });
+    const { link, threads, answer, read, isLetGo } = connectByHand();
+    const first = read();
+    answer(0);
+    await first;
+    ctx.mock.timers.tick(CAPTURE_REST_MS - 1);
+
+    const second = read();
+    ctx.mock.timers.tick(CAPTURE_TIMEOUT_MS - 1);
+    assert.equal(isLetGo(0), false);
+    answer(0);
+    await second;
+    ctx.mock.timers.tick(CAPTURE_REST_MS - 1);
+    assert.equal(isLetGo(0), false);
+    assert.equal(threads.length, 1);
+
+    link.dispose();
+    ctx.mock.timers.tick(CAPTURE_REST_MS);
+    const disposals = threads[0]?.asked.filter(({ kind }) => kind === CaptureCommandKind.DISPOSE);
+    assert.equal(disposals?.length, 1);
   });
 
   it("rejects a grab the worker failed, with its message", async () => {

@@ -1,5 +1,5 @@
 import type { Monitor, Region } from "@/contracts/monitor.ts";
-import { noop } from "@/lib/noop.ts";
+import { createQueue } from "@/lib/state/queue.ts";
 
 import { DETAIL_SETTINGS, fitToEdge, screenArea } from "./capture-geometry.ts";
 import type { PixelRect, PixelSize, ScreenDetail } from "./capture-geometry.ts";
@@ -103,10 +103,10 @@ export function createScreenCapture({
   grabber?: PixelGrabber;
   encoder?: FrameEncoder;
 } = {}) {
-  let queue: Promise<unknown> = Promise.resolve();
+  const grabs = createQueue();
 
   function grab(request: GrabRequest) {
-    const next = queue.then(() =>
+    return grabs.run(() =>
       captureArea({
         grabber,
         encoder,
@@ -114,8 +114,6 @@ export function createScreenCapture({
         ...request
       })
     );
-    queue = next.catch(noop);
-    return next;
   }
 
   function dispose() {
