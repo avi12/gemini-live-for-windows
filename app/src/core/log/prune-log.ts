@@ -32,9 +32,28 @@ function ageOf({ line, nowSeconds }: { line: string; nowSeconds: number }) {
   return (nowSeconds - lineSeconds + SECONDS_PER_DAY) % SECONDS_PER_DAY;
 }
 
+// A line with no time (the rest of an error) goes with the line before it
+function pastHourOf({ text, nowSeconds }: { text: string; nowSeconds: number }) {
+  let isKept = true;
+  return text
+    .split("\r\n")
+    .filter(line => {
+      const age = ageOf({
+        line,
+        nowSeconds
+      });
+      if (age !== undefined) {
+        isKept = age <= KEPT_SECONDS;
+      }
+
+      return isKept;
+    })
+    .join("\r\n");
+}
+
 // Keeps the log to the past hour: a line carries only its time of day, so a log not written to for
 // an hour is dropped whole (its times could be of any day), and otherwise the lines older than an hour are.
-// A line with no time (the rest of an error) goes with the line before it. Returns whether it rewrote the file.
+// Returns whether it rewrote the file.
 export function pruneLog({
   dir = appDataDir(),
   now = new Date()
@@ -44,33 +63,23 @@ export function pruneLog({
 } = {}) {
   const file = path.join(dir, LOG_FILE);
   try {
+    const text = readFileSync(file, "utf8");
     const isStale = now.getTime() - statSync(file).mtimeMs > KEPT_SECONDS * MILLISECONDS_PER_SECOND;
-    if (isStale) {
-      writeFileSync(file, "");
-      return true;
-    }
-
-    const nowSeconds = secondsOfDay(now);
-    let isKept = true;
-    const kept = readFileSync(file, "utf8")
-      .split("\r\n")
-      .filter(line => {
-        const age = ageOf({
-          line,
-          nowSeconds
+    const kept = isStale
+      ? ""
+      : pastHourOf({
+          text,
+          nowSeconds: secondsOfDay(now)
         });
-        if (age !== undefined) {
-          isKept = age <= KEPT_SECONDS;
-        }
-
-        return isKept;
-      });
-    const text = kept.join("\r\n");
-    if (text.length === readFileSync(file, "utf8").length) {
+    const isAllKept = kept.length === text.length;
+    if (isAllKept) {
       return false;
     }
 
-    writeFileSync(file, text);
+    // The other threads append to the same file all the while. What they wrote since it was read is read
+    // last of all, right before the write, and goes along
+    const writtenSince = readFileSync(file, "utf8").slice(text.length);
+    writeFileSync(file, kept + writtenSince);
     return true;
   } catch {
     // Never takes the app down, like the log itself
