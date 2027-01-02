@@ -1,91 +1,41 @@
-import { ConnectionMethod, type GoogleWay } from "@gemini-live/protocol/view";
+import { ConnectionMethod, EngineKind } from "@gemini-live/protocol/view";
 
-import { hasSignedIn, type PillContext, type PillState, runInBackground } from "@/pill/context.ts";
+import { hasSignedIn, type PillContext } from "@/pill/context.ts";
+import type { Card } from "@/pill/flow/flow.ts";
+import { CardKind } from "@/pill/flow/flow.ts";
 
-// The Google way the person picked is the one the connect card tags "In use" once it connects
-export function rememberGoogleWay({ context, way }: { context: PillContext; way: GoogleWay }) {
-  context.deps.google.setGoogleWay(way);
-  runInBackground({
-    context,
-    task: context.deps.settings.setGoogleWay(way),
-    name: "remembering the Google way"
-  });
-}
+// The way each engine connects by: no account, the key, or signing in with Google
+const WAY_OF_ENGINE = {
+  [EngineKind.ANONYMOUS]: ConnectionMethod.NONE,
+  [EngineKind.API_KEY]: ConnectionMethod.API_KEY,
+  [EngineKind.GOOGLE]: ConnectionMethod.SIGN_IN
+} as const satisfies Record<EngineKind, ConnectionMethod>;
 
-// Clears what the key box says; a check still running is passed over
-export function forgetKeyCheck(state: PillState) {
-  state.keyCheckNumber += 1;
-  state.isCheckingKey = false;
-  state.isKeyAccepted = false;
-  state.keyError = null;
-}
+// Whether a way is set up and working, not merely chosen
+const IS_CONNECTED = {
+  // Nothing to set up
+  [ConnectionMethod.NONE]: () => true,
+  [ConnectionMethod.SIGN_IN]: hasSignedIn,
+  // Only a key Gemini Live accepted is saved
+  [ConnectionMethod.API_KEY]: ({ deps }: PillContext) => deps.settings.hasApiKey
+} as const satisfies Record<ConnectionMethod, (context: PillContext) => boolean>;
 
-export function hideKeyPanel(context: PillContext) {
-  const { state } = context;
-  state.isKeyPromptShown = false;
-  // What the box said goes with it
-  forgetKeyCheck(state);
-  state.isFocusable = false;
-  context.changed();
-}
-
-// The three ways of connecting, each said once: whether its steps are open on the connect card, how
-// they close, and whether it is set up and working (not merely chosen)
-const WAYS = {
-  [ConnectionMethod.SIGN_IN]: {
-    isOpen: (state: PillState) => state.isSigningIn,
-    close(context: PillContext) {
-      context.state.isSigningIn = false;
-    },
-    isConnected: hasSignedIn
-  },
-  [ConnectionMethod.EXTENSION]: {
-    isOpen: (state: PillState) => state.extensionFolder !== null,
-    close(context: PillContext) {
-      context.state.extensionFolder = null;
-    },
-    // Its link is detected and the session it brought is valid (one still missing is what asks for the
-    // extension)
-    isConnected: ({ state }: PillContext) => state.isExtensionLinked && !state.isExtensionNeeded
-  },
-  [ConnectionMethod.API_KEY]: {
-    isOpen: (state: PillState) => state.isKeyPromptShown,
-    close: hideKeyPanel,
-    // Only a key Gemini Live accepted is saved
-    isConnected: ({ deps }: PillContext) => deps.settings.hasApiKey
-  }
-} as const satisfies Record<ConnectionMethod, unknown>;
-
-// The way whose steps are open on the connect card: one at a time
-export function expandedWayOf(state: PillState) {
-  return Object.values(ConnectionMethod).find(way => WAYS[way].isOpen(state)) ?? null;
-}
-
-export function isConnected({ context, way }: { context: PillContext; way: ConnectionMethod }) {
-  return WAYS[way].isConnected(context);
-}
-
-function closeIfOpen({ context, way }: { context: PillContext; way: ConnectionMethod }) {
-  if (WAYS[way].isOpen(context.state)) {
-    WAYS[way].close(context);
+// The way whose steps are open on the connect card
+function expandedWayOf(card: Card) {
+  switch (card.kind) {
+    case CardKind.SIGN_IN:
+      return ConnectionMethod.SIGN_IN;
+    case CardKind.KEY:
+      return ConnectionMethod.API_KEY;
+    default:
+      return null;
   }
 }
 
-// One way is open at a time, and this is the only place that says so: every way that opens calls it
-// with itself, so a new way cannot forget to close the others
-export function closeWaysExcept({ context, kept }: { context: PillContext; kept: ConnectionMethod }) {
-  for (const way of Object.values(ConnectionMethod)) {
-    if (way !== kept) {
-      closeIfOpen({
-        context,
-        way
-      });
-    }
-  }
-}
-
-// A way's steps close and the card shows the choices again; nothing else changes
-export function closeSteps({ context, way }: { context: PillContext; way: ConnectionMethod }) {
-  WAYS[way].close(context);
-  context.changed();
+// The one way Gemini Live is in use by, for the connect card to tag. The way the person has open is the
+// one in play, and it is in use only once it is connected: opening another moves the tag away, and
+// opening it again brings it back. With none open, it is the way the engine runs on.
+export function activeMethodOf(context: PillContext) {
+  const way = expandedWayOf(context.state.card) ?? WAY_OF_ENGINE[context.deps.settings.engine];
+  return IS_CONNECTED[way](context) ? way : null;
 }

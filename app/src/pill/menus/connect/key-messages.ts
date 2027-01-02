@@ -9,3 +9,6 @@ export const KEY_FAILURE_MESSAGE = {
 
 // A check that broke in a way nobody planned for still ends in a message, never a box that waits forever
 export const KEY_CHECK_BROKE_MESSAGE = "Something went wrong while checking the key. Try again.";
+
+// Gemini took the key, but it is only ever kept encrypted
+export const KEY_NOT_SEALED_MESSAGE = "Windows couldn't encrypt that key, so it wasn't saved. Try again.";

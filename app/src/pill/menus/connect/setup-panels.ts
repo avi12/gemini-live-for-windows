@@ -1,241 +1,78 @@
-import { ConnectionMethod, type GoogleAccount, PENDING_EXTENSION_FOLDER } from "@gemini-live/protocol/view";
-
-import { EngineKind, LiveStatus } from "@/contracts/live-engine.ts";
+import { errorMessage } from "@/lib/error-message.ts";
 import type { PillContext } from "@/pill/context.ts";
-import { isSignInDone, runInBackground } from "@/pill/context.ts";
-import { closeWaysExcept, hideKeyPanel, rememberGoogleWay } from "@/pill/menus/connect/connect-ways.ts";
+import { runInBackground } from "@/pill/context.ts";
+import { dispatch } from "@/pill/flow/dispatch.ts";
+import { FlowEventKind } from "@/pill/flow/flow.ts";
+import { checkSavedSignIn, forgetEndedSignIn } from "@/pill/menus/connect/saved-sign-in.ts";
 
-export function onExtensionNeeded({ context, isNeeded }: { context: PillContext; isNeeded: boolean }) {
-  const { state, deps } = context;
-  const isGoogleSessionWindingDown = isNeeded && deps.settings.engine !== EngineKind.GOOGLE;
-  if (isGoogleSessionWindingDown) {
-    return;
-  }
+// What the card that asked for the sign-in window says when it would not open
+export const SIGN_IN_WINDOW_PROBLEM = "The sign-in window couldn't open. Try again, or restart Gemini Live.";
 
-  state.isExtensionNeeded = isNeeded;
-
-  if (!isNeeded) {
-    // The session arriving while the extension's steps were open is the extension connecting. A way is
-    // only remembered once it has connected, never by opening its steps: looking at a row must not change
-    // what is in use.
-    const isExtensionConnected = state.extensionFolder !== null;
-    if (isExtensionConnected) {
-      rememberGoogleWay({
-        context,
-        way: ConnectionMethod.EXTENSION
-      });
-    }
-
-    state.isConnectionOpenedByUser = false;
-    state.extensionFolder = null;
-    // A sign-in step that shows who signed in stays until they continue; it is not closed by the session
-    // arriving
-    state.isSigningIn = isSignInDone(context);
-  }
-
-  context.changed();
-}
-
-// The sign-in window finished: who signed in is kept and shown on the step, which waits for them to
-// continue. An answer of nobody leaves what was shown as it is.
-export function onSignedIn({ context, account }: { context: PillContext; account: GoogleAccount | null }) {
-  rememberGoogleWay({
-    context,
-    way: ConnectionMethod.SIGN_IN
-  });
-  context.state.isSignInDone = true;
-
-  if (account === null) {
-    context.changed();
-    return;
-  }
-
-  runInBackground({
-    context,
-    task: context.deps.settings.setGoogleAccount(account).then(() => context.changed()),
-    name: "remembering who signed in"
-  });
-}
-
-// Gemini listening means the setup is done: the extension panel, and a key prompt opened beside it,
-// give the card back to the transcript
-export function closeSetup(context: PillContext) {
-  const { state } = context;
-  const isSettingUp = state.isExtensionNeeded || state.extensionFolder !== null || state.isSigningIn;
-  if (!isSettingUp) {
-    return;
-  }
-
-  if (state.isKeyPromptShown) {
-    hideKeyPanel(context);
-  }
-
-  state.isSigningIn = false;
-  onExtensionNeeded({
-    context,
-    isNeeded: false
-  });
-}
-
-// The steps show once the folder to drag is in place, also when asked for from the settings menu (to
-// add the extension to another browser), and hide once an extension connects or they are closed
-// The step opens at once, with no folder yet (an empty path), so the card swaps the moment the option is
-// pressed; the folder fills in when it is ready, and a failure leaves the choices again
-async function showExtensionSteps({ context, isPageOpened }: { context: PillContext; isPageOpened: boolean }) {
-  const { state, deps } = context;
-  // Asked again from the step itself ("Open the extensions page"): the folder shown stays
-  state.extensionFolder ??= PENDING_EXTENSION_FOLDER;
-  closeWaysExcept({
-    context,
-    kept: ConnectionMethod.EXTENSION
-  });
-
+// Opens the sign-in window for whichever card waits for it. The log gets the reason, the person plain words
+export async function openSignInWindow(context: PillContext) {
+  const { deps } = context;
   try {
-    state.extensionFolder = await deps.google.beginExtensionSetup({ isPageOpened });
+    await deps.google.signIn();
   } catch (error) {
-    state.extensionFolder = null;
-    throw error;
-  } finally {
-    context.changed();
-  }
-}
-
-// No Chromium browser left (none installed, or the last one uninstalled) means no extension: on the
-// subscription engine the setup asks for an API key or a browser, and the extension's steps can't go on.
-// A browser installed again re-enables adding the extension.
-export function onChromiumChanged({ context, isInstalled }: { context: PillContext; isInstalled: boolean }) {
-  const { state, deps } = context;
-  state.isChromiumMissing = !isInstalled;
-
-  if (!isInstalled) {
-    state.extensionFolder = null;
-    state.isExtensionNeeded ||= deps.settings.engine === EngineKind.GOOGLE;
-  }
-
-  context.changed();
-}
-
-function startExtensionSteps({ context, isPageOpened }: { context: PillContext; isPageOpened: boolean }) {
-  if (context.state.isChromiumMissing) {
-    return;
-  }
-
-  // Opening the extension's steps asks for its session, which is ignored otherwise. It is saved as the
-  // way in use only on continuing with it
-  context.deps.google.setGoogleWay(ConnectionMethod.EXTENSION);
-  runInBackground({
-    context,
-    task: showExtensionSteps({
+    deps.log(`the sign-in window did not open: ${errorMessage(error)}`);
+    dispatch({
       context,
-      isPageOpened
-    }),
-    name: "extension setup"
-  });
-}
-
-// "Open the extensions page": the steps, and the browser's page beside them
-export function connectExtension(context: PillContext) {
-  startExtensionSteps({
-    context,
-    isPageOpened: true
-  });
-}
-
-// The sideload row pressed: only its steps open, the person opens the page when they choose to
-export function openExtensionSteps(context: PillContext) {
-  startExtensionSteps({
-    context,
-    isPageOpened: false
-  });
-}
-
-// The one entry to every way of connecting (sign in, extension, API key): the gear menu's
-// "Connection…" and the missing-session prompt both land on the same card
-export function openConnection(context: PillContext) {
-  context.state.isExtensionNeeded = true;
-  context.changed();
-}
-
-// The gear menu's "Connection…": the same card, which the person can also leave without choosing
-export function openConnectionByUser(context: PillContext) {
-  context.state.isConnectionOpenedByUser = true;
-  openConnection(context);
-}
-
-// Back out of a card opened by accident: every way closes and nothing is changed
-export function closeConnection(context: PillContext) {
-  const { state } = context;
-  state.isConnectionOpenedByUser = false;
-  state.isExtensionNeeded = false;
-  const isStatusLeftOver = state.conversation === undefined && state.status === LiveStatus.NEEDS_SETUP;
-  if (isStatusLeftOver) {
-    state.status = "";
-  }
-
-  closeWaysExcept({
-    context,
-    kept: ConnectionMethod.API_KEY
-  });
-  // The key box's way out also gives focus back and publishes, whether or not the box was open
-  hideKeyPanel(context);
-}
-
-// The sign-in window opens at once and the card moves to its step; a window that fails to open
-// leaves the choices again
-async function openSignIn(context: PillContext) {
-  try {
-    await context.deps.google.signIn();
-  } catch (error) {
-    context.state.isSigningIn = false;
-    context.changed();
-    throw error;
+      event: {
+        kind: FlowEventKind.SIGN_IN_FAILED
+      }
+    });
+    throw new Error(SIGN_IN_WINDOW_PROBLEM, { cause: error });
   }
 }
 
-// The sign-in row pressed: only its step opens; the window opens when the person presses the step's button
+// The steps of signing in, or who is signed in. Google may have ended that sign-in since it was last used,
+// so it is asked before the person goes on with it
 export function openSignInSteps(context: PillContext) {
-  closeWaysExcept({
+  dispatch({
     context,
-    kept: ConnectionMethod.SIGN_IN
+    event: {
+      kind: FlowEventKind.OPEN_SIGN_IN
+    }
   });
-
-  context.state.isSigningIn = true;
-  context.changed();
-}
-
-export function signInGoogle(context: PillContext) {
-  openSignInSteps(context);
   runInBackground({
     context,
-    task: openSignIn(context),
+    task: checkSavedSignIn(context),
+    name: "checking the saved sign-in"
+  });
+}
+
+// The sign-in window opens at once, and the card shows its step
+export function signInGoogle(context: PillContext) {
+  dispatch({
+    context,
+    event: {
+      kind: FlowEventKind.OPEN_SIGN_IN
+    }
+  });
+  runInBackground({
+    context,
+    task: openSignInWindow(context),
     name: "Google sign-in"
   });
 }
 
-export function askForKey(context: PillContext) {
-  const { state } = context;
-  // A running session keeps its status: changing the key can still be cancelled
-  const isIdle = state.conversation === undefined;
-  if (isIdle) {
-    state.status = LiveStatus.NEEDS_SETUP;
-    state.statusDetail = "";
-  }
-
-  closeWaysExcept({
+// Google is chosen but has no sign-in it takes: the card opens on the sign-in step, where the person
+// presses for the window, or goes back to the other ways
+export function askToSignIn(context: PillContext) {
+  forgetEndedSignIn(context);
+  dispatch({
     context,
-    kept: ConnectionMethod.API_KEY
+    event: {
+      kind: FlowEventKind.SIGN_IN_ENDED
+    }
   });
-  state.isKeyPromptShown = true;
-  // Typing needs focus, so the window drops no-activate just for this
-  state.isFocusable = true;
-  context.changed();
 }
 
-// Selecting transcript text, or typing a key, needs the window to hold focus or the keys go to the
-// app underneath. It stops being focusable when it loses activation, unless the key prompt waits.
+// Selecting transcript text needs the window to hold focus or the keys go to the app underneath. It stops
+// being focusable when it loses activation, unless the key prompt waits (the view adds that).
 export function setFocusable({ context, isFocusable }: { context: PillContext; isFocusable: boolean }) {
   const { state, deps } = context;
-  state.isFocusable = isFocusable || state.isKeyPromptShown;
+  state.isFocusable = isFocusable;
 
   if (!isFocusable) {
     return;

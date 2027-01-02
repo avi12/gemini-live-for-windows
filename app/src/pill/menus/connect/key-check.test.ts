@@ -7,7 +7,7 @@ import { EngineKind, LiveStatus } from "@/contracts/live-engine.ts";
 import { KeyFailure } from "@/live/api/check-api-key.ts";
 import { KEY_FAILURE_MESSAGE } from "@/pill/menus/connect/key-messages.ts";
 import { expectedView, LISTENING, started } from "@/pill/testing/expected-view.ts";
-import { DESK, HEADSET } from "@/pill/testing/fake-deps.ts";
+import { DESK, HEADSET, LOUDSPEAKER } from "@/pill/testing/fake-deps.ts";
 import { settle } from "@/pill/testing/fake-pill.ts";
 
 const REFUSED_CHECK = {
@@ -34,10 +34,14 @@ describe("the API key prompt", () => {
         status: LiveStatus.NEEDS_SETUP,
         engine: EngineKind.API_KEY,
         isShown: true,
+        isMuted: true,
+        isMicLocked: true,
+        isConnectionOpen: true,
         isKeyPromptShown: true,
         isFocusable: true,
         activeMethod: null,
-        microphones: [HEADSET, DESK]
+        microphones: [HEADSET, DESK],
+        speakers: [LOUDSPEAKER]
       })
     );
   });
@@ -150,13 +154,29 @@ describe("the API key prompt", () => {
     assert.equal(pill.calls.includes("setApiKey AIza-online"), true);
   });
 
+  it("passes over a key that lands after the prompt was left, and opens with nothing being checked", async () => {
+    const pill = await started({ engineKind: EngineKind.API_KEY });
+    for (const kind of [PillActionKind.CHECK_KEY, PillActionKind.SUBMIT_KEY] as const) {
+      await pill.controller.apply({
+        kind,
+        key: "AIza-late"
+      });
+    }
+
+    await pill.controller.apply({ kind: PillActionKind.ASK_FOR_KEY });
+    await settle();
+    assert.equal(pill.controller.view()?.isKeyPromptShown, true);
+    assert.equal(pill.controller.view()?.isCheckingKey, false);
+    assert.ok(!pill.calls.some(call => call.endsWith("AIza-late")));
+  });
+
   it("goes back to the choices when cancelled, leaving the engine as it is", async () => {
     const pill = await startedWithoutKey();
     await pill.controller.apply({ kind: PillActionKind.CANCEL_KEY });
     await settle();
     const view = pill.controller.view();
     assert.equal(view?.isKeyPromptShown, false);
-    assert.equal(view?.isExtensionNeeded, true);
+    assert.equal(view?.isConnectionOpen, true);
     assert.equal(view?.engine, EngineKind.API_KEY);
   });
 
