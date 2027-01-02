@@ -104,6 +104,24 @@ describe("the pill link", () => {
     );
   });
 
+  it("serves the next controller after one whose first view failed", async () => {
+    const { link, window } = connect();
+    assert.throws(
+      () =>
+        link.serve({
+          apply: () => Promise.resolve(),
+          subscribe() {
+            throw new Error("saved half way");
+          }
+        }),
+      /saved half way/
+    );
+    const next = createFakePill();
+    link.serve(next.controller);
+    await window.sendMessage(MessageType.action, { kind: PillActionKind.MUTE });
+    assert.equal(next.controller.view()?.isMuted, true);
+  });
+
   it("follows a conversation as patches", async () => {
     const { pill, patches } = connect();
     await pill.controller.onTrigger(KeyTrigger.TAP);

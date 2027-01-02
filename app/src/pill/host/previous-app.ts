@@ -16,10 +16,14 @@ export function createPreviousApp({
   window: Pick<PillWindowPort, "restorePreviousApp">;
   delay: (milliseconds: number) => Promise<void>;
 }) {
-  // Waits a moment for Windows to finish handing the foreground over
-  async function settle() {
+  // Waits a moment for Windows to finish handing the foreground over. Whether to restore is asked only
+  // then: the pill itself may have taken the keyboard meanwhile.
+  async function settle({ isWanted }: { isWanted: () => boolean }) {
     await delay(SETTLE_MILLISECONDS);
-    window.restorePreviousApp();
+
+    if (isWanted()) {
+      window.restorePreviousApp();
+    }
   }
 
   return {

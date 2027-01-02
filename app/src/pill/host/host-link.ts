@@ -32,8 +32,10 @@ export function openPillLink({ transport, log }: PillLinkSetup) {
 
   // Serves the view over the state protocol: a snapshot first, then a patch after each change
   // (always ahead of the answer to the action that caused it); every action the window sends
-  // goes to the controller, whose refusal is the answer's error.
+  // goes to the controller, whose refusal is the answer's error. One controller is served at a time: a
+  // build whose first view failed (a file saved half way) may have left its handler, which goes first.
   function serve(controller: Pick<PillController, "apply" | "subscribe">) {
+    messaging.removeAllListeners();
     const stopActions = messaging.onMessage(MessageType.action, async message => {
       const parsed = pillActionSchema.safeParse(message.data);
       if (!parsed.success) {

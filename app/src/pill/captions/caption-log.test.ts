@@ -28,13 +28,15 @@ describe("caption log lines", () => {
     assert.deepEqual(log.links, []);
   });
 
-  it("keeps updating the current utterance of the same speaker", () => {
+  it("keeps updating the line of an utterance", () => {
     const { log } = createLog();
     log.show({
+      utterance: 0,
       text: "Hel",
       isUser: true
     });
     log.show({
+      utterance: 0,
       text: "Hello",
       isUser: true
     });
@@ -48,27 +50,104 @@ describe("caption log lines", () => {
     ]);
   });
 
-  it("starts a new line when the speaker changes", () => {
+  it("starts a new line with each utterance, also of the same speaker", () => {
     const { log } = createLog();
     log.show({
+      utterance: 0,
       text: "Hi",
       isUser: true
     });
     log.show({
-      text: "Hello!",
-      isUser: false
+      utterance: 1,
+      text: "Are you there?",
+      isUser: true
     });
     log.show({
-      text: "Hi again",
-      isUser: true
+      utterance: 2,
+      text: "Hello!",
+      isUser: false
     });
     assert.deepEqual(
       log.lines.map(line => [line.id, line.text, line.isUser]),
       [
         ["line-0", "Hi", true],
-        ["line-1", "Hello!", false],
-        ["line-2", "Hi again", true]
+        ["line-1", "Are you there?", true],
+        ["line-2", "Hello!", false]
       ]
+    );
+  });
+
+  it("keeps each side's words in their own line, whoever spoke last", () => {
+    const { log } = createLog();
+    log.show({
+      utterance: 0,
+      text: "What is the capital of",
+      isUser: true
+    });
+    log.show({
+      utterance: 1,
+      text: "The capital",
+      isUser: false
+    });
+    log.addNote("An update is ready");
+    log.show({
+      utterance: 0,
+      text: "What is the capital of France?",
+      isUser: true
+    });
+    log.show({
+      utterance: 1,
+      text: "The capital is Paris.",
+      isUser: false
+    });
+    assert.deepEqual(
+      log.lines.map(({ id, text }) => [id, text]),
+      [
+        ["line-0", "What is the capital of France?"],
+        ["line-1", "The capital is Paris."],
+        ["line-2", "An update is ready"]
+      ]
+    );
+  });
+
+  it("gives words that come whole a line of their own, and leaves it alone", () => {
+    const { log } = createLog();
+    log.show({
+      utterance: 0,
+      text: "One moment.",
+      isUser: false
+    });
+    log.show({
+      text: "Here are your meetings.",
+      isUser: false
+    });
+    log.show({
+      utterance: 0,
+      text: "One moment. Done.",
+      isUser: false
+    });
+    assert.deepEqual(
+      log.lines.map(({ text }) => text),
+      ["One moment. Done.", "Here are your meetings."]
+    );
+  });
+
+  it("takes the first utterance of a conversation for a new one after a clear", () => {
+    const { log } = createLog();
+    log.show({
+      utterance: 0,
+      text: "Goodbye",
+      isUser: true
+    });
+    log.clear();
+    log.show({
+      utterance: 0,
+      text: "Hello",
+      isUser: true
+    });
+    assert.deepEqual(
+      log.lines.map(({ id, text }) => [id, text]),
+      [["line-1", "Hello"]]
     );
   });
 

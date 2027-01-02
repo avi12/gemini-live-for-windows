@@ -29,7 +29,14 @@ describe("the previous app", () => {
 
   it("lets Windows finish handing the foreground over before it asks", async () => {
     const { previousApp, calls } = setup();
-    await previousApp.settle();
+    await previousApp.settle({ isWanted: () => true });
     assert.deepEqual(calls, [`wait ${SETTLE_MILLISECONDS}`, "restore"]);
+  });
+
+  it("leaves the keyboard where it is when it is no longer wanted back by then", async () => {
+    const { previousApp, calls } = setup();
+    const settling = previousApp.settle({ isWanted: () => calls.length === 0 });
+    await settling;
+    assert.deepEqual(calls, [`wait ${SETTLE_MILLISECONDS}`]);
   });
 });

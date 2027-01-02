@@ -1,6 +1,6 @@
 import type { PillLine, PillLink } from "@gemini-live/protocol/view";
 
-import type { FoundLink } from "@/contracts/live-engine.ts";
+import type { FoundLink, LiveEvent, LiveEventKind } from "@/contracts/live-engine.ts";
 import { findLinks, shortTitle } from "@/pill/captions/link-extractor.ts";
 import type { ExtractedLink } from "@/pill/captions/link-extractor.ts";
 import { faviconUri, isSearchPage } from "@/pill/captions/link-kind.ts";
@@ -14,6 +14,15 @@ interface CaptionLogOptions {
   onLinkAdded?: (link: PillLink) => void;
 }
 
+// As the engine reports them
+type Words = Pick<Extract<LiveEvent, { kind: typeof LiveEventKind.TRANSCRIPT }>, "utterance" | "text" | "isUser">;
+
+interface Entry {
+  readonly line: PillLine;
+  // The utterance it shows; none for a note, nor for words that came whole
+  readonly utterance?: number | undefined;
+}
+
 function createIdSource() {
   let nextId = 0;
   return function takeId(prefix: string) {
@@ -24,49 +33,57 @@ function createIdSource() {
 }
 
 function createLineBook(takeId: (prefix: string) => string) {
-  let lines: readonly PillLine[] = [];
+  let entries: readonly Entry[] = [];
 
-  function append({ text, isUser, isNote }: Omit<PillLine, "id">) {
+  function append({ utterance, ...words }: Omit<PillLine, "id"> & Pick<Entry, "utterance">) {
     const added = [
-      ...lines,
+      ...entries,
       {
-        id: takeId(LINE_ID_PREFIX),
-        text,
-        isUser,
-        isNote
+        utterance,
+        line: {
+          id: takeId(LINE_ID_PREFIX),
+          ...words
+        }
       }
     ];
-    lines = added.slice(-MAX_LINES);
+    entries = added.slice(-MAX_LINES);
   }
 
   return {
     get lines() {
-      return lines;
+      return entries.map(({ line }) => line);
     },
     clear() {
-      lines = [];
+      entries = [];
     },
     append,
-    // The engine sends the current utterance's full text; a new one starts when the speaker
-    // changes, and a note is never continued
-    show({ text, isUser }: { text: string; isUser: boolean }) {
-      const last = lines.at(-1);
-      const isContinuing = last !== undefined && !last.isNote && last.isUser === isUser;
-      if (isContinuing) {
-        lines = [
-          ...lines.slice(0, -1),
-          {
-            ...last,
-            text
-          }
-        ];
+    // Each utterance has one line, which its words stay in wherever it stands by now: what the person
+    // said may be written down only once Gemini answers
+    show({ utterance, text, isUser }: Words) {
+      const isShown = utterance !== undefined && entries.some(entry => entry.utterance === utterance);
+      if (!isShown) {
+        append({
+          utterance,
+          text,
+          isUser,
+          isNote: false
+        });
         return;
       }
 
-      append({
-        text,
-        isUser,
-        isNote: false
+      entries = entries.map(entry => {
+        const isRevised = entry.utterance === utterance;
+        if (!isRevised) {
+          return entry;
+        }
+
+        return {
+          ...entry,
+          line: {
+            ...entry.line,
+            text
+          }
+        };
       });
     }
   };
@@ -156,14 +173,11 @@ export function createCaptionLog({ onChange, onLinkAdded }: CaptionLogOptions) {
       linkBook.clear();
       onChange();
     },
-    show({ text, isUser }: { text: string; isUser: boolean }) {
-      lineBook.show({
-        text,
-        isUser
-      });
+    show(words: Words) {
+      lineBook.show(words);
 
-      if (!isUser) {
-        linkBook.add(findLinks(text));
+      if (!words.isUser) {
+        linkBook.add(findLinks(words.text));
       }
 
       onChange();
