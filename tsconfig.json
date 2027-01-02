@@ -3,7 +3,6 @@
   "references": [
     { "path": "./app" },
     { "path": "./bridge" },
-    { "path": "./extension" },
     { "path": "./messaging" },
     { "path": "./pill" },
     { "path": "./protocol" }
