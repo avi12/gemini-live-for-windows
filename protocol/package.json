@@ -14,12 +14,14 @@
     "./link": "./src/link.ts",
     "./google-session": "./src/google-session.ts",
     "./glic-payload": "./src/glic-payload.ts",
+    "./screen-view": "./src/screen-view.ts",
     "./page-scripts": "./src/page-scripts.ts",
     "./zod": "./src/zod.ts",
     "./zod-guard": "./src/zod-guard.ts",
     "./json": "./src/json.ts",
     "./windows-app-sdk": "./src/windows-app-sdk.ts",
-    "./app-data": "./src/app-data.ts"
+    "./app-data": "./src/app-data.ts",
+    "./virtual-inputs": "./src/virtual-inputs.ts"
   },
   "scripts": {
     "test": "node --test \"src/**/*.test.ts\""

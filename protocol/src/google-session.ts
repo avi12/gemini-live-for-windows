@@ -1,5 +1,6 @@
-// The Google session both the app and the companion extension read: which cookies belong to it,
-// where the browser sends them, and the endpoint that rotates them.
+// The Google session the app reads: which cookies belong to it, where the browser sends them, and
+// the endpoint that rotates them.
+import { z } from "./zod.ts";
 
 /** google.com and everything under it */
 export const GOOGLE_COOKIE_DOMAIN = "google.com";
@@ -20,3 +21,18 @@ export function isGoogleCookie({ domain }: { domain: string }) {
   const host = domain.replace(/^\./, "").toLowerCase();
   return host === GOOGLE_COOKIE_DOMAIN || host.endsWith(`.${GOOGLE_COOKIE_DOMAIN}`);
 }
+
+const browserCookieSchema = z.object({
+  name: z.string(),
+  value: z.string(),
+  domain: z.string(),
+  path: z.string(),
+  secure: z.boolean(),
+  httpOnly: z.boolean(),
+  sameSite: z.string().nullish(),
+  expirationDate: z.number().nullish()
+});
+
+export type BrowserCookie = z.infer<typeof browserCookieSchema>;
+
+export const browserCookiesSchema = z.array(browserCookieSchema);
