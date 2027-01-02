@@ -3,9 +3,12 @@ import { randomUUID } from "node:crypto";
 import net from "node:net";
 import { describe, it } from "node:test";
 
-import { claimInstance, isInstanceRunning } from "./instance.ts";
+import { noop } from "@/lib/noop.ts";
+
+import { claimInstance, forwardTrigger, isInstanceRunning } from "./instance.ts";
 import { KeyTrigger, parseKeyTrigger } from "./key-trigger.ts";
 
+const LONGER_THAN_A_COPY_WAITS_MS = 60_000;
 const SETTLE_MS = 50;
 const WAIT_LIMIT_MS = 2000;
 const POLL_MS = 10;
@@ -26,6 +29,53 @@ describe("key trigger", () => {
     assert.equal(parseKeyTrigger("HoldStart"), KeyTrigger.HOLD_START);
     assert.equal(parseKeyTrigger("holdstart"), undefined);
     assert.equal(parseKeyTrigger(""), undefined);
+  });
+});
+
+// An app that never answers; `onPress` is what it does when a press reaches it
+async function serveInSilence({ pipePath, onPress }: { pipePath: string; onPress: (socket: net.Socket) => void }) {
+  const server = net.createServer(socket => {
+    socket.on("error", noop);
+    socket.once("data", () => onPress(socket));
+  });
+  await new Promise<void>(resolve => {
+    server.listen(pipePath, resolve);
+  });
+  return server;
+}
+
+describe("a press handed to an app that does not answer", () => {
+  it("is taken all the same, as an app too busy to answer hears it later", async context => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const pipePath = uniquePipe();
+    const server = await serveInSilence({
+      pipePath,
+      onPress: () => context.mock.timers.tick(LONGER_THAN_A_COPY_WAITS_MS)
+    });
+    assert.equal(
+      await forwardTrigger({
+        pipePath,
+        trigger: KeyTrigger.TAP
+      }),
+      true
+    );
+    server.close();
+  });
+
+  it("is not taken when the app goes away meanwhile, so the copy becomes the app with it", async () => {
+    const pipePath = uniquePipe();
+    const server = await serveInSilence({
+      pipePath,
+      onPress: socket => socket.destroy()
+    });
+    assert.equal(
+      await forwardTrigger({
+        pipePath,
+        trigger: KeyTrigger.TAP
+      }),
+      false
+    );
+    server.close();
   });
 });
 
@@ -94,6 +144,30 @@ describe("claimInstance", () => {
     );
     await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
     socket.destroy();
+    assert.deepEqual(received, []);
+
+    if (first.isPrimary) {
+      await first.close();
+    }
+  });
+
+  it("is told of a start nobody asked for as no press", async () => {
+    const pipePath = uniquePipe();
+    const received: string[] = [];
+    const first = await claimInstance({
+      pipePath,
+      onTrigger: trigger => received.push(trigger)
+    });
+    const second = await claimInstance({
+      pipePath,
+      trigger: null,
+      onTrigger: () => assert.fail("a second process is never primary")
+    });
+    assert.deepEqual(second, {
+      isPrimary: false,
+      isForwarded: true
+    });
+    await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
     assert.deepEqual(received, []);
 
     if (first.isPrimary) {
