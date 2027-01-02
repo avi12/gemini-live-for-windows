@@ -1,5 +1,5 @@
 // Reads what a spoken line asks for, so the engine can route the requests Live can't serve:
-// switching the PC lights, the Google apps only Gemini's text path reaches, and requests for
+// the Google apps only Gemini's text path reaches, and requests for
 // links, which Live can only say. Refusals and web requests are read in English and Hebrew; Hebrew
 // words carry prefixes, so those match without word bounds.
 
@@ -54,11 +54,6 @@ const POINTS_TO_SITE = new RegExp(
   "i"
 );
 
-// Only apps Gemini's web text turns can reach. Not Home, alarms or timers: the web has no tool
-// for them, so the detour would only pause Live for a dead end.
-const APP_TOPIC =
-  /\b(calendar|schedule|meeting|event|remind|reminder|task|to-?do|note|keep|gmail|e-?mail|inbox|mail)\b/i;
-
 const INTENT = new RegExp(
   String.raw`\b(add|create|schedule|set|make|new|delete|remove|cancel|move|reschedule|turn on|turn off` +
     String.raw`|switch on|switch off|dim|list|show|check|read|send|mark|star|archive|do i have` +
@@ -90,43 +85,12 @@ const APP_ASK = new RegExp(
 const REFUSED_ITEM =
   /\b(add|create|set|send|check|access|read) (up )?(a |an )?(calendar |new )?(reminders?|events?|e-?mails?)\b/i;
 
-const LIGHTS_TOPIC = /\blights?\b/i;
-const SWITCH_VERB = /\b(turn|switch|put|flip|kill)\b/i;
-const TURN_ON = /\bon\b/i;
-const TURN_OFF = /\b(off|out)\b/i;
-const QUESTION = /^\s*(are|is|was|were|do|does|did|can|could|would|will|should|what|which|when|how|why|whose)\b/i;
-
 export const IntentKind = {
-  LIGHTS: "lights",
   APP: "app",
   WEB: "web"
 } as const;
 
-export type SpokenIntent = NonNullable<ReturnType<typeof classifyUtterance>>;
-
-// A plain spoken command to switch the lights: it names the lights, with a switch verb and a clear
-// direction. Questions and Calendar/Keep/Tasks requests that merely mention lights fall through to
-// their own paths, so the light is never toggled by accident.
-export function lightsCommand(text: string) {
-  const isCommand = !QUESTION.test(text) && !APP_TOPIC.test(text) && LIGHTS_TOPIC.test(text) && SWITCH_VERB.test(text);
-  if (!isCommand) {
-    return undefined;
-  }
-
-  const isTurningOn = TURN_ON.test(text);
-  const isTurningOff = TURN_OFF.test(text);
-  const isAmbiguous = isTurningOn === isTurningOff;
-  if (isAmbiguous) {
-    return undefined;
-  }
-
-  return { isOn: isTurningOn };
-}
-
-// Gemini saying it can't do something, whatever it is
-export function refuses(text: string) {
-  return REFUSAL.test(text);
-}
+export type IntentKind = (typeof IntentKind)[keyof typeof IntentKind];
 
 // Gemini refusing an app it can't reach in Live: a refusal about one of the user's apps
 export function needsApp(text: string) {
@@ -157,20 +121,12 @@ export function appName(request: string) {
 // What a settled user utterance asks for, in the order the paths are tried; undefined when Live
 // can answer it itself
 export function classifyUtterance(text: string) {
-  const lights = lightsCommand(text);
-  if (lights) {
-    return {
-      kind: IntentKind.LIGHTS,
-      isOn: lights.isOn
-    };
-  }
-
   if (targetsApp(text)) {
-    return { kind: IntentKind.APP };
+    return IntentKind.APP;
   }
 
   if (asksWeb(text)) {
-    return { kind: IntentKind.WEB };
+    return IntentKind.WEB;
   }
 
   return undefined;

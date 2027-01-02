@@ -1,125 +1,118 @@
 import { LiveEventKind, LiveStatus } from "@/contracts/live-engine.ts";
 import type { LiveEventSink } from "@/google/engine/live-event-sink.ts";
-import type { GlicHost } from "@/google/glic/glic-host.ts";
 import type { Logger } from "@/google/ports.ts";
-import { delay } from "@/google/web-host/timeout.ts";
+import type { TextAnswer } from "@/google/text/text-answer.ts";
+import { delay } from "@/lib/delay.ts";
 import { errorMessage } from "@/lib/error-message.ts";
-import { noop } from "@/lib/noop.ts";
 
-import type { createDetourRunner } from "./detour-runner.ts";
+import type { SpeechRecord } from "./speech-record.ts";
 
-// A text detour replaces the Live session, which cuts Gemini off mid-word. So it waits for Gemini
-// to start answering (a moment after the request), then for its captions to stop growing (the
-// voice is a beat behind the text), and never longer than the cap, in case it never stops.
+// Gemini starts answering a moment after the request; its captions stop growing when it has finished
+// (the voice is a beat behind the text). Neither wait outlasts the cap, in case nobody ever stops.
 const ANSWER_START_GRACE_MS = 3000;
 const SPEECH_SETTLE_MS = 1800;
 const MAX_SPEECH_WAIT_MS = 20_000;
 const SPEECH_POLL_MS = 150;
 
-// What a text turn needs of the glic host
-export type TextTurnHost = Pick<GlicHost, "start" | "runAction" | "isActive">;
-
-// Returns once Gemini has stopped talking for now: it gets a short grace to start answering, then
-// until its captions have been still for a moment, up to a cap. There is no "speaking" signal from
-// the page, so a still caption is the best sign it has finished.
-async function waitForGeminiToFinish({ speech, now }: { speech: { lastGeminiCaptionAt: number }; now: () => number }) {
-  const asked = now();
-  while (now() - asked < ANSWER_START_GRACE_MS && speech.lastGeminiCaptionAt < asked) {
-    await delay(SPEECH_POLL_MS);
-  }
-
-  while (now() - asked < MAX_SPEECH_WAIT_MS && now() - speech.lastGeminiCaptionAt < SPEECH_SETTLE_MS) {
-    await delay(SPEECH_POLL_MS);
-  }
+/** What a text turn needs of the running conversation. */
+export interface TextTurnHost {
+  ask(question: { prompt: string; signal: AbortSignal }): Promise<TextAnswer>;
+  // Live goes on knowing what the answer said
+  continueIn(conversationId: string): Promise<void>;
+  // Says the answer in Gemini's voice
+  say(text: string): Promise<void>;
 }
 
-// Lets Gemini finish what it is saying first, since the text turn replaces the Live session, then
-// asks the prompt it builds, after the wait so it can quote Gemini's whole last line.
-export function runTextDetour({
-  runner,
-  host,
-  sink,
-  log,
-  now,
-  speech,
-  request,
-  statusText,
-  buildPrompt
-}: {
-  runner: ReturnType<typeof createDetourRunner>;
+interface TextDetour {
   host: TextTurnHost;
   sink: LiveEventSink;
   log: Logger;
   now: () => number;
-  speech: { lastGeminiCaptionAt: number };
-  request: string;
+  speech: SpeechRecord;
+  // Aborted when the person ends the conversation, and what they asked is then not done any more
+  signal: AbortSignal;
+  // Shown while the request is being answered
   statusText: string;
   buildPrompt: () => Promise<string>;
-}) {
-  return runner.run({
-    request,
-    statusText,
-    async detour() {
-      await waitForGeminiToFinish({
-        speech,
-        now
-      });
-      await askTextPath({
-        prompt: await buildPrompt(),
-        host,
-        sink,
-        log
-      });
-    }
+}
+
+type Listening = Pick<TextDetour, "signal" | "speech" | "now">;
+
+async function waitWhile({ signal, now, isNeeded }: Pick<Listening, "signal" | "now"> & { isNeeded: () => boolean }) {
+  const startedAt = now();
+  while (!signal.aborted && now() - startedAt < MAX_SPEECH_WAIT_MS && isNeeded()) {
+    await delay(SPEECH_POLL_MS);
+  }
+
+  signal.throwIfAborted();
+}
+
+// Until neither has said anything for a moment
+function waitForSilence({ signal, speech, now }: Listening) {
+  return waitWhile({
+    signal,
+    now,
+    isNeeded: () => now() - speech.lastCaptionAt < SPEECH_SETTLE_MS
   });
 }
 
-async function askTextPath({
-  prompt,
-  host,
-  sink,
-  log
-}: {
-  prompt: string;
-  host: TextTurnHost;
-  sink: LiveEventSink;
-  log: Logger;
-}) {
-  // The user can end the session while the turn runs or its answer is read out: Live then stays off
-  async function resumeUnlessEnded() {
-    if (host.isActive) {
-      await host.start();
-    }
-  }
+// Gemini gets a short grace to start answering the request first
+async function waitForGeminiToFinish(listening: Listening) {
+  const { signal, speech, now } = listening;
+  const askedAt = now();
+  await waitWhile({
+    signal,
+    now,
+    isNeeded: () => now() - askedAt < ANSWER_START_GRACE_MS && speech.lastGeminiCaptionAt < askedAt
+  });
+  await waitForSilence(listening);
+}
 
+/**
+ * Lets Gemini finish what it is saying first, then asks the prompt it builds: Google answers nothing
+ * else in a conversation while a turn of Live's is going on in it.
+ */
+export async function runTextDetour({ host, sink, log, now, speech, signal, statusText, buildPrompt }: TextDetour) {
+  const listening = {
+    signal,
+    speech,
+    now
+  };
+  sink.status(statusText);
   try {
-    const answer = await host.runAction(prompt);
+    await waitForGeminiToFinish(listening);
+    const prompt = await buildPrompt();
+    signal.throwIfAborted();
+    const answer = await host.ask({
+      prompt,
+      signal
+    });
     log.write(`text turn: ${answer.text.length} chars, ${answer.links.length} links back`);
+    // They may have gone on talking meanwhile, and connecting again would cut them off
+    await waitForSilence(listening);
+    speech.lastGeminiLine = answer.text;
+    sink.transcript({
+      text: answer.text,
+      isUser: false
+    });
 
-    const hasText = answer.text.length > 0;
-    if (hasText) {
-      sink.transcript({
-        text: answer.text,
-        isUser: false
-      });
-    }
-
-    const hasLinks = answer.links.length > 0;
-    if (hasLinks) {
+    if (answer.links.length > 0) {
       sink.emit({
         kind: LiveEventKind.LINKS,
-        links: answer.links.map(link => ({
-          title: link.title,
-          uri: link.url
-        }))
+        links: answer.links
       });
     }
 
-    await resumeUnlessEnded();
+    await host.continueIn(answer.conversationId);
+    signal.throwIfAborted();
     sink.status(LiveStatus.LISTENING);
+    await host.say(answer.text);
   } catch (error) {
+    if (signal.aborted) {
+      return;
+    }
+
     log.write(`text turn failed: ${errorMessage(error)}`);
     sink.status(LiveStatus.LISTENING);
-    resumeUnlessEnded().catch(noop);
   }
 }

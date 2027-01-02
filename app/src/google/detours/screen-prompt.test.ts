@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { BlockKind } from "@gemini-live/protocol/glic-payload";
+import { BlockKind } from "@gemini-live/protocol/screen-view";
 
 import { clip, describeScreen, unescapeMarkdown, webSearchPrompt } from "./screen-prompt.ts";
 
@@ -67,5 +67,5 @@ test("webSearchPrompt without context is the request and the ask", () => {
     screen: null,
     lastGeminiLine: ""
   });
-  assert.ok(prompt.startsWith("find it (This is a new chat"));
+  assert.ok(prompt.startsWith("find it (Use what we said"));
 });

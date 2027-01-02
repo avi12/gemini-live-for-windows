@@ -1,95 +1,62 @@
-import type { LiveEventSink } from "@/google/engine/live-event-sink.ts";
-import type { HomeHost } from "@/google/home/home-host.ts";
-import type { Logger } from "@/google/ports.ts";
-import type { SharedView } from "@/google/shared-view.ts";
+import type { ScreenView } from "@gemini-live/protocol/screen-view";
 
-import { createDetourRunner } from "./detour-runner.ts";
-import { createLightsSwitch, type LightsRequest } from "./lights-detour.ts";
+import type { LiveEventSink } from "@/google/engine/live-event-sink.ts";
+import type { Logger } from "@/google/ports.ts";
+
 import { webSearchPrompt } from "./screen-prompt.ts";
+import { closeUtterance, type SpeechRecord, type Utterance } from "./speech-record.ts";
 import { appName } from "./spoken-intent.ts";
 import { runTextDetour, type TextTurnHost } from "./text-turn.ts";
 
-export interface SpeechRecord {
-  lastUserUtterance: string;
-  lastGeminiLine: string;
-  lastGeminiCaptionAt: number;
+/** What the person asked for, and the signal that is aborted once it is not wanted any more. */
+interface Request {
+  utterance: Utterance;
+  signal: AbortSignal;
 }
 
-export function createSpeechRecord() {
-  return {
-    lastUserUtterance: "",
-    lastGeminiLine: "",
-    lastGeminiCaptionAt: Number.NEGATIVE_INFINITY
-  };
-}
-
-// The requests Live cannot serve, answered another way: the PC lights through the Home host,
-// Google apps and web searches through Gemini's text path, whose links come back as chips.
+// The requests Live cannot serve, answered another way: Google apps and web searches through Gemini's
+// text path, whose links come back as chips.
 export function createDetours({
-  host,
-  home,
-  view,
-  log,
-  now,
-  sink,
-  speech
+  readScreen,
+  ...text
 }: {
   host: TextTurnHost;
-  home: Pick<HomeHost, "setLights">;
-  view: SharedView;
+  readScreen: () => Promise<ScreenView | null>;
   log: Logger;
   now: () => number;
   sink: LiveEventSink;
   speech: SpeechRecord;
 }) {
-  const runner = createDetourRunner(sink);
-  const lights = createLightsSwitch({
-    runner,
-    home,
-    sink,
-    log
-  });
-  const text = {
-    runner,
-    host,
-    sink,
-    log,
-    now,
-    speech
-  };
-
+  const { speech } = text;
   return {
-    get isRunning() {
-      return runner.isRunning;
-    },
-    get handledUtterance() {
-      return runner.handledUtterance;
-    },
-    runLights: (request: LightsRequest) => lights.runDetour(request),
-    lightsTool: (request: LightsRequest) => lights.runTool(request),
-    runAppAction: (request: string) =>
+    runAppAction: ({ utterance, signal }: Request) =>
       runTextDetour({
         ...text,
-        request,
-        statusText: `Checking ${appName(request)}…`,
-        async buildPrompt() {
-          log.write(`text turn asks: ${request}`);
-          return request;
-        }
+        signal,
+        statusText: `Checking ${appName(utterance.text)}…`,
+        buildPrompt: () =>
+          Promise.resolve(
+            closeUtterance({
+              speech,
+              utterance
+            })
+          )
       }),
-    runWebSearch: (request: string) =>
+    runWebSearch: ({ utterance, signal }: Request) =>
       runTextDetour({
         ...text,
-        request,
+        signal,
         statusText: "Searching the web…",
         async buildPrompt() {
-          const prompt = webSearchPrompt({
-            request,
-            screen: await view.read(),
+          const screen = await readScreen();
+          return webSearchPrompt({
+            request: closeUtterance({
+              speech,
+              utterance
+            }),
+            screen,
             lastGeminiLine: speech.lastGeminiLine
           });
-          log.write(`text turn asks: ${prompt}`);
-          return prompt;
         }
       })
   };

@@ -1,25 +1,25 @@
-import { BlockKind, type ScreenView } from "@gemini-live/protocol/glic-payload";
+import { BlockKind, type ScreenView } from "@gemini-live/protocol/screen-view";
 
 // Added to a web request so the text turn searches and cites, in whatever language it was asked.
-// It also says what NOT to do: a text turn starts a fresh chat, and without it asks the user for
-// details they have already given. The screen context above is what "this" refers to. The wrapper is
-// English, which pulls the answer into English even for a Hebrew request, so it names the language.
+// It also says what NOT to do: without it a text turn asks the user for details they have already given.
+// The wrapper is English, which pulls the answer into English even for a Hebrew request, so it names
+// the language.
 const WEB_SEARCH_ASK =
-  "(This is a new chat, so use only the context above. Don't ask me for details: search the web," +
+  "(Use what we said before and the context above. Don't ask me for details: search the web," +
   " find the original source, and link the exact pages you used. Answer in the language of my request" +
   " above, not the language of this note.)";
 const MAX_CONTEXT_CHARS = 300;
 const SCREEN_HEADINGS = 3;
 const SCREEN_TEXT_CHARS = 600;
 
-// Glic's captions are markdown source ("17\.3"); show them as the words that were spoken
+// Live's captions are markdown source ("17\.3"); show them as the words that were spoken
 const MARKDOWN_ESCAPE = /\\([\\`*_{}[\]()#+\-.!>|~])/g;
 
 export function unescapeMarkdown(text: string) {
   return text.replaceAll(MARKDOWN_ESCAPE, "$1");
 }
 
-// Keeps a prompt quick to type: the text turn is typed one trusted key event per character
+// Keeps a prompt short, so the answer comes quickly
 export function clip({ text, limit = MAX_CONTEXT_CHARS }: { text: string; limit?: number }) {
   return text.length <= limit ? text : `${text.slice(0, limit)}…`;
 }

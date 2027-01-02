@@ -7,29 +7,10 @@ import {
   classifyRefusal,
   classifyUtterance,
   IntentKind,
-  lightsCommand,
   needsApp,
   targetsApp,
   withholdsLink
 } from "./spoken-intent.ts";
-
-describe("lightsCommand", () => {
-  test("reads a clear command with its direction", () => {
-    assert.deepEqual(lightsCommand("turn on the lights"), { isOn: true });
-    assert.deepEqual(lightsCommand("please switch the lights off"), { isOn: false });
-  });
-
-  test("leaves questions and app requests alone", () => {
-    assert.equal(lightsCommand("are the lights on?"), undefined);
-    assert.equal(lightsCommand("remind me to turn off the lights"), undefined);
-  });
-
-  test("needs a switch verb and one direction", () => {
-    assert.equal(lightsCommand("the lights are bright"), undefined);
-    assert.equal(lightsCommand("turn the lights"), undefined);
-    assert.equal(lightsCommand("turn the lights on and off"), undefined);
-  });
-});
 
 describe("apps", () => {
   test("a refusal about an app is a need for the text path", () => {
@@ -87,13 +68,10 @@ describe("web", () => {
 });
 
 describe("classifyUtterance", () => {
-  test("tries lights, then apps, then the web", () => {
-    assert.deepEqual(classifyUtterance("turn off the lights"), {
-      kind: IntentKind.LIGHTS,
-      isOn: false
-    });
-    assert.deepEqual(classifyUtterance("add a meeting"), { kind: IntentKind.APP });
-    assert.deepEqual(classifyUtterance("send me a link about cats"), { kind: IntentKind.WEB });
+  test("tries apps, then the web, and leaves the rest to Live", () => {
+    assert.equal(classifyUtterance("turn off the lights"), undefined);
+    assert.equal(classifyUtterance("add a meeting"), IntentKind.APP);
+    assert.equal(classifyUtterance("send me a link about cats"), IntentKind.WEB);
     assert.equal(classifyUtterance("how are you"), undefined);
   });
 });
