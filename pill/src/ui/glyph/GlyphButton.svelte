@@ -19,6 +19,7 @@
     toolTip?: string | undefined;
     isMuted?: boolean;
     isHitTestVisible?: boolean;
+    isEnabled?: boolean;
     onpress?: () => void;
     flyout?: Snippet | undefined;
   }
@@ -52,6 +53,7 @@
   {...flyoutProps}
   gridColumn={props.column}
   horizontalContentAlignment="Stretch"
+  isEnabled={props.isEnabled ?? true}
   isHitTestVisible={props.isHitTestVisible ?? true}
   onclick={props.onpress ?? ignorePress}
   toolTip={props.toolTip}

@@ -10,6 +10,10 @@
 
   // What Gemini signs in with now; the card this opens is the one place to change it
   const CONNECTIONS = {
+    [EngineKind.ANONYMOUS]: {
+      glyph: Glyph.ACCOUNT,
+      detail: "Now: no account."
+    },
     [EngineKind.GOOGLE]: {
       glyph: Glyph.ACCOUNT,
       detail: "Now: your Google account."
@@ -25,8 +29,8 @@
 
 <MenuFlyoutItem
   onclick={() => sendAction({ kind: PillActionKind.OPEN_CONNECTION })}
-  text="Set up Gemini authentication"
-  toolTip="{connection.detail} Sign in with Google, sideload the extension in a Chromium browser, or use an API key."
+  text="Account"
+  toolTip="{connection.detail} Choose how Gemini Live connects."
   toolTipPlacement={TOOL_TIP_PLACEMENT}
 >
   {#snippet icon()}

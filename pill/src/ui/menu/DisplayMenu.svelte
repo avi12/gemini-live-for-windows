@@ -1,19 +1,17 @@
 <script lang="ts">
   import { menuOf } from "./menu.svelte.ts";
   import { describeDisplay } from "@/lib/display/display-labels.ts";
-  import { previewOf, setPreviewsOpen, syncPreviews } from "@/lib/display/display-previews.svelte.ts";
+  import { arePreviewsOpen, previewOf, setPreviewsOpen, syncPreviews } from "@/lib/display/display-previews.svelte.ts";
   import { pillPreview, sendAction, view } from "@/lib/view.svelte.ts";
   import { PillActionKind } from "@gemini-live/protocol/view";
   import type { PillView } from "@gemini-live/protocol/view";
   import { Button, Flyout, Image, TextBlock } from "winui-svelte/components";
 
   const menu = menuOf();
-  let isOpen = $state(false);
 
-  function setOpen(isNowOpen: boolean) {
-    isOpen = isNowOpen;
-    setPreviewsOpen(isNowOpen);
-  }
+  // The menu is open exactly while the previews are. Taken away while it is open (a display was unplugged,
+  // and one is nothing to pick from), it never tells that it closed
+  $effect(() => () => setPreviewsOpen(false));
 
   $effect(() => {
     syncPreviews({
@@ -49,7 +47,7 @@
     onclosing={menu.props.onclosing}
     placement={menu.props.placement}
     shouldConstrainToRootBounds={menu.props.shouldConstrainToRootBounds}
-    bind:open={() => isOpen, setOpen}
+    bind:open={arePreviewsOpen, setPreviewsOpen}
   >
     <stack-panel class="picker">
       {#each view.displays as display (display.id)}
