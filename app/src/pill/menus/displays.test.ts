@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { PillActionKind } from "@gemini-live/protocol/view";
 
+import { EngineKind } from "@/contracts/live-engine.ts";
 import { expectedView, LISTENING, started } from "@/pill/testing/expected-view.ts";
 import { PRIMARY, SECONDARY } from "@/pill/testing/fake-monitors.ts";
 import { createFakePill, settle } from "@/pill/testing/fake-pill.ts";
@@ -46,6 +47,27 @@ describe("displays and sharing", () => {
       displayId: SECONDARY.deviceName
     });
     assert.equal(pill.controller.view()?.sharedDisplay, null);
+  });
+
+  it("leaves a microphone opened while starting open when another display is picked too", async () => {
+    const pill = await started();
+    const gone = Promise.withResolvers<void>();
+    pill.engine.engine.dispose = () => gone.promise;
+    await pill.controller.apply({
+      kind: PillActionKind.SET_ENGINE,
+      engine: EngineKind.ANONYMOUS
+    });
+    await pill.controller.apply({ kind: PillActionKind.MUTE });
+    await pill.controller.apply({
+      kind: PillActionKind.SHARE,
+      displayId: SECONDARY.deviceName
+    });
+    assert.equal(pill.controller.view()?.isMuted, false);
+
+    gone.resolve();
+    await settle();
+    assert.equal(pill.engine.engine.isMuted, false);
+    assert.equal(pill.engine.engine.monitor, SECONDARY);
   });
 
   it("moves the share to the active display when the shared one is unplugged", async () => {

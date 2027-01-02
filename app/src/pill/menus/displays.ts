@@ -1,8 +1,9 @@
 import type { Monitor } from "@/contracts/monitor.ts";
 import { monitorName } from "@/contracts/monitor.ts";
 import type { PillContext } from "@/pill/context.ts";
-import { runInBackground } from "@/pill/context.ts";
-import { refreshMicrophones } from "@/pill/menus/microphones.ts";
+import { refreshAudioDevices } from "@/pill/menus/audio-devices.ts";
+import { moveSession } from "@/pill/session/session-state.ts";
+import { SessionEventKind } from "@/pill/session/state/session.ts";
 
 function describeMonitor(monitor: Monitor) {
   const primary = monitor.isPrimary ? " (primary)" : "";
@@ -11,23 +12,10 @@ function describeMonitor(monitor: Monitor) {
 
 export function showOn({ context, monitor }: { context: PillContext; monitor: Monitor }) {
   const { state, deps } = context;
-  if (!state.isShown) {
-    runInBackground({
-      context,
-      task: deps.previousApp.settle(),
-      name: "settling the previous app"
-    });
-  }
-
   state.pillMonitor = monitor;
-  state.isKeyPromptShown = false;
-  state.isExtensionNeeded = false;
-  state.isSigningIn = false;
-  state.extensionFolder = null;
   state.cameraProblem = null;
-  state.isShown = true;
   state.displays = deps.displays.all();
-  refreshMicrophones(context);
+  refreshAudioDevices(context);
   context.changed();
 }
 
@@ -36,6 +24,14 @@ function share({ context, monitor }: { context: PillContext; monitor: Monitor })
   const { conversation } = state;
   const isIdle = conversation === undefined;
   if (isIdle) {
+    // One that is being started is made on it
+    moveSession({
+      context,
+      event: {
+        kind: SessionEventKind.SHARE,
+        monitor
+      }
+    });
     return;
   }
 
