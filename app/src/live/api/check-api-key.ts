@@ -109,6 +109,7 @@ export async function checkApiKey({
       onInterrupted: ignore,
       onUserText: ignore,
       onModelText: ignore,
+      onAnswerOver: ignore,
       onStatus: ignore,
       onClosed: ignore
     }

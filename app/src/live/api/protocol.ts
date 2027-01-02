@@ -69,6 +69,7 @@ const transcriptionSchema = z.object({ text: z.string().default("") });
 
 const serverContentSchema = z.object({
   interrupted: z.boolean().default(false),
+  turnComplete: z.boolean().default(false),
   modelTurn: contentSchema.optional(),
   inputTranscription: transcriptionSchema.optional(),
   outputTranscription: transcriptionSchema.optional()

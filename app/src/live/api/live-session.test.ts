@@ -17,6 +17,21 @@ import {
   TEST_KEY
 } from "@/live/fakes.ts";
 
+const ANSWER_PIECE = {
+  serverContent: {
+    modelTurn: {
+      parts: [
+        {
+          inlineData: {
+            mimeType: "audio/pcm;rate=24000",
+            data: PCM_BASE64
+          }
+        }
+      ]
+    }
+  }
+};
+
 function setup(network = createFakeNetwork()) {
   const events: string[] = [];
   const logs: string[] = [];
@@ -44,6 +59,9 @@ function setup(network = createFakeNetwork()) {
       onModelText(text) {
         events.push(`model:${text}`);
       },
+      onAnswerOver() {
+        events.push("answerOver");
+      },
       onStatus(status) {
         events.push(`status:${status}`);
       },
@@ -69,6 +87,23 @@ async function opened(network = createFakeNetwork()) {
   return {
     ...fixture,
     first
+  };
+}
+
+// The next socket is open and has sent its setup, which the server has not answered yet
+async function reconnecting() {
+  const fixture = await opened();
+  fixture.network.leaveUnanswered();
+  fixture.first.serverSend({
+    goAway: {}
+  });
+  await flush();
+  const second = fixture.network.sockets[1];
+  assert.ok(second);
+  assert.equal(second.sent.length, 1);
+  return {
+    ...fixture,
+    second
   };
 }
 
@@ -303,6 +338,159 @@ describe("live session reconnect", () => {
       "closed:Reconnect failed: Could not reach the Live API"
     ]);
   });
+
+  it("sends nothing but the setup on the next socket until the server has accepted it", async () => {
+    const { session, second } = await reconnecting();
+    session.sendAudio(PCM_BYTES);
+    const isFrameSent = session.sendFrame(FRAME_BYTES);
+    assert.equal(isFrameSent, false);
+    assert.equal(second.sent.length, 1);
+  });
+
+  it("sends what was said meanwhile once the next socket is accepted, ahead of what is said from then on", async () => {
+    const { session, second } = await reconnecting();
+    const spoken = [Uint8Array.of(1, 1), Uint8Array.of(2, 2), Uint8Array.of(3, 3)];
+    const [first, next, last] = spoken;
+    assert.ok(first && next && last);
+    session.sendAudio(first);
+    session.sendAudio(next);
+    second.serverSend({
+      setupComplete: {}
+    });
+    session.sendAudio(last);
+    const heard = second.sent.flatMap(message =>
+      "realtimeInput" in message ? [message.realtimeInput.audio?.data] : []
+    );
+    assert.deepEqual(
+      heard,
+      spoken.map(pcm16 => Buffer.from(pcm16).toString("base64"))
+    );
+  });
+
+  it("hears nothing more from the socket it left", async () => {
+    const { first, second, events, audio } = await reconnecting();
+    first.serverSend(ANSWER_PIECE);
+    first.serverSend({
+      goAway: {}
+    });
+    first.raiseError();
+    second.serverSend({
+      setupComplete: {}
+    });
+    first.serverSend(ANSWER_PIECE);
+    assert.deepEqual(audio, []);
+    assert.deepEqual(events, [`status:${LiveStatus.RECONNECTING}`, `status:${LiveStatus.LISTENING}`]);
+  });
+
+  it("says nothing more when it is disposed while reconnecting", async () => {
+    const { session, second, events } = await reconnecting();
+    await session.dispose();
+    await flush();
+    assert.deepEqual(events, [`status:${LiveStatus.RECONNECTING}`]);
+    assert.equal(second.closes.length, 1);
+  });
+});
+
+describe("a goAway in the middle of an answer", () => {
+  // The first piece of the answer is heard, and the server has said that it is about to close
+  async function leaving() {
+    const fixture = await opened();
+    fixture.first.serverSend(ANSWER_PIECE);
+    fixture.first.serverSend({
+      goAway: {
+        timeLeft: "50s"
+      }
+    });
+    await flush();
+    return fixture;
+  }
+
+  it("goes on over the old socket, both ways", async () => {
+    const { session, network, first, events, audio } = await leaving();
+    first.serverSend(ANSWER_PIECE);
+    session.sendAudio(PCM_BYTES);
+    assert.equal(network.sockets.length, 1);
+    assert.equal(first.sent.length, 2);
+    assert.deepEqual(audio, [PCM_BYTES, PCM_BYTES]);
+    assert.deepEqual(events, []);
+  });
+
+  it("takes over once the turn is complete, from the newest handle", async () => {
+    const { network, first, events } = await leaving();
+    first.serverSend({
+      serverContent: {
+        generationComplete: true
+      }
+    });
+    first.serverSend({
+      sessionResumptionUpdate: {
+        resumable: true,
+        newHandle: "after the answer"
+      }
+    });
+    assert.equal(first.closes.length, 0);
+    first.serverSend({
+      serverContent: {
+        turnComplete: true
+      }
+    });
+    await flush();
+    assert.equal(first.closes.length, 1);
+    assert.deepEqual(setupOf(network.sockets[1]?.sent[0])?.sessionResumption, { handle: "after the answer" });
+    assert.deepEqual(events, ["answerOver", `status:${LiveStatus.RECONNECTING}`, `status:${LiveStatus.LISTENING}`]);
+  });
+
+  it("takes over when the person interrupts it", async () => {
+    const { network, first, events } = await leaving();
+    first.serverSend({
+      serverContent: {
+        interrupted: true
+      }
+    });
+    await flush();
+    assert.equal(network.sockets.length, 2);
+    assert.equal(events[0], "interrupted");
+  });
+
+  it("takes over when the server closes before the answer is over", async () => {
+    const { network, first, events } = await leaving();
+    first.serverClose({
+      code: 1011,
+      reason: "deadline expired"
+    });
+    await flush();
+    assert.equal(network.sockets.length, 2);
+    assert.deepEqual(events, ["answerOver", `status:${LiveStatus.RECONNECTING}`, `status:${LiveStatus.LISTENING}`]);
+  });
+
+  it("is let go by the app like any other", async () => {
+    const { session, network, first } = await leaving();
+    await session.dispose();
+    await flush();
+    assert.equal(first.closes.length, 1);
+    assert.equal(network.sockets.length, 1);
+  });
+});
+
+describe("the end of an answer", () => {
+  it("is said once, whether it is heard to its end or interrupted", async () => {
+    const { first, events } = await opened();
+    const complete = {
+      serverContent: {
+        turnComplete: true
+      }
+    };
+    first.serverSend(ANSWER_PIECE);
+    first.serverSend(complete);
+    first.serverSend(ANSWER_PIECE);
+    first.serverSend({
+      serverContent: {
+        interrupted: true
+      }
+    });
+    first.serverSend(complete);
+    assert.deepEqual(events, ["answerOver", "interrupted", "answerOver"]);
+  });
 });
 
 describe("live session dispose", () => {
@@ -318,5 +506,15 @@ describe("live session dispose", () => {
     assert.deepEqual(events, []);
     session.sendAudio(new Uint8Array([1]));
     assert.equal(first.sent.length, 1);
+  });
+
+  it("fails an open under way, and opens nothing afterwards", async () => {
+    const { session, network, events } = setup(createFakeNetwork({ isSetupAnswered: false }));
+    const pending = session.open();
+    await session.dispose();
+    await assert.rejects(pending, /Session ended/);
+    await assert.rejects(session.open(), /Session ended/);
+    assert.equal(network.sockets.length, 1);
+    assert.deepEqual(events, []);
   });
 });
