@@ -85,6 +85,10 @@
             "names": ["default_BardChatUi"]
           },
           {
+            "reason": "Gemini's web page names its request counter so in the address",
+            "names": ["_reqid"]
+          },
+          {
             "reason": "winui-svelte names its config hooks 'build:done', like WXT's",
             "names": ["build:done"]
           }
