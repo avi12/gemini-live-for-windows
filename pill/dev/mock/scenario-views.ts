@@ -1,6 +1,11 @@
-import path from "node:path";
-
-import { BREATHING_GLOW, EMPTY_PILL_VIEW, EngineKind, GlowMode, LiveStatus } from "@gemini-live/protocol/view";
+import {
+  BREATHING_GLOW,
+  ConnectionMethod,
+  EMPTY_PILL_VIEW,
+  EngineKind,
+  GlowMode,
+  LiveStatus
+} from "@gemini-live/protocol/view";
 import type { PillView } from "@gemini-live/protocol/view";
 
 // The views the mock host serves, one per scenario: what the pill would get from the app.
@@ -15,10 +20,11 @@ export const ScenarioName = {
   KEY_PROMPT: "keyPrompt",
   UPDATE_AVAILABLE: "updateAvailable",
   CAMERA_SHARED: "cameraShared",
-  EXTENSION_NEEDED: "extensionNeeded",
-  EXTENSION_SETUP: "extensionSetup",
+  CONNECT_CARD: "connectCard",
+  SIGNED_IN: "signedIn",
   STREAMING: "streaming",
-  VOICES: "voices"
+  VOICES: "voices",
+  SECTIONS: "sections"
 } as const;
 
 export type ScenarioName = (typeof ScenarioName)[keyof typeof ScenarioName];
@@ -61,6 +67,17 @@ const MICROPHONES = [
   }
 ];
 
+const SPEAKERS = [
+  {
+    id: "speaker-headset",
+    name: "Headset earphone"
+  },
+  {
+    id: "speaker-display",
+    name: "Display speakers"
+  }
+];
+
 const FIRST_DISPLAY_ID = MONITORS[0]?.id ?? null;
 const SECOND_DISPLAY_ID = MONITORS[1]?.id ?? null;
 
@@ -71,6 +88,7 @@ const IDLE: PillView = {
   pillDisplay: FIRST_DISPLAY_ID,
   microphones: MICROPHONES,
   microphoneId: "mic-headset",
+  speakers: SPEAKERS,
   glow: BREATHING_GLOW,
   isShown: true
 };
@@ -147,17 +165,38 @@ const LONG_CAPTIONS: PillView = {
   links: CAPTIONS.links.slice(0, 1)
 };
 
-// First launch: the extension is missing and its steps aren't open yet
-const EXTENSION_NEEDED: PillView = {
+// The connect card, with no way open yet
+const CONNECT_CARD: PillView = {
   ...IDLE,
-  status: "Setup: Gemini needs the browser extension",
-  isExtensionNeeded: true
+  status: LiveStatus.NEEDS_SETUP,
+  isMuted: true,
+  isMicLocked: true,
+  isConnectionOpen: true
+};
+
+// The connect card on the account's row, with someone signed in
+const SIGNED_IN: PillView = {
+  ...IDLE,
+  engine: EngineKind.ANONYMOUS,
+  isMuted: true,
+  isMicLocked: true,
+  isConnectionOpen: true,
+  canLeaveConnection: true,
+  isSigningIn: true,
+  isSignedIn: true,
+  activeMethod: ConnectionMethod.SIGN_IN,
+  googleAccount: {
+    name: "Alex Example",
+    pictureUri: null
+  }
 };
 
 export const SCENARIO_VIEWS: Record<ScenarioName, PillView> = {
   [ScenarioName.IDLE]: IDLE,
   // Starts bare; the mock host then streams a question and its answer into it (mock-host.ts)
   [ScenarioName.STREAMING]: IDLE,
+  // Starts on the conversation; the mock host then goes round the card's sections (mock-host.ts)
+  [ScenarioName.SECTIONS]: CAPTIONS,
   [ScenarioName.LISTENING]: {
     ...IDLE,
     glow: {
@@ -214,17 +253,12 @@ export const SCENARIO_VIEWS: Record<ScenarioName, PillView> = {
     isCameraShared: true,
     sharedDisplay: SECOND_DISPLAY_ID
   },
-  [ScenarioName.EXTENSION_NEEDED]: EXTENSION_NEEDED,
-  [ScenarioName.EXTENSION_SETUP]: {
-    ...EXTENSION_NEEDED,
-    extensionSetup: {
-      // Any folder that exists serves as the one to load
-      folder: path.resolve(import.meta.dirname, "../../../extension/.output/chrome-mv3"),
-      isPathFirst: false
-    }
-  },
+  [ScenarioName.CONNECT_CARD]: CONNECT_CARD,
+  [ScenarioName.SIGNED_IN]: SIGNED_IN,
   [ScenarioName.VOICES]: {
     ...IDLE,
+    isMuted: true,
+    isMicLocked: true,
     voicePicker: {
       voices: ["Polaris", "Glow", "Orbit", "Flare", "Pegasus", "Ursa", "Dipper", "Vega"].map(name => ({
         name,
@@ -233,7 +267,10 @@ export const SCENARIO_VIEWS: Record<ScenarioName, PillView> = {
       current: "Vega",
       shown: "Vega",
       playing: "Vega",
-      problem: null
+      problem: null,
+      isRefreshing: false,
+      isAdding: false,
+      isTrial: false
     }
   }
 };

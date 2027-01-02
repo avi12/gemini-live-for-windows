@@ -13,7 +13,7 @@
 </script>
 
 {#snippet description()}
-  {#if view.isSignInDone}
+  {#if view.isSignedIn}
     You are signed in with Google. Continue to use this account with Gemini.
   {:else}
     Sign in to your Google account in a window beside the pill. It closes by itself when you are done.
@@ -39,7 +39,7 @@
 {/snippet}
 
 {#snippet actions()}
-  {#if view.isSignInDone}
+  {#if view.isSignedIn}
     <!-- Going on, then under it what changes the account: three chips are wider than the card -->
     <stack-panel class="signed-in">
       <stack-panel class="chips">
@@ -77,10 +77,13 @@
 {/snippet}
 
 <!-- The step of "Sign in with Google": the window opened beside the pill is where it happens; once
-     someone has signed in, the step shows who and waits for them to continue -->
+     someone has signed in, the step shows who and waits for them to continue. Nobody is named otherwise -->
 <StepPanel {actions} {description}>
-  {#if view.googleAccount}
+  {#if view.isSignedIn && view.googleAccount}
     {@render profile(view.googleAccount)}
+  {/if}
+  {#if view.signInProblem}
+    <TextBlock class="live-error-text" automationLiveSetting="Assertive">{view.signInProblem}</TextBlock>
   {/if}
   <TermsNotice />
 </StepPanel>

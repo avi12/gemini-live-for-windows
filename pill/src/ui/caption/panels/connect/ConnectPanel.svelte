@@ -4,45 +4,47 @@
   import { Glyph, GlyphPath } from "@/ui/glyph/glyphs.ts";
   import ChipButton from "@/ui/caption/panels/ChipButton.svelte";
   import ChoiceButton from "@/ui/caption/panels/connect/ChoiceButton.svelte";
-  import ExtensionPanel from "@/ui/caption/panels/connect/ExtensionPanel.svelte";
   import KeyPanel from "@/ui/caption/panels/connect/KeyPanel.svelte";
   import SignInPanel from "@/ui/caption/panels/connect/SignInPanel.svelte";
   import Collapse from "@/ui/caption/panels/connect/Collapse.svelte";
   import { PathIcon, StackPanel, TextBlock } from "winui-svelte/components";
 
-  // The three ways to authenticate, each with the one thing it is for, and the same look. Sign-in
-  // leads: it needs no browser and no key. The gear menu's "Set up Gemini authentication" opens it.
-  const OPTIONS = [
+  // The ways to connect, each with the one thing it is for, and the same look. The gear menu's "Account"
+  // opens the card. No account leads: Live works with nothing set up. The account's row is about who is
+  // signed in, and the only place to manage it; its voices are the voice card's to offer, so it doesn't
+  const signedInAs = $derived(view.isSignedIn ? view.googleAccount : null);
+  const options = $derived([
+    {
+      glyph: Glyph.ACCOUNT,
+      method: ConnectionMethod.NONE,
+      name: "No account",
+      detail: "Talk, share your screen and choose a voice. No Google apps.",
+      helpText: "Uses Gemini Live with no sign-in",
+      action: {
+        kind: PillActionKind.SET_ENGINE,
+        engine: EngineKind.ANONYMOUS
+      },
+      panel: null,
+      isOpen: () => false,
+      close: {
+        kind: PillActionKind.CLOSE_CONNECTION
+      }
+    },
     {
       glyph: Glyph.ACCOUNT,
       method: ConnectionMethod.SIGN_IN,
-      name: "Sign in with Google",
-      detail: "Uses your Gemini subscription. No install.",
-      helpText: "Shows how signing in with Google works",
+      name: view.isSignedIn ? "Google account" : "Sign in with Google",
+      detail: signedInAs ? `Signed in: ${signedInAs.name}` : "Use Google apps and your Gemini subscription.",
+      helpText: view.isSignedIn
+        ? "Shows the Google account, to use, switch or disconnect it"
+        : "Shows how to sign in with your Google account",
       action: {
         kind: PillActionKind.OPEN_SIGN_IN_STEPS
       },
-      isChromiumNeeded: false,
       panel: SignInPanel,
       isOpen: () => view.isSigningIn,
       close: {
         kind: PillActionKind.CANCEL_SIGN_IN
-      }
-    },
-    {
-      glyph: Glyph.EXTENSION,
-      method: ConnectionMethod.EXTENSION,
-      name: "Sideload the extension",
-      detail: "Uses a Chromium browser's signed-in account.",
-      helpText: "Shows how to add the companion extension to a Chromium browser",
-      action: {
-        kind: PillActionKind.OPEN_EXTENSION_STEPS
-      },
-      isChromiumNeeded: true,
-      panel: ExtensionPanel,
-      isOpen: () => view.extensionSetup !== null,
-      close: {
-        kind: PillActionKind.CLOSE_EXTENSION_STEPS
       }
     },
     {
@@ -55,21 +57,18 @@
         kind: PillActionKind.SET_ENGINE,
         engine: EngineKind.API_KEY
       },
-      isChromiumNeeded: false,
       panel: KeyPanel,
       isOpen: () => view.isKeyPromptShown,
       close: {
         kind: PillActionKind.CANCEL_KEY
       }
     }
-  ] as const;
-
-  const options = $derived(OPTIONS.filter(option => !option.isChromiumNeeded || !view.isChromiumMissing));
+  ] as const);
 
   // Choosing the key engine asks for the key by itself; when it is already chosen, nothing would
   // change, so the same button asks for a new key
   // Pressing a way that is open closes its steps again
-  function choose(option: (typeof OPTIONS)[number]) {
+  function choose(option: (typeof options)[number]) {
     if (option.isOpen()) {
       sendAction(option.close);
       return;
@@ -101,7 +100,7 @@
       </StackPanel>
     {/if}
   </grid>
-  {#each options as option (option.name)}
+  {#each options as option (option.method)}
     {@const isOpen = option.isOpen()}
     {@const Steps = option.panel}
     <stack-panel class="way">
@@ -115,9 +114,11 @@
         onclick={() => choose(option)}
       />
       <!-- Its steps open right under it, and the ways below slide down with them -->
-      <Collapse {isOpen}>
-        <Steps />
-      </Collapse>
+      {#if Steps}
+        <Collapse {isOpen}>
+          <Steps />
+        </Collapse>
+      {/if}
     </stack-panel>
   {/each}
 </StackPanel>

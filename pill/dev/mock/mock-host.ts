@@ -19,6 +19,15 @@ const LEVEL_SWING = 0.3;
 const LEVEL_BASE = 0.6;
 const SPEECH_PERIOD_TICKS = 40;
 const SPEECH_PAUSE_TICKS = 12;
+const SECTION_TICK_MILLISECONDS = 1500;
+const SECTION_ROUND = [
+  ScenarioName.CAPTIONS,
+  ScenarioName.VOICES,
+  ScenarioName.CONNECT_CARD,
+  ScenarioName.CAPTIONS,
+  ScenarioName.CONNECT_CARD,
+  ScenarioName.VOICES
+] as const;
 const STREAM_TICK_MILLISECONDS = 200;
 const STREAM_DELAY_TICKS = 10;
 const STREAMED_ANSWER =
@@ -41,6 +50,7 @@ export function serveMockView({ transport, scenario }: { transport: Transport; s
     onError: error => report(error.message)
   });
   let current: PillView | undefined;
+  let isWindowUp = false;
   let levelTimer: ReturnType<typeof setInterval> | undefined;
 
   messaging.onMessage(MessageType.action, message => {
@@ -117,6 +127,23 @@ export function serveMockView({ transport, scenario }: { transport: Transport; s
     }, STREAM_TICK_MILLISECONDS);
   }
 
+  // From one section of the card to the next, in both directions between every two
+  function animateSections() {
+    let tick = 0;
+    levelTimer = setInterval(() => {
+      // Changes sent before the window is up would all land at once
+      if (!isWindowUp) {
+        return;
+      }
+
+      tick += 1;
+      const next = SECTION_ROUND[tick % SECTION_ROUND.length];
+      if (next) {
+        publish(scenarioView(next));
+      }
+    }, SECTION_TICK_MILLISECONDS);
+  }
+
   function show(name: ScenarioName) {
     clearInterval(levelTimer);
     const next = scenarioView(name);
@@ -131,6 +158,10 @@ export function serveMockView({ transport, scenario }: { transport: Transport; s
       animateStream(next);
     }
 
+    if (name === ScenarioName.SECTIONS) {
+      animateSections();
+    }
+
     report(`scenario ${name}`);
   }
 
@@ -138,6 +169,10 @@ export function serveMockView({ transport, scenario }: { transport: Transport; s
 
   return {
     show,
+    windowIsUp() {
+      isWindowUp = true;
+      report("the window is up");
+    },
     close() {
       clearInterval(levelTimer);
       messaging.close();

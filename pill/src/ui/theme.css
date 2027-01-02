@@ -39,7 +39,8 @@
   --live-disabled-outline: rgb(29 27 32 / 0.12);
   --live-hover-layer: rgb(31 31 31 / 0.08);
   --live-pressed-layer: rgb(31 31 31 / 0.1);
-  --live-card-surface: rgb(243 237 247 / 0.94);
+  /* Solid: the card holds text, and whatever is behind the window would show through it */
+  --live-card-surface: #f3edf7;
 
   /* The pill's glass, sampled from Gemini Live on Android: white that turns blue toward its bottom
      edge, near-black icons and a grey invitation to ask */
@@ -72,7 +73,7 @@
     --live-disabled-outline: rgb(227 227 227 / 0.12);
     --live-hover-layer: rgb(227 227 227 / 0.08);
     --live-pressed-layer: rgb(227 227 227 / 0.1);
-    --live-card-surface: rgb(47 47 49 / 0.88);
+    --live-card-surface: #2f2f31;
 
     /* Navy glass, its bottom edge lit deep blue with a cyan core in the middle */
     --pill-ink: #e3e3e3;
@@ -190,6 +191,8 @@ text-block {
 
 /* The pill's icons: light ink straight on the glass, a faint wash under the pointer */
 .live-bare-button {
+  --button-background-disabled: transparent;
+  --button-border-brush-disabled: transparent;
   width: 48px;
   height: 48px;
   border-radius: 24px;
@@ -259,30 +262,12 @@ text-block {
   --button-foreground-pressed: var(--live-text);
 }
 
-/* The tinted box of a way's icon, and of something to drag out of the window (the extension folder):
-   that one's M3 Expressive icon container is the handle */
-.live-choice-icon-box,
-.live-drag-tile-icon-box {
+/* The tinted box of a way's icon */
+.live-choice-icon-box {
   width: 40px;
   height: 40px;
   border-radius: 14px;
   background-color: var(--live-share);
-}
-
-/* A step's number, in the same tint as a way's icon */
-.live-step-number {
-  width: 24px;
-  height: 24px;
-  border-radius: 12px;
-  background-color: var(--live-share);
-}
-
-/* The number inside it, dark on the tint like the way's icon, and what the step asks in the main text
-   colour: it is the instruction, not a hint */
-.live-step-number-text {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--live-on-share);
 }
 
 /* The tag on the way that is in use: a small tinted pill, dark on the tint like the icon */
@@ -296,11 +281,6 @@ text-block {
   font-size: 12px;
   font-weight: 600;
   color: var(--live-on-share);
-}
-
-.live-step-text {
-  font-size: 14px;
-  color: var(--live-text);
 }
 
 .live-choice-icon {
@@ -321,17 +301,7 @@ text-block {
   color: var(--live-text);
 }
 
-.live-drag-tile-icon {
-  width: 24px;
-  height: 24px;
-  color: var(--live-on-share);
-}
-
-.live-drag-tile-label {
-  color: var(--live-text);
-}
-
-/* The rule that sets a panel (the extension's setup, a camera note) apart from the transcript above it */
+/* The rule that sets a panel (the connect card, a camera note) apart from the transcript above it */
 .live-divider {
   height: 1px;
   margin: 6px 0 2px;
@@ -474,6 +444,26 @@ text-block {
   }
 }
 
+/* In line with the speakers below, which keep clear of the list's scroll bar */
+.voice-refresh {
+  margin-right: 16px;
+}
+
+/* The refresh arrow turns until Google has answered */
+.voice-refresh-turning {
+  animation: voice-refresh-turning 900ms linear infinite;
+}
+
+@keyframes voice-refresh-turning {
+  from {
+    rotate: 0deg;
+  }
+
+  to {
+    rotate: 360deg;
+  }
+}
+
 /* The screen's one filled button */
 .live-confirm {
   min-height: 32px;
@@ -511,10 +501,20 @@ text-block {
   grid-column: 1;
 }
 
-/* The conversation keeps to the bottom of the place, beside the pill, so as the voice card folds away
-   only the card's top edge moves, never the lines */
-.conversation-place {
-  align-self: end;
+/* While one section gives way to the next, the card glides from the height of the one to the other's.
+   It starts gently: building the section that comes in keeps the window busy for the first frames, and a
+   curve fast at its start was past most of the way by the first one drawn. The length is part of
+   Motion.SWAP_MILLISECONDS */
+.sections-gliding {
+  height: auto;
+  interpolate-size: allow-keywords;
+  transition: height 320ms cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sections-gliding {
+    transition: none;
+  }
 }
 
 /* The scroll bar draws over the list's right edge, so the speakers keep clear of it */

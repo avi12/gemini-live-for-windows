@@ -118,6 +118,7 @@ export async function runMock() {
     port: link.port2,
     isFakeCapture: true
   });
+  worker.once("message", () => host.windowIsUp());
   watchKeys({
     onPick: host.show,
     onQuit: () => worker.terminate()

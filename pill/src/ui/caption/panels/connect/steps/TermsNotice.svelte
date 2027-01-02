@@ -7,7 +7,7 @@
   const TERMS_PAGE = "https://policies.google.com/terms/generative-ai";
 </script>
 
-<!-- Shown under every way that uses a Google account, which Gemini's terms may not allow for this -->
+<!-- Shown where a Google account is connected, which Gemini's terms may not allow for this -->
 <TextBlock class="live-supporting-text">
   This may go against Gemini's Terms of Service.
   <Hyperlink

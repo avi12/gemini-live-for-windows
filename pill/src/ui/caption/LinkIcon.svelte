@@ -11,17 +11,12 @@
 
   const ICON_SIZE = 18;
 
-  // A page whose icon could not be had wears the generic link icon, as a search page wears its own
-  const failure: { isFailed: boolean } = $state({ isFailed: false });
+  // A page whose icon could not be had wears the generic link icon, as a search page wears its own. The
+  // icon that failed is what is kept: a chip is reused for another link while the tray updates
+  let failedUri: string | null = $state(null);
 
   const glyph = $derived(link.isSearch ? Glyph.SEARCH : Glyph.LINK);
-  const isGlyphShown = $derived(link.isSearch || failure.isFailed);
-
-  // A chip is reused for another link while the tray updates
-  $effect(() => {
-    void link.faviconUri;
-    failure.isFailed = false;
-  });
+  const isGlyphShown = $derived(link.isSearch || link.faviconUri === failedUri);
 </script>
 
 {#if isGlyphShown}
@@ -31,7 +26,7 @@
     class="link-icon-image"
     height={ICON_SIZE}
     onimagefailed={() => {
-      failure.isFailed = true;
+      failedUri = link.faviconUri;
     }}
     source={link.faviconUri}
     width={ICON_SIZE}
