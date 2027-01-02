@@ -4,11 +4,11 @@ import { describe, it } from "node:test";
 import { KeyTrigger } from "@/core/instance/key-trigger.ts";
 import { KeySource } from "@/entry/activation/protocol.ts";
 import {
-  createTriggerRelay,
   FORWARDED_ECHO_MILLISECONDS,
   REPEAT_ECHO_FROM_MILLISECONDS,
   REPEAT_ECHO_UNTIL_MILLISECONDS
-} from "@/wiring/main-thread/triggers/trigger-relay.ts";
+} from "@/wiring/main-thread/triggers/press-state.ts";
+import { createTriggerRelay } from "@/wiring/main-thread/triggers/trigger-relay.ts";
 
 const ECHO_DELAY_MILLISECONDS = 3500;
 
@@ -67,6 +67,72 @@ describe("the trigger relay", () => {
   });
 });
 
+const FORWARDED_TAP = pressOf({
+  trigger: KeyTrigger.TAP,
+  source: KeySource.FORWARDED
+});
+const COLD_START_TAP = pressOf({
+  trigger: KeyTrigger.TAP,
+  source: KeySource.COLD_START
+});
+
+describe("presses while the app starts", () => {
+  function setup() {
+    const heard: KeyTrigger[] = [];
+    const relay = createTriggerRelay();
+    return {
+      relay,
+      heard,
+      attach: () => relay.attach(trigger => heard.push(trigger))
+    };
+  }
+
+  it("counts a tap made before the app was ready together with the one that started it", () => {
+    const { relay, heard, attach } = setup();
+    relay.send(FORWARDED_TAP);
+    attach();
+    relay.send(COLD_START_TAP);
+    assert.deepEqual(heard, [KeyTrigger.TAP]);
+  });
+
+  it("counts taps once until the pill is up, and every one from there on", () => {
+    const { relay, heard, attach } = setup();
+    attach();
+    relay.send(COLD_START_TAP);
+    relay.send(FORWARDED_TAP);
+    relay.send(FORWARDED_TAP);
+    assert.deepEqual(heard, [KeyTrigger.TAP]);
+
+    relay.up();
+    relay.send(FORWARDED_TAP);
+    relay.send(FORWARDED_TAP);
+    assert.deepEqual(heard, [KeyTrigger.TAP, KeyTrigger.TAP, KeyTrigger.TAP]);
+  });
+
+  it("passes the first tap on after a start nobody asked for, also once the pill is up", () => {
+    const { relay, heard, attach } = setup();
+    attach();
+    relay.up();
+    relay.send(FORWARDED_TAP);
+    assert.deepEqual(heard, [KeyTrigger.TAP]);
+  });
+
+  it("leaves holding the key as it is", () => {
+    const { relay, heard, attach } = setup();
+    attach();
+    for (const trigger of [KeyTrigger.HOLD_START, KeyTrigger.HOLD_STOP]) {
+      relay.send(
+        pressOf({
+          trigger,
+          source: KeySource.FORWARDED
+        })
+      );
+    }
+
+    assert.deepEqual(heard, [KeyTrigger.HOLD_START, KeyTrigger.HOLD_STOP]);
+  });
+});
+
 describe("the shell's echo of a fast-path press", () => {
   function setup() {
     const clock = { at: 0 };
@@ -75,6 +141,7 @@ describe("the shell's echo of a fast-path press", () => {
       now: () => clock.at,
       log: message => logged.push(message)
     });
+    relay.up();
     const heard: KeyTrigger[] = [];
     relay.attach(trigger => heard.push(trigger));
     return {

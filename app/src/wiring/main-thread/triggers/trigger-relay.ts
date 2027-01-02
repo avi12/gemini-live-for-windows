@@ -1,20 +1,8 @@
 import type { KeyTrigger } from "@/core/instance/key-trigger.ts";
-import { KeySource } from "@/entry/activation/protocol.ts";
-
-// After the fast path hears a press, the shell still launches the protocol URI a few seconds later
-// (measured: about 3.5 s), and that second copy forwards the same press. It would toggle the pill
-// straight back, so a forwarded press inside this window of a fast-path one is that echo.
-export const FORWARDED_ECHO_MILLISECONDS = 8000;
-
-// The shell also repeats a fast-path tap itself, measured 3.3 to 3.5 s after the press. Only that
-// band is treated as the repeat, so a quick second press by the user still counts.
-export const REPEAT_ECHO_FROM_MILLISECONDS = 2800;
-export const REPEAT_ECHO_UNTIL_MILLISECONDS = 4200;
-
-interface Press {
-  trigger: KeyTrigger;
-  source: KeySource;
-}
+import type { KeyTriggerPayload } from "@/entry/activation/protocol.ts";
+import { createMachine } from "@/lib/state/machine.ts";
+import { NO_PRESS_YET, PressEventKind, PressVerdict, stepPress } from "@/wiring/main-thread/triggers/press-state.ts";
+import type { PressEvent, PressState } from "@/wiring/main-thread/triggers/press-state.ts";
 
 // Hands key triggers to the pill controller once it exists. A press that arrives while the app is
 // still starting (the pipe is served before the controller is built) waits instead of being lost.
@@ -27,50 +15,59 @@ export function createTriggerRelay({
 } = {}) {
   let target: ((trigger: KeyTrigger) => void) | undefined;
   const waiting: KeyTrigger[] = [];
-  let lastFastPathAt: number | undefined;
 
-  function isEcho({ source }: Press) {
-    const previousAt = lastFastPathAt;
-    const isFirstPress = previousAt === undefined;
-    if (isFirstPress) {
-      return false;
+  function handOver(trigger: KeyTrigger) {
+    if (target) {
+      target(trigger);
+      return;
     }
 
-    const elapsed = now() - previousAt;
-    const isForwardedEcho = source === KeySource.FORWARDED && elapsed < FORWARDED_ECHO_MILLISECONDS;
-    const isRepeatedEcho =
-      source === KeySource.FAST_PATH &&
-      elapsed >= REPEAT_ECHO_FROM_MILLISECONDS &&
-      elapsed < REPEAT_ECHO_UNTIL_MILLISECONDS;
-    return isForwardedEcho || isRepeatedEcho;
+    waiting.push(trigger);
   }
 
+  const presses = createMachine<PressState, PressEvent>({
+    initial: NO_PRESS_YET,
+    step: stepPress,
+    stayOf: ({ phase }) => phase,
+    follow({ state, event }) {
+      const isOther = event.kind !== PressEventKind.PRESSED;
+      if (isOther) {
+        return;
+      }
+
+      const { trigger, source } = event.press;
+      log(`key: ${trigger} from ${source}`);
+      const isDropped = state.verdict !== PressVerdict.COUNTED;
+      if (isDropped) {
+        log(`key: dropped the ${trigger}: ${state.verdict}`);
+        return;
+      }
+
+      handOver(trigger);
+    }
+  });
+
   return {
-    send(press: Press) {
-      log(`key: ${press.trigger} from ${press.source}`);
-
-      if (isEcho(press)) {
-        log(`key: dropped the shell's echo of a ${press.trigger}`);
-        return;
-      }
-
-      const isFastPath = press.source === KeySource.FAST_PATH;
-      if (isFastPath) {
-        lastFastPathAt = now();
-      }
-
-      if (target) {
-        target(press.trigger);
-        return;
-      }
-
-      waiting.push(press.trigger);
+    send(press: KeyTriggerPayload) {
+      presses.send({
+        kind: PressEventKind.PRESSED,
+        press,
+        at: now()
+      });
     },
     attach(next: (trigger: KeyTrigger) => void) {
       target = next;
       for (const trigger of waiting.splice(0)) {
         next(trigger);
       }
+    },
+    /** The pill is on the screen: from here on every tap counts. */
+    up() {
+      presses.send({ kind: PressEventKind.PILL_UP });
+    },
+    /** The app is on its way out: from here on no press is followed. */
+    leave() {
+      presses.send({ kind: PressEventKind.LEFT });
     }
   };
 }
