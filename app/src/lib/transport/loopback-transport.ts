@@ -1,7 +1,7 @@
 import type { Transport } from "@gemini-live/messaging";
 
 // Two transports wired to each other in one process: what `first` posts, `second` receives, as a
-// JSON copy, the way every other channel (the pages' bridge, the extension's socket) carries it
+// JSON copy, the way every other channel (the pages' bridge, the single-instance socket) carries it
 export function createLoopback() {
   const listeners = {
     first: new Set<(envelope: unknown) => void>(),
