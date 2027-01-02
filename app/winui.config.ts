@@ -30,6 +30,8 @@ export default defineConfig({
   },
   build: {
     threadFormat,
+    // V8 keeps a bundle's text in memory for as long as its thread runs
+    isMinified: true,
     entries: {
       window: path.join(SRC, "window.ts"),
       [WorkerEntry.AUDIO]: path.join(SRC, "media", "audio", "audio-worker.ts"),
@@ -60,6 +62,17 @@ export default defineConfig({
     }
   },
   vite: {
-    plugins: [aliasPlugin()]
+    plugins: [aliasPlugin()],
+    build: {
+      rolldownOptions: {
+        output: {
+          // One character above U+00FF makes V8 keep the whole text in two bytes a character
+          charset: "ascii",
+          // winui-svelte tells controls and canvas overloads apart by the names of their classes
+          // (its renderer/host/core/attributes.ts and win2d/canvas/overloads.ts)
+          keepNames: true
+        }
+      }
+    }
   }
 });
