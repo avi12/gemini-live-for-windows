@@ -17,7 +17,10 @@
   const SPEECH_LEVEL = 0.2;
   const WAVEFORM_HOLD_MILLISECONDS = 900;
   let isSpeechRecent = $state(false);
+  let hold: NodeJS.Timeout | undefined;
 
+  // Only more speech starts the hold over: quiet lets it run out. Stopped by the quiet as well, the
+  // waveform stayed for good after the first word.
   $effect(() => {
     const isSpeech = voice.loudness > SPEECH_LEVEL;
     if (!isSpeech) {
@@ -25,11 +28,13 @@
     }
 
     isSpeechRecent = true;
-    const hold = setTimeout(() => {
+    clearTimeout(hold);
+    hold = setTimeout(() => {
       isSpeechRecent = false;
     }, WAVEFORM_HOLD_MILLISECONDS);
-    return () => clearTimeout(hold);
   });
+
+  $effect(() => () => clearTimeout(hold));
 
   const isShowingWaveform = $derived(isListening && isSpeechRecent);
   const statusText = $derived(isListening ? "Ask Gemini" : view.status);

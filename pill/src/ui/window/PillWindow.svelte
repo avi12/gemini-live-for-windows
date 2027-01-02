@@ -22,11 +22,12 @@
   import CaptionCard from "@/ui/caption/CaptionCard.svelte";
   import { collapse } from "@/ui/fold/collapse.svelte.ts";
   import { foldWithPill } from "@/ui/motion/card-fold.ts";
-  import { pillShowMotion } from "@/ui/motion/pill-show.ts";
   import Glow from "@/ui/pill/Glow.svelte";
   import Pill from "@/ui/pill/Pill.svelte";
   import { heldWindowRegions } from "@/ui/window/held-regions.svelte.ts";
-  import { measureParts, PillPart, trackPart } from "@/ui/window/places.svelte.ts";
+  import { PillPart, trackPart } from "@/ui/window/places.svelte.ts";
+  import { ShowEvent, ShowPhase } from "@/ui/window/show/show-phase.ts";
+  import { pillShow } from "@/ui/window/show/show-state.svelte.ts";
   import { themeRebuilds } from "@/ui/window/theme-rebuild.svelte.ts";
   import { shownRegionOf } from "@/ui/window/window-clip.svelte.ts";
   import { dockPillWindow, followDisplayChanges, RISE_ROOM } from "@/ui/window/window-dock.ts";
@@ -50,34 +51,11 @@
   const settings = systemSettings();
   const content = elementSize();
   const windowRef: { handle: WindowHandle | undefined } = $state({ handle: undefined });
-  let isExitDone = $state(true);
-  let isDocked = $state(false);
 
   const theme = themeRebuilds(() => settings.isDarkTheme);
 
-  // Cut to what it shows only once the entrance is over (see shownRegionOf)
-  let isEntered = $state(false);
-
-  const isWindowHidden = $derived(!isDocked && isExitDone);
-
   // The pill is built once, with the window, and each show and hide plays on it
-  const showMotion = pillShowMotion({
-    onEntered() {
-      // The rise ran no layout pass, so the places are still where it started
-      measureParts();
-      isEntered = true;
-    },
-    onExitStarted() {
-      isEntered = false;
-    },
-    onExited() {
-      isExitDone = true;
-    }
-  });
-
-  $effect(() => {
-    showMotion.show(view.isShown && isDocked);
-  });
+  const show = pillShow();
   const isBeingCaptured = $derived(arePreviewsOpen());
 
   const regions = heldWindowRegions();
@@ -90,16 +68,8 @@
     void displayLayout;
     void view.pillDisplay;
 
-    if (!view.isShown) {
-      isDocked = false;
-      return;
-    }
-
-    isDocked = dock();
-
-    if (isDocked) {
-      isExitDone = false;
-    }
+    const isOnDisplay = view.isShown && dock();
+    show.tell(isOnDisplay ? ShowEvent.SHOW : ShowEvent.HIDE);
   });
 
   function dock() {
@@ -141,7 +111,7 @@
   isAlwaysOnTop
   isBorderless
   isExcludedFromCapture={isBeingCaptured}
-  isHidden={isWindowHidden}
+  isHidden={show.phase === ShowPhase.HIDDEN}
   isResizable={false}
   isToolWindow
   maxHeight={MAX_WINDOW_HEIGHT}
@@ -149,7 +119,7 @@
   onclosed={exitApplication}
   onscalechanged={rescale}
   passthroughRegions={regions.passthroughRegions}
-  shownRegion={shownRegionOf(isEntered)}
+  shownRegion={shownRegionOf(show.phase === ShowPhase.RESTING)}
   sizeToContent="both"
   theme={settings.isDarkTheme ? "dark" : "light"}
   title="Gemini Live"
@@ -167,7 +137,7 @@
     {#key theme.epoch}
       <!-- Built once and kept while hidden: building it on each show took longer than the rise, and
            the window showed nothing until the pill appeared already at rest -->
-      <stack-panel class="dock" {@attach showMotion.attach}>
+      <stack-panel class="dock" {@attach show.attach}>
         <!-- Kept in the layout while folded, only unseen (foldWithPill owns its opacity); the clip
              around the orb leaves it out entirely once the orb settles -->
         <!-- The window takes the card's own height (sizeToContent), so it grows and shrinks with the card -->

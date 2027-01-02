@@ -19,6 +19,10 @@
   const hasDisplayPicker =$derived(view.displays.length >= MIN_DISPLAYS_TO_PICK);
 
   const micLabel = $derived.by(() => {
+    if (view.isMicLocked) {
+      return "Microphone off until this card closes";
+    }
+
     if (view.isMuted) {
       return "Unmute microphone";
     }
@@ -71,6 +75,7 @@
   <GlyphButton
     {column}
     glyphSize={GLYPH_SIZE}
+    isEnabled={!view.isMicLocked}
     isMuted={view.isMuted}
     kind={GlyphButtonKind.BARE}
     label={micLabel}
@@ -79,7 +84,7 @@
     toolTip={micLabel}
   >
     {#snippet icon()}
-      <grid>
+      <grid class="mic" class:mic-locked={view.isMicLocked}>
         <PillIcon class={micFill} icon={PillIconShape.MICROPHONE} size={GLYPH_SIZE} />
         {#if view.isMuted}
           <PillIcon class={micFill} icon={PillIconShape.SLASH} size={GLYPH_SIZE} />
@@ -201,5 +206,15 @@
 
   .slot {
     align-self: center;
+  }
+
+  .mic {
+    opacity: 1;
+    transition: opacity 200ms ease-out;
+  }
+
+  /* As faint as the other disabled controls */
+  .mic-locked {
+    opacity: 0.38;
   }
 </style>
