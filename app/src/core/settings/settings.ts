@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { appDataDir } from "@gemini-live/protocol/app-data";
 
+import { UNNAMED_ACCOUNT } from "@/contracts/google-account.ts";
+import { EngineKind } from "@/contracts/live-engine.ts";
 import { log } from "@/core/log/log.ts";
 import { userSecret } from "@/core/secret/user-secret.ts";
 import type { UserSecret } from "@/core/secret/user-secret.ts";
@@ -10,7 +12,8 @@ import { writeFileAtomic } from "@/lib/atomic-file.ts";
 import { isMissingFileError } from "@/lib/error-guards.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 
-import { defaultSettings, serializeSettings, settingsFileSchema } from "./settings-file.ts";
+import { KeyNotSealedError } from "./key-not-sealed-error.ts";
+import { defaultSettingsFile, serializeSettings, settingsFileSchema } from "./settings-file.ts";
 import type { Settings } from "./settings-file.ts";
 
 const SETTINGS_FILE = "settings.json";
@@ -48,14 +51,15 @@ async function loadFrom({ filePath, writeLog }: { filePath: string; writeLog: (m
     filePath,
     writeLog
   });
+  const file =
+    text === undefined
+      ? defaultSettingsFile()
+      : parseSettings({
+          text,
+          writeLog
+        });
   return {
-    settings:
-      text === undefined
-        ? defaultSettings()
-        : parseSettings({
-            text,
-            writeLog
-          }),
+    ...file,
     isFirstRun: isMissing
   };
 }
@@ -72,7 +76,7 @@ function parseSettings({ text, writeLog }: { text: string; writeLog: (message: s
     writeLog(`settings unreadable, using defaults: ${errorMessage(error)}`);
   }
 
-  return defaultSettings();
+  return defaultSettingsFile();
 }
 
 function unsealApiKey({
@@ -95,9 +99,21 @@ function unsealApiKey({
   }
 }
 
+function sealApiKey({ key, secret }: { key: string; secret: UserSecret }) {
+  const plain = Buffer.from(key.trim(), "utf8");
+  try {
+    return Buffer.from(secret.seal({ plain })).toString("base64");
+  } catch (error) {
+    throw new KeyNotSealedError(error);
+  } finally {
+    plain.fill(0);
+  }
+}
+
 export function createSettingsStore({ dir, env, secret, writeLog }: SettingsDependencies) {
   const filePath = path.join(dir, SETTINGS_FILE);
 
+  // The settings as they are now. Saves need no order of their own: the writes of one file are queued
   function save(settings: Settings) {
     return writeFileAtomic({
       filePath,
@@ -113,23 +129,38 @@ export function createSettingsStore({ dir, env, secret, writeLog }: SettingsDepe
     return settings;
   }
 
-  // On a first run the defaults are written right away, so only this launch counts as one
-  async function loadAtStart() {
-    const loaded = await loadFrom({
+  // A first run's defaults and an older version's settings are written right away, so each is dealt with
+  // once. Google was the default before Live needed no account: a saved sign-in shows the person uses
+  // it, and they go on signed in; without one there is nothing to go on with, and Live needs no account.
+  async function loadAtStart({ hasGoogleSession }: { hasGoogleSession: () => Promise<boolean> }) {
+    const { settings, isFirstRun, isFromOlderVersion } = await loadFrom({
       filePath,
       writeLog
     });
-    if (!loaded.isFirstRun) {
-      return loaded;
+    const isGoogleCarriedOver = isFromOlderVersion && settings.engine === EngineKind.GOOGLE;
+    if (isGoogleCarriedOver) {
+      const isSignedIn = await hasGoogleSession();
+      settings.engine = isSignedIn ? EngineKind.GOOGLE : EngineKind.ANONYMOUS;
+
+      if (isSignedIn) {
+        settings.googleAccount ??= UNNAMED_ACCOUNT;
+      }
+
+      writeLog(`settings: from an older version, Google ${isSignedIn ? "stays, signed in" : "was never signed in"}`);
     }
 
-    try {
-      await save(loaded.settings);
-    } catch (error) {
-      writeLog(`settings not written: ${errorMessage(error)}`);
+    if (isFirstRun || isFromOlderVersion) {
+      try {
+        await save(settings);
+      } catch (error) {
+        writeLog(`settings not written: ${errorMessage(error)}`);
+      }
     }
 
-    return loaded;
+    return {
+      settings,
+      isFirstRun
+    };
   }
 
   // GEMINI_API_KEY wins, so a key can be rotated without touching the app
@@ -151,14 +182,12 @@ export function createSettingsStore({ dir, env, secret, writeLog }: SettingsDepe
     });
   }
 
+  // In use from here on, also when it then cannot be written
   async function setApiKey({ settings, key }: { settings: Settings; key: string }) {
-    const plain = Buffer.from(key.trim(), "utf8");
-    try {
-      settings.protectedApiKey = Buffer.from(secret.seal({ plain })).toString("base64");
-    } finally {
-      plain.fill(0);
-    }
-
+    settings.protectedApiKey = sealApiKey({
+      key,
+      secret
+    });
     await save(settings);
   }
 
@@ -183,8 +212,8 @@ function sharedStore() {
   return shared;
 }
 
-export function loadSettingsAtStart() {
-  return sharedStore().loadAtStart();
+export function loadSettingsAtStart(options: { hasGoogleSession: () => Promise<boolean> }) {
+  return sharedStore().loadAtStart(options);
 }
 
 export function saveSettings(settings: Settings) {
