@@ -21,8 +21,6 @@ export interface CaptureManagerOptions {
   scheduler?: CaptureScheduler;
 }
 
-export type CaptureManager = ReturnType<typeof createCaptureManager>;
-
 interface RunningFeed {
   targetFramesPerSecond: number;
   feed: CaptureFeed;

@@ -54,7 +54,6 @@ const captureSourceSchema = z.object({
   }),
   close: VOID_METHOD_SCHEMA
 });
-export type CaptureSource = z.infer<typeof captureSourceSchema>;
 
 const captureBridgeSchema = z.object({
   openSource: z.function({
@@ -73,7 +72,6 @@ const previewDisplaySchema = z
     height: z.number()
   })
   .readonly();
-export type PreviewDisplay = z.infer<typeof previewDisplaySchema>;
 
 /** A preview source's shape. Check a live one with a guard, never parse it: a copy loses its state. */
 export const previewSourceSchema = z.object({
