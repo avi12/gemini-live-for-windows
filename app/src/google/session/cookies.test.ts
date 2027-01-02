@@ -4,20 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 
-import type { BrowserCookie } from "@gemini-live/protocol/link";
+import type { BrowserCookie } from "@gemini-live/protocol/google-session";
 
 import type { SecretSealer } from "@/google/ports.ts";
 
-import {
-  authCookies,
-  createSessionStore,
-  decodeSession,
-  encodeSession,
-  fingerprint,
-  hasSession,
-  isAuthCookie,
-  sameSiteOf
-} from "./cookies.ts";
+import { authCookies, createSessionStore, decodeSession, encodeSession, hasSession, isAuthCookie } from "./cookies.ts";
 
 function cookie(name: string) {
   const result: BrowserCookie = {
@@ -53,41 +44,6 @@ describe("auth cookies", () => {
     assert.equal(hasSession([cookie("SID")]), true);
     assert.equal(hasSession([cookie("__Secure-1PSID")]), true);
     assert.equal(hasSession([cookie("NID")]), false);
-  });
-});
-
-describe("fingerprint", () => {
-  test("ignores order and changes with a value", () => {
-    const sid = {
-      ...cookie("SID"),
-      value: "a"
-    };
-    const hsid = {
-      ...cookie("HSID"),
-      value: "b"
-    };
-    const first = fingerprint([sid, hsid]);
-    assert.equal(fingerprint([hsid, sid]), first);
-    assert.notEqual(
-      fingerprint([
-        {
-          ...sid,
-          value: "changed"
-        },
-        hsid
-      ]),
-      first
-    );
-  });
-});
-
-describe("sameSiteOf", () => {
-  test("only an explicit no_restriction is none; no attribute is lax", () => {
-    assert.equal(sameSiteOf("strict"), "strict");
-    assert.equal(sameSiteOf("lax"), "lax");
-    assert.equal(sameSiteOf("no_restriction"), "none");
-    assert.equal(sameSiteOf("unspecified"), "lax");
-    assert.equal(sameSiteOf(null), "lax");
   });
 });
 

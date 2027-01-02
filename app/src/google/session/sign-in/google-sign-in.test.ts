@@ -2,14 +2,13 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { isGoogleCookie } from "@gemini-live/protocol/google-session";
-import type { BrowserCookie } from "@gemini-live/protocol/link";
+import type { BrowserCookie } from "@gemini-live/protocol/google-session";
 import { CookieSameSite } from "winui-svelte/messaging/web-view2";
 
 import { googleAuthCookies } from "@/google/session/cookies.ts";
-import type { SessionSource } from "@/google/session/link/session-link.ts";
-import { createSessionHub } from "@/google/session/session-hub.ts";
 
-import { isSignInCompleteUri, signInCompleteUriSchema } from "./google-sign-in.ts";
+import { createGoogleSignIn, isSignInCompleteUri, signInCompleteUriSchema } from "./google-sign-in.ts";
+import type { SignInHost } from "./sign-in-host.ts";
 import { parseWebViewCookies } from "./web-view-cookies.ts";
 
 // A raw WebView2 cookie; overrides may be deliberately malformed
@@ -40,6 +39,182 @@ function cookie(overrides: Partial<BrowserCookie> = {}) {
   };
   return result;
 }
+
+const BUTTON = JSON.stringify({
+  label: "Google Account: Avi Example (avi@example.com)",
+  picture: null
+});
+
+// The window as the sign-in drives it: `land` is Google sending the person back to Gemini
+function createFakeHost({
+  startBrowser = () => Promise.resolve(),
+  readButton = () => Promise.resolve(BUTTON)
+}: {
+  startBrowser?: (() => Promise<void>) | undefined;
+  readButton?: (() => Promise<string>) | undefined;
+}) {
+  const calls: string[] = [];
+  const closeListeners: (() => void)[] = [];
+  const pageListeners: (() => void)[] = [];
+  let source = "about:blank";
+
+  function close() {
+    calls.push("close");
+    for (const listener of closeListeners.splice(0)) {
+      listener();
+    }
+  }
+
+  const host: SignInHost = {
+    bringToFront: () => calls.push("front"),
+    close,
+    onClosed: listener => closeListeners.push(listener),
+    async startBrowser() {
+      await startBrowser();
+      return {
+        get source() {
+          return source;
+        },
+        navigate(url) {
+          source = url;
+        },
+        executeScriptAsync: readButton,
+        onNavigationCompleted: listener => pageListeners.push(listener)
+      };
+    },
+    readCookies: () => Promise.resolve([cookie()])
+  };
+  return {
+    host,
+    calls,
+    async land() {
+      source = "https://gemini.google.com/app";
+      for (const listener of pageListeners) {
+        listener();
+      }
+      await settle();
+    }
+  };
+}
+
+function settle() {
+  return new Promise<void>(resolve => {
+    setImmediate(resolve);
+  });
+}
+
+function setup(options: Parameters<typeof createFakeHost>[0] = {}) {
+  const hosts: ReturnType<typeof createFakeHost>[] = [];
+  const signedIn: unknown[] = [];
+  const signIn = createGoogleSignIn({
+    profileDir: "profile",
+    isDebugging: false,
+    log: {
+      write: () => undefined
+    },
+    onSignedIn: (cookies, account) =>
+      signedIn.push({
+        names: cookies.map(({ name }) => name),
+        account
+      }),
+    async loadHost() {
+      await settle();
+      return () => {
+        const fake = createFakeHost(options);
+        hosts.push(fake);
+        return fake.host;
+      };
+    }
+  });
+  return {
+    signIn,
+    hosts,
+    signedIn
+  };
+}
+
+describe("the sign-in window", () => {
+  test("hands on who signed in, and closes", async () => {
+    const { signIn, hosts, signedIn } = setup();
+    await signIn.open();
+    await hosts[0]?.land();
+    assert.deepEqual(signedIn, [
+      {
+        names: ["SID"],
+        account: {
+          name: "Avi Example",
+          pictureUri: null
+        }
+      }
+    ]);
+    assert.deepEqual(hosts[0]?.calls, ["front", "close"]);
+    assert.equal(signIn.isOpen, false);
+  });
+
+  test("opens one window however fast it is asked for again, and then brings it forward", async () => {
+    const { signIn, hosts } = setup();
+    await Promise.all([signIn.open(), signIn.open()]);
+    assert.equal(hosts.length, 1);
+    await signIn.open();
+    assert.equal(hosts.length, 1);
+    assert.deepEqual(hosts[0]?.calls, ["front", "front"]);
+  });
+
+  test("opens none when it is cancelled before its window is there", async () => {
+    const { signIn, hosts } = setup();
+    const opening = signIn.open();
+    signIn.cancel();
+    await opening;
+    assert.equal(hosts.length, 0);
+    assert.equal(signIn.isOpen, false);
+  });
+
+  test("hands on a sign-in at once when the person closes the window before they are named", async () => {
+    const { signIn, hosts, signedIn } = setup({ readButton: () => new Promise(() => undefined) });
+    await signIn.open();
+    await hosts[0]?.land();
+    assert.deepEqual(signedIn, []);
+    hosts[0]?.host.close();
+    assert.deepEqual(signedIn, [
+      {
+        names: ["SID"],
+        account: null
+      }
+    ]);
+    assert.equal(signIn.isOpen, false);
+  });
+
+  test("hands on nothing once cancelled, however late Google answers", async () => {
+    const button = Promise.withResolvers<string>();
+    const { signIn, hosts, signedIn } = setup({ readButton: () => button.promise });
+    await signIn.open();
+    await hosts[0]?.land();
+    signIn.cancel();
+    button.resolve(BUTTON);
+    await settle();
+    assert.deepEqual(signedIn, []);
+    assert.ok(hosts[0]?.calls.includes("close"));
+  });
+
+  test("says that its browser would not start, and can be asked for again", async () => {
+    const { signIn, hosts } = setup({ startBrowser: () => Promise.reject(new Error("no runtime")) });
+    await assert.rejects(signIn.open(), /no runtime/);
+    assert.equal(signIn.isOpen, false);
+    await assert.rejects(signIn.open(), /no runtime/);
+    assert.equal(hosts.length, 2);
+  });
+
+  test("keeps a failure to itself when nobody waits for the window any more", async () => {
+    const browser = Promise.withResolvers<void>();
+    const { signIn } = setup({ startBrowser: () => browser.promise });
+    const opening = signIn.open();
+    await settle();
+    signIn.cancel();
+    browser.reject(new Error("closed"));
+    await opening;
+    assert.equal(signIn.isOpen, false);
+  });
+});
 
 describe("isSignInCompleteUri", () => {
   test("accepts https URLs on gemini.google.com only", () => {
@@ -121,41 +296,5 @@ describe("Google cookie filtering and conversion", () => {
   test("brands only Gemini https addresses as sign-in completion", () => {
     assert.equal(signInCompleteUriSchema.safeParse("https://gemini.google.com/glic").success, true);
     assert.equal(signInCompleteUriSchema.safeParse("http://gemini.google.com/glic").success, false);
-  });
-});
-
-describe("createSessionHub", () => {
-  test("delivers local WebView2 sign-in cookies alongside the extension link", () => {
-    const extensionCookies: ((cookies: readonly BrowserCookie[]) => void)[] = [];
-    const link: SessionSource = {
-      isExtensionConnected: false,
-      isInSeveralBrowsers: false,
-      onSeveralBrowsers: () => () => undefined,
-      onCookies(listener) {
-        extensionCookies.push(listener);
-        return () => undefined;
-      },
-      onConnected: () => () => undefined,
-      requestCookies: () => undefined,
-      requestRefresh: () => undefined
-    };
-
-    const hub = createSessionHub(link);
-    const received: string[][] = [];
-    let connectedCount = 0;
-    hub.source.onCookies(list => received.push(list.map(item => item.name)));
-    hub.source.onConnected(() => {
-      connectedCount += 1;
-    });
-
-    hub.adoptLocalSession([cookie({ name: "SID" })]);
-    // The extension chosen afterwards
-    hub.setGoogleWay("extension");
-    for (const listener of extensionCookies) {
-      listener([cookie({ name: "__Secure-1PSID" })]);
-    }
-
-    assert.equal(connectedCount, 1);
-    assert.deepEqual(received, [["SID"], ["__Secure-1PSID"]]);
   });
 });

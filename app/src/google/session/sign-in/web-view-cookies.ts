@@ -1,5 +1,5 @@
 import { GOOGLE_COOKIE_URLS } from "@gemini-live/protocol/google-session";
-import type { BrowserCookie } from "@gemini-live/protocol/link";
+import type { BrowserCookie } from "@gemini-live/protocol/google-session";
 import { z } from "@gemini-live/protocol/zod";
 import { CookieSameSite, getCookies } from "winui-svelte/messaging/web-view2";
 
@@ -12,7 +12,7 @@ const SAME_SITE_TO_EXTENSION = {
   [CookieSameSite.LAX]: SameSite.LAX
 } as const satisfies Record<CookieSameSite, string>;
 
-// A cookie as WebView2 reports it, checked and reshaped into the extension's BrowserCookie
+// A cookie as WebView2 reports it, checked and reshaped into the BrowserCookie the session file keeps
 const webViewCookieSchema = z
   .object({
     name: z.string().min(1),

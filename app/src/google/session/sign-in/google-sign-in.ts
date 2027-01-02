@@ -1,35 +1,33 @@
 import { setTimeout } from "node:timers/promises";
 
-import type { BrowserCookie } from "@gemini-live/protocol/link";
+import type { BrowserCookie } from "@gemini-live/protocol/google-session";
 import type { GoogleAccount } from "@gemini-live/protocol/view";
 import { z } from "@gemini-live/protocol/zod";
-import type { AppWindow } from "winui-svelte/window";
-import { bringWindowToFront } from "winui-svelte/window/foreground";
 
 import type { Logger } from "@/google/ports.ts";
 import { hasSession } from "@/google/session/cookies.ts";
-import { startGoogleWebView } from "@/google/web-host/start-web-view.ts";
 import { errorMessage } from "@/lib/error-message.ts";
+import { createMachine } from "@/lib/state/machine.ts";
 
 import { parseAccountButton, READ_ACCOUNT_SCRIPT } from "./read-account.ts";
-import { readGoogleCookies } from "./web-view-cookies.ts";
+import { loadSignInHost, type SignInHost, type SignInHostOptions, type SignInPage } from "./sign-in-host.ts";
+import {
+  NO_WINDOW,
+  type SignInEvent,
+  SignInEventKind,
+  SignInKind,
+  type SignInStep,
+  step,
+  windowOf
+} from "./sign-in-state.ts";
 
-const SIGN_IN_URL = "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fgemini.google.com%2Fglic";
-const SIGN_IN_TITLE = "Sign in to Google - Gemini Live";
-const SIGN_IN_WIDTH = 520;
-const SIGN_IN_HEIGHT = 760;
+const SIGN_IN_URL = "https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fgemini.google.com%2Fapp";
 const GEMINI_HOST = "gemini.google.com";
 
 const HTTPS_PROTOCOL = "https:";
 const ACCOUNT_PAGE_URL = "https://www.google.com/";
 const ACCOUNT_WAIT_MILLISECONDS = 8000;
 const ACCOUNT_POLL_MILLISECONDS = 400;
-
-// What reading the account needs of the sign-in window's page
-interface SignInPage {
-  navigate(url: string): void;
-  executeScriptAsync(code: string): Promise<string>;
-}
 
 // An https address on Gemini: where Google redirects back to after a completed sign-in
 export const signInCompleteUriSchema = z
@@ -49,12 +47,12 @@ export function isSignInCompleteUri(uri: string): uri is SignInCompleteUri {
 // Google's home page draws an account button (name and picture) once it has loaded, which the Gemini
 // surface the sign-in lands on does not: the window goes there, and is asked until the button is there.
 // A page that never shows one gives null after the wait, so the sign-in itself never hangs on it.
-async function readAccount({ core, log }: { core: SignInPage; log: Logger }) {
-  core.navigate(ACCOUNT_PAGE_URL);
+async function findAccount({ page, signal, log }: { page: SignInPage; signal: AbortSignal; log: Logger }) {
+  page.navigate(ACCOUNT_PAGE_URL);
   const deadline = Date.now() + ACCOUNT_WAIT_MILLISECONDS;
-  while (Date.now() < deadline) {
+  while (!signal.aborted && Date.now() < deadline) {
     try {
-      const account = parseAccountButton(JSON.parse(await core.executeScriptAsync(READ_ACCOUNT_SCRIPT)));
+      const account = parseAccountButton(JSON.parse(await page.executeScriptAsync(READ_ACCOUNT_SCRIPT)));
       if (account) {
         return account;
       }
@@ -69,110 +67,151 @@ async function readAccount({ core, log }: { core: SignInPage; log: Logger }) {
   return null;
 }
 
-async function loadWindowBindings() {
-  const [webViewModule, windowModule] = await Promise.all([
-    import("winui-svelte/bindings/microsoft/ui/xaml/controls/WebView2"),
-    import("winui-svelte/window")
-  ]);
-  return {
-    webViewClass: webViewModule.WebView2,
-    createWindow: windowModule.createWindow
-  };
-}
-
-// Opens a visible WebView2 sign-in window sharing glic's profile folder, so signing in populates
-// glic's cookie store directly (no browser extension, no daily-driver cookie extraction). Once
-// Google redirects back to gemini.google.com with a live session, the window closes and hands the
-// auth cookies to `onSignedIn` so the sealed store and Home stay in step.
+// Opens a visible WebView2 window to sign in to Google with: the app's only web page. Once Google
+// redirects back to gemini.google.com with a live session, the window and its browser close and the
+// auth cookies go to `onSignedIn`; every request after that is made without a page.
 export function createGoogleSignIn({
   profileDir,
   isDebugging,
   onSignedIn,
-  log
-}: {
-  profileDir: string;
-  isDebugging: boolean;
+  log,
+  loadHost = loadSignInHost
+}: SignInHostOptions & {
   onSignedIn: (cookies: readonly BrowserCookie[], account: GoogleAccount | null) => void;
-  log: Logger;
+  loadHost?: (options: SignInHostOptions) => Promise<() => SignInHost>;
 }) {
-  let active: AppWindow<object> | undefined;
+  // A window the state leaves closes, and a sign-in it finishes is handed on. Each state has a signal of
+  // its own, so work for a window that was closed, or has moved on, sees that it is over.
+  const signIn = createMachine<SignInStep, SignInEvent>({
+    initial: NO_WINDOW,
+    step: ({ state: { state }, event }) =>
+      step({
+        state,
+        event
+      }),
+    stayOf: ({ state }) => state,
+    follow({ last, state: { state, finished } }) {
+      const shown = windowOf(last.state);
+      if (shown !== windowOf(state)) {
+        shown?.close();
+      }
 
-  async function open() {
-    if (active) {
-      bringWindowToFront(active.window.appWindow.id.value);
+      if (finished) {
+        onSignedIn(finished.cookies, finished.account);
+      }
+    }
+  });
+
+  function isOpen() {
+    return signIn.state.state.kind !== SignInKind.CLOSED;
+  }
+
+  // Asks Google who just signed in (its list of accounts, in this same window), then hands the cookies
+  // and the account on; an answer that does not come leaves the account unknown
+  async function takeSignIn({ host, page, signal }: { host: SignInHost; page: SignInPage; signal: AbortSignal }) {
+    const cookies = await host.readCookies();
+    // Another page that loaded meanwhile may have been first
+    const isSignedIn = !signal.aborted && hasSession(cookies);
+    if (!isSignedIn) {
       return;
     }
 
-    const { webViewClass, createWindow } = await loadWindowBindings();
-    const control = new webViewClass();
-    const host = createWindow({
-      control,
-      title: SIGN_IN_TITLE,
-      size: {
-        width: SIGN_IN_WIDTH,
-        height: SIGN_IN_HEIGHT
-      },
-      isActivatable: true,
-      isShownInSwitchers: true
+    log.write(`google sign-in: captured ${cookies.length} auth cookies`);
+    signIn.send({
+      kind: SignInEventKind.SIGNED_IN,
+      window: host,
+      cookies
     });
-    active = host;
-    host.onClosed(() => {
-      if (active === host) {
-        active = undefined;
-      }
+    const account = await findAccount({
+      page,
+      signal: signIn.signal,
+      log
     });
-    bringWindowToFront(host.window.appWindow.id.value);
+    signIn.send({
+      kind: SignInEventKind.NAMED,
+      window: host,
+      account
+    });
+  }
 
+  // For as long as the person signs in in the window, which the signal says
+  async function startSignIn({ host, signal }: { host: SignInHost; signal: AbortSignal }) {
+    host.onClosed(() =>
+      signIn.send({
+        kind: SignInEventKind.WINDOW_CLOSED,
+        window: host
+      })
+    );
+    host.bringToFront();
+    const page = await host.startBrowser();
+    if (signal.aborted) {
+      return;
+    }
+
+    page.onNavigationCompleted(() => {
+      const isAtGemini = !signal.aborted && isSignInCompleteUri(page.source);
+      if (!isAtGemini) {
+        return;
+      }
+
+      void takeSignIn({
+        host,
+        page,
+        signal
+      }).catch((error: unknown) => log.write(`google sign-in: reading cookies failed: ${errorMessage(error)}`));
+    });
+    page.navigate(SIGN_IN_URL);
+  }
+
+  async function open() {
+    if (isOpen()) {
+      windowOf(signIn.state.state)?.bringToFront();
+      return;
+    }
+
+    signIn.send({ kind: SignInEventKind.OPEN });
+    let { signal } = signIn;
     try {
-      const { core } = await startGoogleWebView({
-        control,
+      const openHost = await loadHost({
         profileDir,
         isDebugging,
-        name: "sign-in"
+        log
       });
-
-      // Asks Google who just signed in (its list of accounts, in this same window), then closes it and
-      // hands the cookies and the account on; an answer that does not come leaves the account unknown
-      async function finish(cookies: readonly BrowserCookie[]) {
-        const account = await readAccount({
-          core,
-          log
-        });
-        host.close();
-        onSignedIn(cookies, account);
+      // Cancelled meanwhile: no window then
+      if (signal.aborted) {
+        return;
       }
 
-      let isFinished = false;
-      core.onNavigationCompleted(() => {
-        const isAtGemini = !isFinished && isSignInCompleteUri(core.source);
-        if (!isAtGemini) {
-          return;
-        }
-
-        void readGoogleCookies({
-          control,
-          log
-        })
-          .then(cookies => {
-            const isSignedIn = !isFinished && hasSession(cookies);
-            if (!isSignedIn) {
-              return;
-            }
-
-            isFinished = true;
-            log.write(`google sign-in: captured ${cookies.length} auth cookies`);
-            return finish(cookies);
-          })
-          .catch(error => log.write(`google sign-in: reading cookies failed: ${errorMessage(error)}`));
+      const host = openHost();
+      signIn.send({
+        kind: SignInEventKind.SHOWN,
+        window: host
       });
-
-      core.navigate(SIGN_IN_URL);
+      ({ signal } = signIn);
+      await startSignIn({
+        host,
+        signal
+      });
     } catch (error) {
       log.write(`google sign-in: failed to open: ${errorMessage(error)}`);
-      host.close();
+
+      // Nobody waits any more for one that was cancelled or closed
+      if (signal.aborted) {
+        return;
+      }
+
+      signIn.send({ kind: SignInEventKind.CANCEL });
       throw error;
     }
   }
 
-  return { open };
+  return {
+    get isOpen() {
+      return isOpen();
+    },
+    open,
+    cancel() {
+      signIn.send({ kind: SignInEventKind.CANCEL });
+    }
+  };
 }
