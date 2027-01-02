@@ -5,8 +5,11 @@ import { KeyTrigger } from "@/core/instance/key-trigger.ts";
 import { createCaptionLog } from "@/pill/captions/caption-log.ts";
 import { createPillState } from "@/pill/context.ts";
 import type { PillCarry } from "@/pill/controller.ts";
+import { CardKind } from "@/pill/flow/flow.ts";
+import { SessionKind } from "@/pill/session/state/session.ts";
+import { PRIMARY } from "@/pill/testing/fake-monitors.ts";
 
-import { createRebuildableController } from "./rebuildable-controller.ts";
+import { createRebuildableController, isAtRest } from "./rebuildable-controller.ts";
 
 // Logic builds that record what each was given and whether it was stopped
 function setup() {
@@ -73,6 +76,27 @@ function setup() {
     failure
   };
 }
+
+describe("a pill at rest", () => {
+  it("has no conversation, none on its way, and no card up", () => {
+    assert.equal(isAtRest(createPillState()), true);
+
+    const starting = createPillState();
+    starting.session = {
+      kind: SessionKind.STARTING,
+      start: Symbol("start"),
+      monitor: PRIMARY
+    };
+    assert.equal(isAtRest(starting), false);
+
+    const choosing = createPillState();
+    choosing.card = {
+      kind: CardKind.WAYS,
+      isByPerson: true
+    };
+    assert.equal(isAtRest(choosing), false);
+  });
+});
 
 describe("a rebuildable controller", () => {
   it("stops the old logic and builds new logic over the same resources", () => {

@@ -10,12 +10,13 @@ import { startFastPath } from "@/entry/fast-path/fast-path.ts";
 // message pump; each press goes to the main thread, which owns the conversation. The spike
 // (scripts\Register-FastPathSpike.ps1) logs the messages instead of acting on them.
 export function startKeyTriggers({ port }: { port: MessagePort }) {
+  // Made first: it also tells the main thread that the pill is up, which the spike leaves true
+  const send = createKeyTriggerSender({ transport: createMessagePortTransport({ port }) });
   if (isFastPathSpikeRequested()) {
     startFastPathSpike();
     return;
   }
 
-  const send = createKeyTriggerSender({ transport: createMessagePortTransport({ port }) });
   startFastPath({
     onTrigger: trigger =>
       send({

@@ -1,10 +1,8 @@
-import path from "node:path";
 import { isSea } from "node:sea";
 import { Worker } from "node:worker_threads";
 
-import { packagedHostPath } from "@/core/link/native-host-registration.ts";
 import { log } from "@/core/log/log.ts";
-import { delay } from "@/google/web-host/timeout.ts";
+import { delay } from "@/lib/delay.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import { launchDetached } from "@/lib/windows/launch.ts";
 import type { ShippedFiles } from "@/wiring/main-thread/shipped-files.ts";
@@ -15,35 +13,14 @@ import {
   restartCommand,
   superviseUiWorker
 } from "@/wiring/main-thread/ui-worker/worker-supervisor.ts";
+import { untilSaved } from "@/wiring/main-thread/until-saved.ts";
 import type { UiWorkerData } from "@/wiring/ui-thread/ui-worker-data.ts";
 import { writeLog } from "@/wiring/write-log.ts";
 
-const HOST_EXECUTABLE = "GeminiLiveHost.exe";
-
-// Packaged, a browser can't start an exe inside the package folder, so the host goes through the
-// package's app execution alias; unpackaged, it sits beside the app
-function nativeHostPathOf({ isPackaged }: { isPackaged: boolean }) {
-  return isPackaged ? packagedHostPath() : path.join(path.dirname(process.execPath), HOST_EXECUTABLE);
-}
-
-// What the UI worker is started with: its ends of the links, and where the files it reads ship
-function uiWorkerDataOf({
-  files,
-  workerPorts,
-  isPackaged
-}: {
-  files: ShippedFiles;
-  workerPorts: Channels["workerPorts"];
-  isPackaged: boolean;
-}) {
+// What the UI worker is started with: its ends of the links
+function uiWorkerDataOf(workerPorts: Channels["workerPorts"]) {
   return {
     ports: workerPorts,
-    bridgesDirectory: files.bridgesDirectory,
-    nativeHostPath: nativeHostPathOf({ isPackaged }),
-    audioWorkerUrl: files.audioWorkerUrl.href,
-    uiaWorkerUrl: files.uiaWorkerUrl.href,
-    screenCaptureWorkerUrl: files.screenCaptureWorkerUrl.href,
-    cameraWorkerUrl: files.cameraWorkerUrl.href,
     isDebugging: log.isDebugging
   } satisfies UiWorkerData;
 }
@@ -79,6 +56,8 @@ async function endWithWindow({
   release: () => Promise<void>;
 }) {
   onEnded();
+  // The new copy reads what this one saves
+  await untilSaved();
   const isRestarting = await superviseUiWorker({
     exitCode,
     ranMilliseconds,
@@ -96,22 +75,16 @@ async function endWithWindow({
 export function launchUiWorker({
   files,
   workerPorts,
-  isPackaged,
   onEnded,
   release
 }: {
   files: ShippedFiles;
   workerPorts: Channels["workerPorts"];
-  isPackaged: boolean;
   onEnded: () => void;
   release: () => Promise<void>;
 }) {
   const startedAt = Date.now();
-  const data = uiWorkerDataOf({
-    files,
-    workerPorts,
-    isPackaged
-  });
+  const data = uiWorkerDataOf(workerPorts);
   writeLog("startup: starting the window thread");
   const worker = new Worker(files.uiWorker, {
     workerData: data,

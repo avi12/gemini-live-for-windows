@@ -1,13 +1,19 @@
-import { isScreenReaderOn, watchScreenReader } from "@/core/accessibility/screen-reader.ts";
+import { appDataDir } from "@gemini-live/protocol/app-data";
+
+import { accountCachePathIn } from "@/anonymous/voices/cache.ts";
+import { fetchAndSaveVoices } from "@/anonymous/voices/cached-voices.ts";
+import { EngineKind } from "@/contracts/live-engine.ts";
+import { PeripheralKind } from "@/contracts/peripheral.ts";
 import { CAMERA_SETTINGS_URI, cameraUsersNow, isCameraAccessDenied } from "@/core/devices/camera-access.ts";
 import { watchPeripherals } from "@/core/devices/peripherals.ts";
-import { watchChromiumPresence } from "@/core/link/chromium-presence.ts";
 import { logFolder } from "@/core/log/log-folder.ts";
 import type { Settings } from "@/core/settings/settings-file.ts";
+import { saveSettings } from "@/core/settings/settings.ts";
 import { openExternal, openFolder, openSettingsPage } from "@/core/shell/open-external.ts";
 import { createUpdateChecker } from "@/core/updates/update-checker.ts";
-import { connectGoogle } from "@/google/remote/google-client.ts";
-import { delay } from "@/google/web-host/timeout.ts";
+import { connectSignIn, openSignInLink } from "@/google/remote/sign-in-link.ts";
+import { fetchAccountVoices } from "@/google/voices/account-voices.ts";
+import { delay } from "@/lib/delay.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import { copyTextWithPowerShell } from "@/lib/windows/clipboard.ts";
 import { createMedia } from "@/media/media.ts";
@@ -22,14 +28,15 @@ import type { PillDeps } from "@/pill/ports.ts";
 import { spawnAppWorker } from "@/wiring/dev/dev-workers.ts";
 import { WorkerEntry } from "@/wiring/dev/worker-entries.ts";
 import {
+  createAudioDevicesPort,
   createDisplaysPort,
   createEnginesPort,
   createGooglePort,
-  createMicrophonesPort,
-  createUpdatesPort,
-  createVoicesPort
+  createUpdatesPort
 } from "@/wiring/main-thread/controller/pill-ports.ts";
-import { createRebuildableController } from "@/wiring/main-thread/controller/rebuildable-controller.ts";
+import { createPublicVoicesPort, forgetAccountVoices } from "@/wiring/main-thread/controller/public-voices-port.ts";
+import { createRebuildableController, isAtRest } from "@/wiring/main-thread/controller/rebuildable-controller.ts";
+import { openGoogleAccount } from "@/wiring/main-thread/google-account-session.ts";
 import type { ShippedFiles } from "@/wiring/main-thread/shipped-files.ts";
 import type { Channels } from "@/wiring/main-thread/ui-worker/channels.ts";
 
@@ -42,15 +49,46 @@ interface ControllerOptions {
   log: (message: string) => void;
 }
 
-// What is built once and outlives a dev hot swap: the media workers, the links to the UI worker's
-// Google side, pill window and overlays, and the update checker. Rebuilding any of them would drop
-// the session or the window behind it.
-function buildControllerResources({ settings, installedVersion, files, channels, log }: ControllerOptions) {
+// The Google account and the voices, which keep nothing in memory that is not on the disk too. So a dev hot
+// swap makes them again while the pill is at rest: one made before the code it runs by then would fail
+function buildAccountParts({ settings, log }: Pick<ControllerOptions, "settings" | "log">) {
+  const account = openGoogleAccount();
+  return {
+    account,
+    // Knows the running conversation, which a voice's sample is heard in
+    publicVoices: createPublicVoicesPort({
+      dataDir: appDataDir(),
+      chosen: () => settings.publicVoice,
+      choose({ id, setAside }) {
+        settings.publicVoice = id;
+        settings.accountVoice = setAside;
+        return saveSettings(settings);
+      },
+      account: {
+        setAside: () => settings.accountVoice,
+        isInUse: () => settings.engine === EngineKind.GOOGLE,
+        load: () =>
+          fetchAndSaveVoices({
+            filePath: accountCachePathIn(appDataDir()),
+            fetchVoices: () => fetchAccountVoices(account)
+          })
+      },
+      log
+    })
+  };
+}
+
+// What is built once and outlives a dev hot swap: the media workers, the links to the UI worker's sign-in
+// window, pill window and overlays, and the update checker. Rebuilding any of them would drop the session
+// or the window behind it.
+function buildControllerResources(options: ControllerOptions) {
+  const { settings, installedVersion, files, channels, log } = options;
   const logger = { write: log };
   return {
+    ...buildAccountParts(options),
     media: createMedia({
       log,
-      microphoneId: () => settings.microphoneId,
+      audioDevices: () => settings,
       audioWorkerUrl: files.audioWorkerUrl,
       uiaWorkerUrl: files.uiaWorkerUrl,
       spawnScreenCaptureWorker: () =>
@@ -60,7 +98,7 @@ function buildControllerResources({ settings, installedVersion, files, channels,
         }),
       cameraWorkerUrl: files.cameraWorkerUrl
     }),
-    google: connectGoogle({
+    signInLink: openSignInLink({
       transport: channels.transports.google,
       log: logger
     }),
@@ -110,6 +148,12 @@ function buildControllerLogic({
   resources: ControllerResources;
   carried: PillCarry | undefined;
 }) {
+  const isRenewalSafe = carried !== undefined && isAtRest(carried.state);
+  if (isRenewalSafe) {
+    Object.assign(resources, buildAccountParts(options));
+    options.log("dev: made the Google account and the voices again");
+  }
+
   const deps = buildPillDeps({
     options,
     resources
@@ -154,31 +198,47 @@ export function buildController(options: ControllerOptions) {
 }
 
 function buildPillDeps({
-  options: { settings, installedVersion, files, quit, log },
+  options: { settings, installedVersion, quit, log },
   resources
 }: {
   options: ControllerOptions;
   resources: ControllerResources;
 }) {
-  const { media, google, overlays, pillLink, checker } = resources;
+  const { media, account, signInLink, overlays, pillLink, checker, publicVoices } = resources;
   return {
     settings: createSettingsPort({
       settings,
+      onEngineChosen: () => publicVoices.followEngine(),
       log
     }),
     engines: createEnginesPort({
       settings,
       media,
-      google,
+      account,
+      publicVoices,
       log
     }),
     google: createGooglePort({
-      extensionDirectory: files.extensionDirectory,
-      google
+      signInWindow: connectSignIn(signInLink),
+      account,
+      forgetVoices: () =>
+        forgetAccountVoices({
+          dataDir: appDataDir(),
+          log
+        })
     }),
     displays: createDisplaysPort(media),
-    microphones: createMicrophonesPort(google),
-    voices: createVoicesPort(google),
+    microphones: createAudioDevicesPort({
+      kind: PeripheralKind.MICROPHONE,
+      media,
+      log
+    }),
+    speakers: createAudioDevicesPort({
+      kind: PeripheralKind.SPEAKER,
+      media,
+      log
+    }),
+    voices: publicVoices.port,
     shareBorder: overlays.shareBorder,
     previousApp: createPreviousApp({
       window: pillLink.windowPort,
@@ -189,15 +249,8 @@ function buildPillDeps({
       checker,
       installed: installedVersion
     }),
-    screenReader: {
-      isOn: isScreenReaderOn,
-      onChanged: watchScreenReader
-    },
     peripherals: {
       onChanged: watchPeripherals
-    },
-    chromium: {
-      onChanged: watchChromiumPresence
     },
     cameraAccess: {
       isDenied: isCameraAccessDenied,

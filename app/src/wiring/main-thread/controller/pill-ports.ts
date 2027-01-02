@@ -1,34 +1,94 @@
+import { type AnonymousEngineDeps, createAnonymousEngine } from "@/anonymous/engine/anonymous-engine.ts";
+import { AnonymousError, AnonymousFailure } from "@/anonymous/session/constants.ts";
 import { EngineKind } from "@/contracts/live-engine.ts";
-import { connectExtension } from "@/core/link/extension-setup.ts";
+import type { Monitor } from "@/contracts/monitor.ts";
+import type { AudioDeviceKind } from "@/contracts/peripheral.ts";
+import { listAudioDevices } from "@/core/devices/audio-devices.ts";
 import type { Settings } from "@/core/settings/settings-file.ts";
 import { apiKey } from "@/core/settings/settings.ts";
 import type { UpdateChecker } from "@/core/updates/update-checker.ts";
 import { UpdateMessage } from "@/core/updates/update-protocol.ts";
-import type { connectGoogle } from "@/google/remote/google-client.ts";
+import type { GoogleAccountSession } from "@/google/account/google-account.ts";
+import { createGoogleEngine } from "@/google/engine/google-engine.ts";
+import type { connectSignIn } from "@/google/remote/sign-in-link.ts";
+import { createSharedView } from "@/google/shared-view.ts";
+import { createGeminiAsker } from "@/google/text/ask-gemini.ts";
+import { errorMessage } from "@/lib/error-message.ts";
 import { createApiKeyEngine } from "@/live/engine/api-key-engine.ts";
 import type { Media } from "@/media/media.ts";
-import type { DisplaysPort, EnginesPort, GooglePort, MicrophonesPort, UpdatesPort, VoicesPort } from "@/pill/ports.ts";
+import type { AudioDevicesPort, DisplaysPort, EnginesPort, GooglePort, UpdatesPort } from "@/pill/ports.ts";
+import type { PublicVoices } from "@/wiring/main-thread/controller/public-voices-port.ts";
 
-type GoogleLink = ReturnType<typeof connectGoogle>;
-
-// Both kinds of conversation behind the pill's one factory: the Google engine runs on the UI
-// worker and is reached over the link, the API-key engine runs here on its own devices
+// Every kind of conversation behind the pill's one factory. All run here, on the app's own devices, over
+// plain web requests; the Google one is the direct connection with the account on it
 export function createEnginesPort({
   settings,
   media,
-  google,
+  account,
+  publicVoices,
   log
 }: {
   settings: Settings;
-  media: Pick<Media, "createAudioDuplex" | "screenSource">;
-  google: Pick<GoogleLink, "createEngine">;
+  media: Pick<Media, "createAudioDuplex" | "screenSource" | "mediaPort">;
+  account: GoogleAccountSession;
+  publicVoices: Pick<PublicVoices, "playThrough">;
   log: (message: string) => void;
 }) {
+  const ask = createGeminiAsker(account);
+  function voice() {
+    return settings.publicVoice;
+  }
+
+  function createDirectLive(options: Pick<AnonymousEngineDeps, "kind" | "monitor" | "screen" | "session">) {
+    const live = createAnonymousEngine({
+      ...options,
+      audio: media.createAudioDuplex(),
+      voice,
+      log
+    });
+    publicVoices.playThrough(live);
+    return live;
+  }
+
+  function createAccountEngine(monitor: Monitor) {
+    const view = createSharedView({
+      media: media.mediaPort,
+      screen: media.screenSource,
+      log: {
+        write: log
+      }
+    });
+    return createGoogleEngine({
+      live: createDirectLive({
+        kind: EngineKind.GOOGLE,
+        monitor,
+        screen: view.source,
+        session: {
+          fetch: account.fetch,
+          tokens: account.tokens,
+          accountHeaders: account.headerLines
+        }
+      }),
+      ask,
+      voice,
+      view,
+      log: {
+        write: log
+      }
+    });
+  }
+
   const port: EnginesPort = {
     create({ kind, monitor }) {
-      const isGoogle = kind === EngineKind.GOOGLE;
-      if (isGoogle) {
-        return google.createEngine(monitor);
+      if (kind === EngineKind.GOOGLE) {
+        return createAccountEngine(monitor);
+      }
+
+      if (kind === EngineKind.ANONYMOUS) {
+        return createDirectLive({
+          monitor,
+          screen: media.screenSource
+        }).engine;
       }
 
       return createApiKeyEngine({
@@ -61,47 +121,73 @@ export function createDisplaysPort(media: Pick<Media, "monitors" | "onDisplaysCh
   return port;
 }
 
-export function createMicrophonesPort(google: Pick<GoogleLink, "microphones">) {
-  const port: MicrophonesPort = {
-    list: () => google.microphones.list(),
-    select: id => google.microphones.select(id)
-  };
-  return port;
-}
-
-export function createVoicesPort(google: Pick<GoogleLink, "voices">) {
-  const port: VoicesPort = {
-    list: () => google.voices.list(),
-    preview: voice => google.voices.preview(voice),
-    use: voice => google.voices.use(voice),
-    close: () => google.voices.close()
-  };
-  return port;
-}
-
-// Google account auth: in-app WebView2 sign-in, or the companion extension's setup steps
-export function createGooglePort({
-  extensionDirectory,
-  google
+// Windows' own list, for every kind of conversation; the running one moves to the device just saved
+export function createAudioDevicesPort({
+  kind,
+  media,
+  log
 }: {
-  extensionDirectory: string;
-  google: Pick<
-    GoogleLink,
-    "signIn" | "signOut" | "setGoogleWay" | "onSignedIn" | "onExtensionLinkChanged" | "isExtensionLinked"
-  >;
+  kind: AudioDeviceKind;
+  media: Pick<Media, "followAudioDevices">;
+  log: (message: string) => void;
+}) {
+  async function useDevice() {
+    try {
+      await media.followAudioDevices();
+    } catch (error) {
+      log(`choosing the ${kind} failed: ${errorMessage(error)}`);
+    }
+  }
+
+  const port: AudioDevicesPort = {
+    list: () => listAudioDevices(kind),
+    select() {
+      void useDevice();
+    }
+  };
+  return port;
+}
+
+// The Google account: the window to sign in with, and the session it leaves for the app's requests
+export function createGooglePort({
+  signInWindow,
+  account,
+  forgetVoices
+}: {
+  signInWindow: ReturnType<typeof connectSignIn>;
+  account: Pick<GoogleAccountSession, "signIn" | "signOut" | "tokens">;
+  // The voices saved were the account's before. Asked for before anyone hears of the change, so that
+  // whoever then reads the list finds it gone
+  forgetVoices: () => Promise<void>;
 }) {
   const port: GooglePort = {
-    beginExtensionSetup: ({ isPageOpened }) =>
-      connectExtension({
-        shippedDir: extensionDirectory,
-        isPageOpened
-      }),
-    signIn: () => google.signIn(),
-    signOut: () => google.signOut(),
-    setGoogleWay: way => google.setGoogleWay(way),
-    onSignedIn: listener => google.onSignedIn(listener),
-    onExtensionLinkChanged: listener => google.onExtensionLinkChanged(listener),
-    isExtensionLinked: () => google.isExtensionLinked()
+    signIn: () => signInWindow.open(),
+    cancelSignIn: () => signInWindow.cancel(),
+    async isSignedIn() {
+      try {
+        await account.tokens.get();
+        return true;
+      } catch (error) {
+        const isEnded = error instanceof AnonymousError && error.failure === AnonymousFailure.SIGN_IN_REQUIRED;
+        if (isEnded) {
+          return false;
+        }
+
+        throw error;
+      }
+    },
+    async signOut() {
+      await Promise.all([account.signOut(), signInWindow.forgetBrowser(), forgetVoices()]);
+    },
+    async forgetSession() {
+      await Promise.all([account.signOut(), forgetVoices()]);
+    },
+    onSignedIn: listener =>
+      signInWindow.onSignedIn(({ cookies, account: person }) => {
+        // In use at once; only the copy on the disk takes a moment. Neither rejects: each logs its failure
+        void Promise.all([account.signIn(cookies), forgetVoices()]);
+        listener(person);
+      })
   };
   return port;
 }

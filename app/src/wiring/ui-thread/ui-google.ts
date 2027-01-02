@@ -3,97 +3,85 @@ import type { MessagePort } from "node:worker_threads";
 import { appDataDir } from "@gemini-live/protocol/app-data";
 import { createMessagePortTransport } from "winui-svelte/state/host";
 
-import { publishNativeHost } from "@/core/link/native-host-registration.ts";
-import { createGoogleServices } from "@/google/google-services.ts";
-import type { LinkPublisher } from "@/google/ports.ts";
-import { serveGoogle } from "@/google/remote/google-server.ts";
-import { createMedia } from "@/media/media.ts";
-import { attachDevExtension } from "@/wiring/dev/dev-extension.ts";
-import { describeSwap, onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
-import { spawnAppWorker } from "@/wiring/dev/dev-workers.ts";
-import { WorkerEntry } from "@/wiring/dev/worker-entries.ts";
-import { sealer } from "@/wiring/ui-thread/secret-sealer.ts";
+import type { Logger } from "@/google/ports.ts";
+import { openSignInLink, serveSignIn } from "@/google/remote/sign-in-link.ts";
+import type { SignInLink } from "@/google/remote/sign-in-link.ts";
+import { createBrowserProfile } from "@/google/session/sign-in/browser-profile.ts";
+import { createGoogleSignIn } from "@/google/session/sign-in/google-sign-in.ts";
+import { onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
+import { newestOf } from "@/wiring/dev/newest-of.ts";
+import { createSignInWindow } from "@/wiring/ui-thread/sign-in/sign-in-window.ts";
 
-// The Google account's side: its hidden Gemini and Google Home pages are WebView2 controls, so they
-// are built here, on the UI thread; the main thread reaches the engine over the link. Resolves once
-// the link is served, and boots the pages and the extension link in the background.
-export async function startGoogle({
+interface SignInSetup {
+  link: SignInLink;
+  isDebugging: boolean;
+  log: Logger;
+}
+
+// The sign-in window and everything it is made of, in front of the link
+function serveWindow({ link, isDebugging, log }: SignInSetup) {
+  const profile = createBrowserProfile({
+    dataDir: appDataDir(),
+    log
+  });
+  const signIn = createGoogleSignIn({
+    profileDir: profile.directory,
+    isDebugging,
+    onSignedIn: (cookies, account) =>
+      server.signedIn({
+        cookies,
+        account
+      }),
+    log
+  });
+  const window = createSignInWindow({
+    signIn,
+    profile
+  });
+  const server = serveSignIn({
+    link,
+    window,
+    log
+  });
+  return window;
+}
+
+// Makes the window again by the newest code. One in use stays as it is until the save after it is done:
+// nothing else knows how to close it. A top-level function, so a swap replaces it too.
+function serveNewestWindow({ live, setup }: { live: { window: ReturnType<typeof serveWindow> }; setup: SignInSetup }) {
+  live.window = newestOf({
+    current: live.window,
+    isInUse: window => window.isInUse,
+    make: () => serveWindow(setup),
+    note: reason => setup.log.write(`dev: the sign-in window could not be made again, until the next save: ${reason}`)
+  });
+}
+
+// The one part of the Google account that needs this thread: the window the person signs in with.
+// Nothing opens until they ask for it, and its browser ends with it.
+export function startGoogleSignIn({
   port,
-  bridgesDirectory,
-  audioWorkerUrl,
-  uiaWorkerUrl,
-  screenCaptureWorkerUrl,
-  cameraWorkerUrl,
-  nativeHostPath,
   isDebugging,
   log
 }: {
   port: MessagePort;
-  bridgesDirectory: string;
-  audioWorkerUrl: URL;
-  uiaWorkerUrl: URL;
-  screenCaptureWorkerUrl: URL;
-  cameraWorkerUrl: URL;
-  nativeHostPath: string;
   isDebugging: boolean;
   log: (message: string) => void;
 }) {
   const logger = { write: log };
-  const publisher: LinkPublisher = {
-    publish: link =>
-      publishNativeHost({
-        link,
-        hostPath: nativeHostPath
-      })
-  };
-  log("startup: Google: creating media");
-  const media = createMedia({
-    log,
-    microphoneId: () => null,
-    audioWorkerUrl,
-    uiaWorkerUrl,
-    spawnScreenCaptureWorker: () =>
-      spawnAppWorker({
-        entry: WorkerEntry.SCREEN_CAPTURE,
-        url: screenCaptureWorkerUrl
-      }),
-    cameraWorkerUrl
-  });
-  log("startup: Google: creating services");
-  const google = await createGoogleServices({
-    dataDir: appDataDir(),
-    media: media.mediaPort,
-    sealer,
-    linkPublisher: publisher,
-    monitor: media.monitors.active(),
-    log: logger,
+  const setup: SignInSetup = {
+    link: openSignInLink({
+      transport: createMessagePortTransport({ port }),
+      log: logger
+    }),
     isDebugging,
-    bridgesDir: bridgesDirectory
-  });
-  const { services } = google;
-  const server = serveGoogle({
-    transport: createMessagePortTransport({ port }),
-    services,
     log: logger
-  });
-  // A dev hot swap: the services and the link's handlers are made again by the newest code; the pages,
-  // the session link and the engines in use stay, so a Live call goes on (see dev-hot-swap.ts for what
-  // takes new code in place and what does not yet)
-  onDevSwap(report => {
-    server.reserve(google.rebuild());
-    log(
-      `dev: swapped ${describeSwap(report)}; rebuilt the Google services and their link's handlers (the pages' hosts, the session link and a Live call keep the code they were made with)`
-    );
-  });
-  log("startup: Google: serving, warming up");
-  services
-    .warmUp()
-    .then(() => log("startup: Google: warmed up"))
-    .catch((error: unknown) => log(`google warm-up: ${String(error)}`));
-
-  // A dev run swaps each rebuild of the extension into the browsers (a no-op outside one)
-  attachDevExtension({
-    target: services,
-    log
-  }).catch((error: unknown) => log(`dev extension: ${String(error)}`));
+  };
+  const live = { window: serveWindow(setup) };
+  onDevSwap(() =>
+    serveNewestWindow({
+      live,
+      setup
+    })
+  );
 }

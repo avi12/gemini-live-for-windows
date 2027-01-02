@@ -14,11 +14,15 @@ describe("key trigger link", () => {
     const channel = new MessageChannel();
     const received: KeyTriggerPayload[] = [];
     const arrived = Promise.withResolvers<void>();
+    let hasListened = false;
     const stop = serveKeyTriggers({
       transport: createMessagePortTransport({ port: channel.port1 }),
       onTrigger(payload) {
         received.push(payload);
         arrived.resolve();
+      },
+      onListening() {
+        hasListened = true;
       },
       log: () => undefined
     });
@@ -28,6 +32,8 @@ describe("key trigger link", () => {
       source: KeySource.FAST_PATH
     });
     await arrived.promise;
+    // Said before the first press, so that press counts
+    assert.equal(hasListened, true);
     assert.deepEqual(received, [
       {
         trigger: KeyTrigger.HOLD_START,

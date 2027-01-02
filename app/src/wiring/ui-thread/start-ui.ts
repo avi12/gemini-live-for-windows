@@ -12,7 +12,7 @@ import type { PillWindowSurface } from "@/pill/host/window/window-abilities.ts";
 import { keepSurroundClear } from "@/pill/host/window/window-surround.svelte.ts";
 import { onDevSwap } from "@/wiring/dev/dev-hot-swap.ts";
 import { startKeyTriggers } from "@/wiring/ui-thread/ui-entry.ts";
-import { startGoogle } from "@/wiring/ui-thread/ui-google.ts";
+import { startGoogleSignIn } from "@/wiring/ui-thread/ui-google.ts";
 import { startOverlayWindows } from "@/wiring/ui-thread/ui-overlays.ts";
 import type { UiWorkerData } from "@/wiring/ui-thread/ui-worker-data.ts";
 import { writeLog } from "@/wiring/write-log.ts";
@@ -31,7 +31,7 @@ function surfaceOf(window: ReturnType<MountedPill["window"]>) {
   } satisfies PillWindowSurface;
 }
 
-async function attempt({ name, work }: { name: string; work: () => Promise<void> }) {
+async function attempt({ name, work }: { name: string; work: () => Promise<void> | void }) {
   try {
     await work();
   } catch (error) {
@@ -131,19 +131,15 @@ function startUiServices({ pill, data }: { pill: MountedPill; data: UiWorkerData
       })
   });
   void attempt({
-    name: "the Google pages",
+    name: "the Google sign-in",
     work: () =>
-      startGoogle({
-        port: data.ports.google,
-        bridgesDirectory: data.bridgesDirectory,
-        audioWorkerUrl: new URL(data.audioWorkerUrl),
-        uiaWorkerUrl: new URL(data.uiaWorkerUrl),
-        screenCaptureWorkerUrl: new URL(data.screenCaptureWorkerUrl),
-        cameraWorkerUrl: new URL(data.cameraWorkerUrl),
-        nativeHostPath: data.nativeHostPath,
-        isDebugging: data.isDebugging,
-        log: writeLog
-      })
+      Promise.resolve(
+        startGoogleSignIn({
+          port: data.ports.google,
+          isDebugging: data.isDebugging,
+          log: writeLog
+        })
+      )
   });
 }
 

@@ -1,4 +1,6 @@
 import type { PillCarry, PillController } from "@/pill/controller.ts";
+import { CardKind } from "@/pill/flow/flow.ts";
+import { SessionKind } from "@/pill/session/state/session.ts";
 
 // One build of the controller's logic: the controller, what lets go of its subscriptions, and what takes
 // them up again
@@ -10,6 +12,12 @@ interface ControllerLogic {
 
 interface Live<Logic extends ControllerLogic> {
   logic: Logic;
+}
+
+/** No conversation runs or is on its way, and no card is up: nothing of the person's is under way. */
+export function isAtRest({ session, conversation, card }: PillCarry["state"]) {
+  const isOnItsWay = session.kind === SessionKind.STARTING;
+  return conversation === undefined && !isOnItsWay && card.kind === CardKind.NONE;
 }
 
 // Swaps in logic of the newest code over the same state. The old logic lets go first, as some of what it
