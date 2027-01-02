@@ -5,6 +5,8 @@ import type { MenuFlyout } from "winui-svelte/bindings/microsoft/ui/xaml/control
 
 import { choosableItemsOf } from "./choosable-items.ts";
 import { menuSurfaceOf, restoreMenuSurface, startMenuExit } from "./menu-exit.ts";
+import { leaveBy, LeavingKind, STAYING } from "./menu-leaving.ts";
+import type { Leaving } from "./menu-leaving.ts";
 
 // A menu closed by choosing an item goes at once, as Windows' own menus do: fading and sinking away
 // after a click made it feel as if the click had not landed. Dismissed (a click elsewhere, Escape),
@@ -15,13 +17,18 @@ import { menuSurfaceOf, restoreMenuSurface, startMenuExit } from "./menu-exit.ts
 export function menuOf() {
   const flyout = elementRef<Flyout | MenuFlyout>();
   let generation = $state(0);
-  let isLeaving = false;
-  let leaving: CompositionVisual | null = null;
-  let isChosen = false;
+  let leaving: Leaving<CompositionVisual> = STAYING;
   let stopListening: (() => void)[] = [];
 
+  function leave(way: Leaving<CompositionVisual>) {
+    leaving = leaveBy({
+      leaving,
+      way
+    });
+  }
+
   function choose() {
-    isChosen = true;
+    leave({ kind: LeavingKind.CHOSEN });
   }
 
   function forgetChoices() {
@@ -47,7 +54,7 @@ export function menuOf() {
 
   function onclosing(...[, args]: [unknown, { cancel: boolean }]) {
     const control = flyout.current;
-    const isIgnored = isLeaving || isChosen || control === undefined;
+    const isIgnored = leaving.kind !== LeavingKind.STAYING || control === undefined;
     if (isIgnored) {
       return;
     }
@@ -58,28 +65,25 @@ export function menuOf() {
       return;
     }
 
-    args.cancel = true;
-    isLeaving = true;
-    leaving = startMenuExit({
-      surface,
-      onDone: () => control.hide()
+    leave({
+      kind: LeavingKind.DISMISSED,
+      visual: startMenuExit({
+        surface,
+        onDone: () => control.hide()
+      })
     });
+    args.cancel = true;
   }
 
   function onclosed() {
-    isLeaving = false;
-    isChosen = false;
+    const left = leaving;
+    leaving = STAYING;
     forgetChoices();
     generation += 1;
 
-    const visual = leaving;
-    const isIdle = visual === null;
-    if (isIdle) {
-      return;
+    if (left.kind === LeavingKind.DISMISSED) {
+      restoreMenuSurface(left.visual);
     }
-
-    restoreMenuSurface(visual);
-    leaving = null;
   }
 
   return {

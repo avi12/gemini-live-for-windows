@@ -1,7 +1,9 @@
 import { z } from "@gemini-live/protocol/zod";
+import { VOID_METHOD_SCHEMA } from "@gemini-live/protocol/zod-guard";
 
 import { keptAcrossSwaps } from "@/lib/kept-across-swaps.ts";
 import { announceFold } from "@/ui/fold/fold-listeners.ts";
+import { FoldEvent, FoldKind, isFoldedForm, isFoldGliding, nextFold } from "@/ui/fold/fold-state.ts";
 import { Motion } from "@/ui/motion/motion.ts";
 
 // The width the unfolded pill and the caption card above it share, and so the window's width; every
@@ -15,44 +17,51 @@ export const ORB_WIDTH = 76;
 // A switch that needs no glide (the width did not change) still ends, by this long after the click
 const GLIDE_GUARD_MILLISECONDS = Motion.UNFOLD_MILLISECONDS + 120;
 
-// Whether the pill is folded down to its compact form: just an orb that unfolds it.
-// The window never changes size for a fold (a resize blanks it for a frame): once the orb has settled
-// the window is clipped to it, so the space beside it shows what is beneath and takes no clicks.
-// `isGliding` is the capsule on its way, when the window must show all of itself.
-class CollapseState {
-  isCollapsed = $state(false);
-  isGliding = $state(false);
-  // What the latest click asked for, and which click that was: rapid clicks each flip what is wanted
-  // at once, and only the latest one's work (and timer) take effect
-  isFoldWanted = false;
-  latestClick = 0;
+class Fold {
+  kind: FoldKind = $state(FoldKind.UNFOLDED);
+  // Drops the wait for the end of the glide, which a newer click starts over
+  stopWaiting: (() => void) | undefined = undefined;
 }
 
 // Kept through dev hot swaps: a fold forgotten while the window stays clipped to the orb shows nothing
-export const collapse = keptAcrossSwaps({
+const fold = keptAcrossSwaps({
   name: "ui/fold/collapse",
   schema: z.object({
-    isCollapsed: z.boolean(),
-    isGliding: z.boolean(),
-    isFoldWanted: z.boolean(),
-    latestClick: z.number()
+    kind: z.enum(FoldKind),
+    stopWaiting: VOID_METHOD_SCHEMA.optional()
   }),
-  create: () => new CollapseState()
+  create: () => new Fold()
 });
 
-export function toggleCollapse() {
-  collapse.isFoldWanted = !collapse.isFoldWanted;
-  collapse.latestClick += 1;
-  const click = collapse.latestClick;
-  const { isFoldWanted } = collapse;
-  // Gliding, the window shows all of itself (shownRegionOf), so the capsule grows into it
-  collapse.isGliding = true;
-  collapse.isCollapsed = isFoldWanted;
-  announceFold(isFoldWanted);
+const isCollapsed = $derived(isFoldedForm(fold.kind));
+const isGliding = $derived(isFoldGliding(fold.kind));
 
-  setTimeout(() => {
-    if (click === collapse.latestClick) {
-      collapse.isGliding = false;
-    }
+// Whether the pill is folded down to its compact form: just an orb that unfolds it.
+// The window never changes size for a fold (a resize blanks it for a frame): once the orb has settled
+// the window is clipped to it, so the space beside it shows what is beneath and takes no clicks.
+// `isGliding` is the capsule on its way, when the window must show all of itself (shownRegionOf).
+export const collapse = {
+  get isCollapsed() {
+    return isCollapsed;
+  },
+  get isGliding() {
+    return isGliding;
+  }
+};
+
+export function toggleCollapse() {
+  fold.stopWaiting?.();
+  fold.kind = nextFold({
+    kind: fold.kind,
+    event: FoldEvent.CLICKED
+  });
+  announceFold(isFoldedForm(fold.kind));
+
+  const timer = setTimeout(() => {
+    fold.kind = nextFold({
+      kind: fold.kind,
+      event: FoldEvent.GLIDED
+    });
   }, GLIDE_GUARD_MILLISECONDS);
+  fold.stopWaiting = () => clearTimeout(timer);
 }

@@ -1,5 +1,4 @@
 import { cubicOut } from "svelte/easing";
-import { slide } from "svelte/transition";
 
 import { emphasizedAccelerate } from "@/ui/motion/easing.ts";
 
@@ -10,6 +9,9 @@ export const Motion = {
   STANDARD_MILLISECONDS: 200,
   STEPS_MILLISECONDS: 400,
   SWAP_OUT_MILLISECONDS: 100,
+  // From one section of the card to the next, with the card at its new height: the leaving one's fade,
+  // the glide after it (theme.css, .sections-gliding) and a little to spare
+  SWAP_MILLISECONDS: 600,
   FOLLOW_MILLISECONDS: 90,
   BOUNCE_MILLISECONDS: 100,
   // Measured from Gemini Live's pill on Android (60 fps screen recording): folding is one quick
@@ -61,17 +63,23 @@ function liftOf({ rise }: { rise: number }) {
 
 export const cardLift = liftOf({ rise: Motion.CARD_RISE });
 
-// A panel leaving its place in the card: it fades as it folds away, so the card eases down to what
-// shares the place with it (the voice card giving way to the conversation) rather than snap after it
-export function panelFold(node: Element) {
-  const folding = slide(node, {
-    duration: Motion.STANDARD_MILLISECONDS,
-    easing: cubicOut
-  });
+// The card's sections (the conversation, the voices, the ways to connect) share one place and take turns in
+// it, as Material's fade through: the one leaving is gone before the next comes up, so the two are never
+// read at once. The card glides to the new height meanwhile (theme.css, .sections-gliding).
+export function sectionLeave(_node: Element) {
   return {
-    ...folding,
-    css(progress: number, remaining: number) {
-      return `${folding.css?.(progress, remaining) ?? ""}; opacity: ${progress}`;
+    duration: Motion.SWAP_OUT_MILLISECONDS,
+    css: (progress: number) => `opacity: ${progress}`
+  };
+}
+
+export function sectionEnter(_node: Element) {
+  return {
+    delay: Motion.SWAP_OUT_MILLISECONDS,
+    duration: Motion.STANDARD_MILLISECONDS,
+    css(progress: number) {
+      const eased = cubicOut(progress);
+      return `opacity: ${progress}; translate: 0 ${(1 - eased) * Motion.CARD_RISE}px`;
     }
   };
 }
