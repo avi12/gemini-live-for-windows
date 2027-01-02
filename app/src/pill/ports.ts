@@ -1,4 +1,4 @@
-import type { GoogleAccount, GoogleWay, PillNamed, VoiceChoices } from "@gemini-live/protocol/view";
+import type { GoogleAccount, PillNamed, VoiceChoices } from "@gemini-live/protocol/view";
 
 import type { EngineKind, LiveEngine } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
@@ -17,16 +17,15 @@ interface CreateOptions {
 export interface SettingsPort {
   readonly engine: EngineKind;
   readonly microphoneId: string | null;
+  readonly speakerId: string | null;
   readonly hasApiKey: boolean;
   readonly isAutoUpdateOn: boolean;
-  // The Google way last chosen: signing in inside the app, or the extension
-  readonly googleWay: GoogleWay;
   setEngine(kind: EngineKind): Promise<void>;
-  setGoogleWay(way: GoogleWay): Promise<void>;
   // Who signed in with Google, kept so the connect card can show them
   readonly googleAccount: GoogleAccount | null;
   setGoogleAccount(account: GoogleAccount | null): Promise<void>;
   setMicrophoneId(id: string | null): Promise<void>;
+  setSpeakerId(id: string | null): Promise<void>;
   setApiKey(key: string): Promise<void>;
   // Asks Gemini Live whether it takes this key; never rejects, a failure is the answer
   checkApiKey(key: string): Promise<KeyCheck>;
@@ -43,31 +42,23 @@ interface ReconcileOptions {
 }
 
 export interface GooglePort {
-  // Puts the extension in its folder, and opens the browser's extensions page unless told not to;
-  // resolves to the folder to load
-  beginExtensionSetup(options: { isPageOpened: boolean }): Promise<string>;
   // Opens the in-app WebView2 Google sign-in window
   signIn(): Promise<void>;
-  // Forgets the Google session the app holds
+  // Closes that window, if it is open
+  cancelSignIn(): Promise<void>;
+  // Asks Google whether it still takes the sign-in saved here; throws when it can't be asked
+  isSignedIn(): Promise<boolean>;
+  // Forgets the Google session the app holds, and what its sign-in window keeps
   signOut(): Promise<void>;
-  // Which Google way is chosen: the extension's session is taken only while it is the one
-  setGoogleWay(way: GoogleWay): void;
+  // Forgets the session alone, which Google has ended. A sign-in window that is up stays
+  forgetSession(): Promise<void>;
   // Called when the sign-in window finishes: who signed in, or null when Google did not say
   onSignedIn(listener: (account: GoogleAccount | null) => void): () => void;
-  // Whether the browser extension is linked to the app: the only thing that makes it a way in use
-  onExtensionLinkChanged(listener: (isLinked: boolean) => void): () => void;
-  isExtensionLinked(): Promise<boolean>;
 }
 
 // Microphones, speakers and cameras being plugged in or out, for as long as the app runs
 interface PeripheralsPort {
   onChanged(listener: (kind: PeripheralKind) => void): () => void;
-}
-
-// Whether a Chromium browser to add the extension to is installed: told at once, then on each install or
-// uninstall
-interface ChromiumPort {
-  onChanged(listener: (isInstalled: boolean) => void): () => void;
 }
 
 // Windows' camera privacy switch for the app, the Settings page that changes it, and the apps using the
@@ -76,12 +67,6 @@ interface CameraAccessPort {
   isDenied(): boolean;
   openSettings(): void;
   usersNow(): Promise<string[]>;
-}
-
-// Whether a screen reader (Narrator, NVDA, JAWS...) tells Windows it is running, and when that changes
-interface ScreenReaderPort {
-  isOn(): boolean;
-  onChanged(listener: () => void): () => void;
 }
 
 export interface DisplaysPort {
@@ -94,13 +79,20 @@ export interface DisplaysPort {
 
 // Gemini's own voice picker: list() opens it, preview() plays a sample, use() keeps a voice
 export interface VoicesPort {
-  list(): Promise<VoiceChoices>;
+  // The voices last heard of, and whether that was long enough ago to ask again
+  list(options: { isOnAccount: boolean }): Promise<{
+    choices: VoiceChoices;
+    isOutdated: boolean;
+  }>;
+  // Asks Google again; undefined when the answer is no longer for the list on the card
+  refetch(): Promise<VoiceChoices | undefined>;
   preview(voice: string): Promise<unknown>;
   use(voice: string): Promise<unknown>;
   close(): Promise<unknown>;
 }
 
-export interface MicrophonesPort {
+// The microphones, or the speakers, Windows has; a choice reaches the running conversation too
+export interface AudioDevicesPort {
   list(): Promise<readonly PillNamed[]>;
   select(id: string | null): void;
 }
@@ -117,7 +109,8 @@ interface MoveByOptions {
 }
 
 export interface PreviousAppPort {
-  settle(): Promise<void>;
+  // Once Windows has handed the foreground over, and only if it is still wanted by then
+  settle(options: { isWanted: () => boolean }): Promise<void>;
   restore(): void;
 }
 
@@ -142,16 +135,15 @@ export interface PillDeps {
   engines: EnginesPort;
   google: GooglePort;
   displays: DisplaysPort;
-  microphones: MicrophonesPort;
+  microphones: AudioDevicesPort;
+  speakers: AudioDevicesPort;
   voices: VoicesPort;
   shareBorder: ShareBorderPort;
   previousApp: PreviousAppPort;
   window: PillWindowPort;
   updates: UpdatesPort;
-  screenReader: ScreenReaderPort;
   peripherals: PeripheralsPort;
   cameraAccess: CameraAccessPort;
-  chromium: ChromiumPort;
   openExternal(uri: string): void;
   // Shows the folder of log.txt in Explorer
   openLogFolder(): void;

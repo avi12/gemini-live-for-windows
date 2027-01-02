@@ -24,9 +24,9 @@ describe("the pill view", () => {
     assert.equal(controller.view()?.update, null);
   });
 
-  it("starts watching for updates and picks the saved microphone", () => {
+  it("starts watching for updates and picks the saved microphone and speaker", () => {
     const { calls } = createFakePill();
-    assert.deepEqual(calls, ["watch", "selectMicrophone null"]);
+    assert.deepEqual(calls, ["watch", "selectMicrophone null", "selectSpeaker null"]);
   });
 
   it("coalesces a burst of changes into one view", async () => {

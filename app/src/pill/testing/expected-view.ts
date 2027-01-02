@@ -3,7 +3,7 @@ import type { PillView } from "@gemini-live/protocol/view";
 
 import { LiveStatus } from "@/contracts/live-engine.ts";
 import { KeyTrigger } from "@/core/instance/key-trigger.ts";
-import { DESK, HEADSET } from "@/pill/testing/fake-deps.ts";
+import { DESK, HEADSET, LOUDSPEAKER } from "@/pill/testing/fake-deps.ts";
 import { PRIMARY, SECONDARY } from "@/pill/testing/fake-monitors.ts";
 import { createFakePill, settle } from "@/pill/testing/fake-pill.ts";
 import { displayView } from "@/pill/view/view-builder.ts";
@@ -17,7 +17,7 @@ const CHECK_UPDATE: NonNullable<PillView["update"]> = {
 
 // What a fake pill tags "In use": on the key engine, the key once it is given (while its prompt is open,
 // the key way is the open one and the fake has a key); on the Google engine nothing, as no fake has
-// signed in or linked an extension
+// signed in
 function activeMethodOf({ engine }: Pick<PillView, "engine">) {
   return engine === EngineKind.API_KEY ? ConnectionMethod.API_KEY : null;
 }
@@ -42,6 +42,7 @@ export const LISTENING: Partial<PillView> = {
   isShown: true,
   sharedDisplay: PRIMARY.deviceName,
   microphones: [HEADSET, DESK],
+  speakers: [LOUDSPEAKER],
   glow: BREATHING_GLOW
 };
 

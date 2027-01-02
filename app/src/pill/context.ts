@@ -1,49 +1,40 @@
 import { REST_GLOW } from "@gemini-live/protocol/view";
-import type { PillCameraProblem, PillGlow, PillNamed, PillVoicePicker } from "@gemini-live/protocol/view";
+import type { PillCameraProblem, PillGlow, PillNamed } from "@gemini-live/protocol/view";
 
 import type { LiveEngine } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import type { CaptionLog } from "@/pill/captions/caption-log.ts";
+import type { Card } from "@/pill/flow/flow.ts";
+import { NO_CARD } from "@/pill/flow/flow.ts";
 import type { PillDeps } from "@/pill/ports.ts";
+import type { Mic } from "@/pill/session/state/mic.ts";
+import { OPEN_MIC } from "@/pill/session/state/mic.ts";
+import type { Session } from "@/pill/session/state/session.ts";
+import { engineOf, FIRST_SESSION } from "@/pill/session/state/session.ts";
 
 // Every piece of the pill's state; the controller's concerns read and write it, nothing else holds it
 export interface PillState {
-  conversation: LiveEngine | undefined;
+  // The conversation, from being brought up to being put away. Only `moveSession` changes it
+  // (session/state/session.ts says how)
+  session: Session;
+  // The engine that runs, read from the session
+  readonly conversation: LiveEngine | undefined;
+  // Settles once the conversation last let go of is gone
+  conversationGone: Promise<void>;
+  // Only `moveMic` changes it (session/state/mic.ts says how)
+  mic: Mic;
   pillMonitor: Monitor | undefined;
   displays: readonly Monitor[];
   microphones: readonly PillNamed[];
+  speakers: readonly PillNamed[];
   glow: PillGlow;
-  status: string;
-  statusDetail: string;
-  isShown: boolean;
-  isMuted: boolean;
-  isExtensionNeeded: boolean;
-  // The connect card was opened by the person (not because a session is missing), so it can be left
-  isConnectionOpenedByUser: boolean;
-  // The browser extension is linked to the app, as the Google side last said
-  isExtensionLinked: boolean;
-  // The extension folder to drag, once the setup steps are showing
-  extensionFolder: string | null;
-  isScreenReaderOn: boolean;
-  // No Chromium browser to add the extension to, as the browser watch last found
-  isChromiumMissing: boolean;
+  // The card that has the transcript's place. Only `dispatch` changes it (flow/flow.ts says how)
+  card: Card;
+  // Settles once the engine last chosen is saved
+  engineSaved: Promise<void>;
   // Why the camera last failed to switch on, until it works or the note is closed
   cameraProblem: PillCameraProblem | null;
-  voicePicker: PillVoicePicker | null;
-  isKeyPromptShown: boolean;
-  // The key given is being checked with Gemini Live, and the box waits for the answer
-  isCheckingKey: boolean;
-  // Gemini Live took the key last checked
-  isKeyAccepted: boolean;
-  // Counts the checks started, so an answer to an older one is passed over
-  keyCheckNumber: number;
-  // Why the key last given was not taken, until it is changed or the prompt closes
-  keyError: string | null;
-  // The Google sign-in window is open and the connect card waits for it
-  isSigningIn: boolean;
-  // Someone signed in and the step waits for them to continue, whether or not Google said who
-  isSignInDone: boolean;
   isFocusable: boolean;
 }
 
@@ -51,35 +42,29 @@ export interface PillContext {
   readonly state: PillState;
   readonly deps: PillDeps;
   readonly captions: CaptionLog;
+  // Something in the state changed: what follows from it is done, at the end of the turn it is part of
   changed: () => void;
+  // Makes several changes as one, so that nothing follows from them half made (lib/state/turn.ts). Only up
+  // to the first await: what comes after it is a turn of its own
+  inOneTurn: <Result>(change: () => Result) => Result;
 }
 
 export function createPillState() {
   const state: PillState = {
-    conversation: undefined,
+    session: FIRST_SESSION,
+    get conversation() {
+      return engineOf(this.session);
+    },
+    conversationGone: Promise.resolve(),
+    mic: OPEN_MIC,
     pillMonitor: undefined,
     displays: [],
     microphones: [],
+    speakers: [],
     glow: REST_GLOW,
-    status: "",
-    statusDetail: "",
-    isShown: false,
-    isMuted: false,
-    isExtensionNeeded: false,
-    isConnectionOpenedByUser: false,
-    isExtensionLinked: false,
-    extensionFolder: null,
-    isScreenReaderOn: false,
-    isChromiumMissing: false,
+    card: NO_CARD,
+    engineSaved: Promise.resolve(),
     cameraProblem: null,
-    voicePicker: null,
-    isKeyPromptShown: false,
-    isCheckingKey: false,
-    isKeyAccepted: false,
-    keyCheckNumber: 0,
-    keyError: null,
-    isSigningIn: false,
-    isSignInDone: false,
     isFocusable: false
   };
   return state;
@@ -90,15 +75,9 @@ export function isCurrent({ context, engine }: { context: PillContext; engine: L
   return context.state.conversation === engine;
 }
 
-// Someone is signed in: who just finished signing in, or who the app remembers from before
-export function hasSignedIn({ state, deps }: PillContext) {
-  return state.isSignInDone || deps.settings.googleAccount !== null;
-}
-
-// The sign-in step has someone signed in to continue with. The one answer the step, its view and the
-// session's arrival all read.
-export function isSignInDone(context: PillContext) {
-  return context.state.isSigningIn && hasSignedIn(context);
+// Someone is signed in: the app remembers who, until they disconnect or Google ends it
+export function hasSignedIn({ deps }: PillContext) {
+  return deps.settings.googleAccount !== null;
 }
 
 // Slow work carries on after the action is answered; a failure is logged, never unhandled

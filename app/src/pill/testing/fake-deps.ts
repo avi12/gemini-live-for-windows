@@ -1,10 +1,4 @@
-import {
-  ConnectionMethod,
-  type ExtensionSetup,
-  type GoogleAccount,
-  type GoogleWay,
-  type PillNamed
-} from "@gemini-live/protocol/view";
+import type { GoogleAccount, PillNamed, VoiceChoices } from "@gemini-live/protocol/view";
 
 import type { EngineKind } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
@@ -15,12 +9,8 @@ import type { PillDeps } from "@/pill/ports.ts";
 import { createFakeEngine } from "@/pill/testing/fake-engine.ts";
 import type { FakeEngine } from "@/pill/testing/fake-engine.ts";
 import { PRIMARY, SECONDARY } from "@/pill/testing/fake-monitors.ts";
+import { createFakeVoices } from "@/pill/testing/fake-voices.ts";
 import { subscribe } from "@/pill/testing/subscribe.ts";
-
-export const FAKE_EXTENSION_SETUP: ExtensionSetup = {
-  folder: "extension-folder",
-  isPathFirst: false
-};
 
 export const HEADSET: PillNamed = {
   id: "mic-1",
@@ -31,8 +21,15 @@ export const DESK: PillNamed = {
   name: "Desk"
 };
 
+export const LOUDSPEAKER: PillNamed = {
+  id: "speaker-1",
+  name: "Loudspeaker"
+};
+
 // How the next engine the pill creates behaves
 export interface NextEngine {
+  // It cannot even be made
+  unmakeable?: Error;
   fail?: Error | undefined;
   gate?: Promise<void> | undefined;
   reportsLevels?: boolean;
@@ -42,45 +39,70 @@ export interface NextEngine {
 interface FakeWorld {
   engineKind: EngineKind;
   hasApiKey: boolean;
-  googleWay: GoogleWay;
   googleAccount: GoogleAccount | null;
-  isExtensionLinked: boolean;
   // What Gemini Live answers when the pill checks a key
   keyCheck: KeyCheck;
   microphoneId: string | null;
+  speakerId: string | null;
   isAutoUpdateOn: boolean;
   displays: readonly Monitor[];
   active: Monitor;
   microphones: readonly PillNamed[];
+  speakers: readonly PillNamed[];
   readyVersion: string | undefined;
   isInstallOk: boolean;
   checkResult: UpdateCheck;
-  isScreenReaderOn: boolean;
   isCameraAccessDenied: boolean;
   cameraUsers: string[];
+  voices: VoiceChoices;
+  isVoiceListOutdated: boolean;
+  voicesAnswered: Promise<void>;
+  // Settles once the next voice sample has been heard
+  sampleSilent: Promise<void>;
+  // How long a conversation takes to go, and a chosen engine to be saved
+  takeTime: () => Promise<void>;
+  // Conversations made while another was still there
+  besideAnother: number;
+  // Why a chosen engine cannot be saved
+  saveFailure: Error | undefined;
+  // Google still takes the sign-in saved here
+  isSignInTaken: boolean;
+  // Why the sign-in window cannot open
+  signInFailure: Error | undefined;
 }
 
 export function createFakeWorld({ engineKind, hasApiKey }: { engineKind: EngineKind; hasApiKey: boolean }) {
   const world: FakeWorld = {
     engineKind,
     hasApiKey,
-    googleWay: ConnectionMethod.SIGN_IN,
     googleAccount: null,
-    isExtensionLinked: false,
     keyCheck: {
       isUsable: true
     },
     microphoneId: null,
+    speakerId: null,
     isAutoUpdateOn: true,
     displays: [PRIMARY, SECONDARY],
     active: PRIMARY,
     microphones: [HEADSET, DESK],
+    speakers: [LOUDSPEAKER],
     readyVersion: undefined,
     isInstallOk: true,
     checkResult: UpdateCheck.UP_TO_DATE,
-    isScreenReaderOn: false,
     isCameraAccessDenied: false,
-    cameraUsers: []
+    cameraUsers: [],
+    isVoiceListOutdated: false,
+    voicesAnswered: Promise.resolve(),
+    sampleSilent: Promise.resolve(),
+    takeTime: () => Promise.resolve(),
+    besideAnother: 0,
+    saveFailure: undefined,
+    isSignInTaken: true,
+    signInFailure: undefined,
+    voices: {
+      voices: [],
+      current: null
+    }
   };
   return world;
 }
@@ -89,24 +111,16 @@ export function createFakeWorld({ engineKind, hasApiKey }: { engineKind: EngineK
 interface FakeListeners {
   displays: Set<() => void>;
   updates: Set<() => void>;
-  extension: Set<(isNeeded: boolean) => void>;
   signedIn: Set<(account: GoogleAccount | null) => void>;
-  extensionLink: Set<(isLinked: boolean) => void>;
-  screenReader: Set<() => void>;
   peripherals: Set<(kind: PeripheralKind) => void>;
-  chromium: Set<(isInstalled: boolean) => void>;
 }
 
 export function createFakeListeners() {
   const listeners: FakeListeners = {
     displays: new Set(),
     updates: new Set(),
-    extension: new Set(),
     signedIn: new Set(),
-    extensionLink: new Set(),
-    screenReader: new Set(),
-    peripherals: new Set(),
-    chromium: new Set()
+    peripherals: new Set()
   };
   return listeners;
 }
@@ -119,18 +133,14 @@ function createFakeSettings({ world, calls }: { world: FakeWorld; calls: string[
     get microphoneId() {
       return world.microphoneId;
     },
+    get speakerId() {
+      return world.speakerId;
+    },
     get hasApiKey() {
       return world.hasApiKey;
     },
     get isAutoUpdateOn() {
       return world.isAutoUpdateOn;
-    },
-    get googleWay() {
-      return world.googleWay;
-    },
-    setGoogleWay(way) {
-      world.googleWay = way;
-      return Promise.resolve();
     },
     get googleAccount() {
       return world.googleAccount;
@@ -141,10 +151,14 @@ function createFakeSettings({ world, calls }: { world: FakeWorld; calls: string[
     },
     setEngine(kind) {
       world.engineKind = kind;
-      return Promise.resolve();
+      return world.saveFailure ? Promise.reject(world.saveFailure) : world.takeTime();
     },
     setMicrophoneId(id) {
       world.microphoneId = id;
+      return Promise.resolve();
+    },
+    setSpeakerId(id) {
+      world.speakerId = id;
       return Promise.resolve();
     },
     checkApiKey(key) {
@@ -227,26 +241,23 @@ function createFakeShell({ world, calls, listeners }: { world: FakeWorld; calls:
           listeners: listeners.signedIn,
           listener
         }),
-      onExtensionLinkChanged: listener =>
-        subscribe({
-          listeners: listeners.extensionLink,
-          listener
-        }),
-      isExtensionLinked: () => Promise.resolve(world.isExtensionLinked),
-      beginExtensionSetup({ isPageOpened }: { isPageOpened: boolean }) {
-        calls.push(isPageOpened ? "beginExtensionSetup" : "beginExtensionSetup (no page)");
-        return Promise.resolve(FAKE_EXTENSION_SETUP.folder);
-      },
       signIn() {
         calls.push("signInGoogle");
+        return world.signInFailure ? Promise.reject(world.signInFailure) : Promise.resolve();
+      },
+      cancelSignIn() {
+        calls.push("cancelSignIn");
         return Promise.resolve();
       },
+      isSignedIn: () => Promise.resolve(world.isSignInTaken),
       signOut() {
         calls.push("signOutGoogle");
         return Promise.resolve();
       },
-      // Not logged: it follows the saved setting, which the tests read directly
-      setGoogleWay: () => undefined
+      forgetSession() {
+        calls.push("forgetGoogleSession");
+        return Promise.resolve();
+      }
     },
     microphones: {
       list: () => Promise.resolve(world.microphones),
@@ -254,16 +265,20 @@ function createFakeShell({ world, calls, listeners }: { world: FakeWorld; calls:
         calls.push(`selectMicrophone ${id}`);
       }
     },
-    voices: {
-      list: () =>
-        Promise.resolve({
-          voices: [],
-          current: null
-        }),
-      preview: () => Promise.resolve(),
-      use: () => Promise.resolve(),
-      close: () => Promise.resolve()
+    speakers: {
+      list: () => Promise.resolve(world.speakers),
+      select(id) {
+        calls.push(`selectSpeaker ${id}`);
+      }
     },
+    voices: createFakeVoices({
+      name: "voices",
+      calls,
+      list: () => world.voices,
+      answered: () => world.voicesAnswered,
+      silent: () => world.sampleSilent,
+      isOutdated: () => world.isVoiceListOutdated
+    }),
     previousApp: {
       settle() {
         calls.push("settle");
@@ -276,26 +291,32 @@ function createFakeShell({ world, calls, listeners }: { world: FakeWorld; calls:
       restorePreviousApp: () => calls.push("restorePreviousApp"),
       moveBy: ({ deltaX, deltaY }) => calls.push(`moveBy ${deltaX} ${deltaY}`)
     }
-  } satisfies Pick<PillDeps, "google" | "microphones" | "previousApp" | "voices" | "window">;
+  } satisfies Pick<PillDeps, "google" | "microphones" | "speakers" | "previousApp" | "voices" | "window">;
 }
 
 function createFakeEnginesPort({
+  world,
   engines,
-  listeners,
   queue
 }: {
+  world: FakeWorld;
   engines: FakeEngine[];
-  listeners: FakeListeners;
   queue: { next: NextEngine };
 }) {
   return {
     create({ kind, monitor }) {
       const { next } = queue;
+      if (next.unmakeable) {
+        queue.next = {};
+        throw next.unmakeable;
+      }
+
+      world.besideAnother += engines.filter(({ calls }) => calls.gone === 0).length;
       const fake = createFakeEngine({
         kind,
         monitor,
         hasLevels: next.reportsLevels ?? false,
-        extensionListeners: listeners.extension
+        leave: () => world.takeTime()
       });
       fake.startControl.fail = next.fail;
       fake.startControl.gate = next.gate;
@@ -346,8 +367,8 @@ export function createFakeDeps({
       isPackaged
     }),
     engines: createFakeEnginesPort({
+      world,
       engines,
-      listeners,
       queue
     }),
     shareBorder: createFakeShareBorder(calls),
@@ -358,25 +379,10 @@ export function createFakeDeps({
       },
       usersNow: () => Promise.resolve(world.cameraUsers)
     },
-    chromium: {
-      onChanged: listener =>
-        subscribe({
-          listeners: listeners.chromium,
-          listener
-        })
-    },
     peripherals: {
       onChanged: listener =>
         subscribe({
           listeners: listeners.peripherals,
-          listener
-        })
-    },
-    screenReader: {
-      isOn: () => world.isScreenReaderOn,
-      onChanged: listener =>
-        subscribe({
-          listeners: listeners.screenReader,
           listener
         })
     },

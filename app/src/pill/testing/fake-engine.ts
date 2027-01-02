@@ -25,25 +25,14 @@ async function waitForFakeStart(startControl: FakeStartControl) {
   }
 }
 
-function createFakeSubscriptions({
-  listeners,
-  extensionListeners
-}: {
-  listeners: Set<LiveEventListener>;
-  extensionListeners: Set<(isNeeded: boolean) => void>;
-}) {
+function createFakeSubscriptions({ listeners }: { listeners: Set<LiveEventListener> }) {
   return {
     onEvent: listener =>
       subscribe({
         listeners,
         listener
-      }),
-    onExtensionNeeded: listener =>
-      subscribe({
-        listeners: extensionListeners,
-        listener
       })
-  } satisfies Pick<LiveEngine, "onEvent" | "onExtensionNeeded">;
+  } satisfies Pick<LiveEngine, "onEvent">;
 }
 
 // A conversation engine the test drives by hand: it counts starts and disposals, and `emit` plays
@@ -52,20 +41,26 @@ export function createFakeEngine({
   kind,
   monitor,
   hasLevels = false,
-  extensionListeners = new Set()
+  leave = () => Promise.resolve()
 }: {
   kind: EngineKind;
   monitor: Monitor;
   hasLevels?: boolean;
-  extensionListeners?: Set<(isNeeded: boolean) => void>;
+  // How long it takes to go once it is let go of
+  leave?: () => Promise<void>;
 }) {
   const listeners = new Set<LiveEventListener>();
   const startControl = createFakeStartControl();
-  // Whether the camera opens, for a test to stage a refused one
-  const cameraControl = { isOpenable: true };
+  // Whether the camera opens, and when it says so, for a test to stage a refused or a slow one
+  const cameraControl = {
+    isOpenable: true,
+    answered: Promise.resolve()
+  };
   const calls = {
     started: 0,
-    disposed: 0
+    disposed: 0,
+    // Of the disposals, those that are over
+    gone: 0
   };
 
   let shared = monitor;
@@ -81,19 +76,17 @@ export function createFakeEngine({
     },
     isMuted: true,
     region: undefined,
-    ...createFakeSubscriptions({
-      listeners,
-      extensionListeners
-    }),
+    ...createFakeSubscriptions({ listeners }),
     // A camera that won't open (access denied, unplugged) leaves the screen shared, as the real one does
-    useCamera(isOn) {
+    async useCamera(isOn) {
+      await cameraControl.answered;
       const isRefused = isOn && !cameraControl.isOpenable;
       if (isRefused) {
-        return Promise.resolve(false);
+        return false;
       }
 
       isCameraShared = isOn;
-      return Promise.resolve(true);
+      return true;
     },
     start() {
       calls.started += 1;
@@ -103,9 +96,10 @@ export function createFakeEngine({
       engine.region = undefined;
       shared = next;
     },
-    dispose() {
+    async dispose() {
       calls.disposed += 1;
-      return Promise.resolve();
+      await leave();
+      calls.gone += 1;
     }
   };
 

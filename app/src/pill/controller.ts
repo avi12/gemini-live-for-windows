@@ -4,18 +4,19 @@ import type { PillAction, PillLink } from "@gemini-live/protocol/view";
 import type { Monitor } from "@/contracts/monitor.ts";
 import { PeripheralKind } from "@/contracts/peripheral.ts";
 import type { KeyTrigger } from "@/core/instance/key-trigger.ts";
+import { createTurn } from "@/lib/state/turn.ts";
 import { applyAction } from "@/pill/actions/apply-action.ts";
 import { createCaptionLog } from "@/pill/captions/caption-log.ts";
 import type { CaptionLog } from "@/pill/captions/caption-log.ts";
-import { createPillState, runInBackground } from "@/pill/context.ts";
+import { createPillState } from "@/pill/context.ts";
 import type { PillContext, PillState } from "@/pill/context.ts";
-import { onExtensionLinkChanged } from "@/pill/menus/connect/extension-link.ts";
-import { onChromiumChanged, onSignedIn } from "@/pill/menus/connect/setup-panels.ts";
+import { refreshDevices } from "@/pill/menus/audio-devices.ts";
+import { onSignedIn } from "@/pill/menus/connect/use-google-engine.ts";
 import { onDisplaysChanged } from "@/pill/menus/displays.ts";
-import { refreshMicrophones } from "@/pill/menus/microphones.ts";
 import type { PillDeps } from "@/pill/ports.ts";
-import { startConversation } from "@/pill/session/conversation.ts";
+import { followFlow, startConversation } from "@/pill/session/conversation.ts";
 import { handleTrigger } from "@/pill/session/key-trigger.ts";
+import { followCards } from "@/pill/session/session-state.ts";
 import { buildView } from "@/pill/view/view-builder.ts";
 import { createViewPublisher } from "@/pill/view/view-publisher.ts";
 
@@ -24,9 +25,9 @@ import { createViewPublisher } from "@/pill/view/view-publisher.ts";
 export interface PillCarry {
   readonly state: PillState;
   readonly captions: CaptionLog;
-  // Sends the older controller's changes (its engine's events, its captions) to the newer one's view
+  // Has the newer controller follow what the older one changes (its engine's events, its captions)
   follow(changed: () => void): void;
-  // Keeps the changes with the older controller after all, when its successor failed to build
+  // The older controller follows its changes itself after all, when its successor failed to build
   takeBack(): void;
 }
 
@@ -34,26 +35,15 @@ export interface PillCarry {
 // are filled in place with their starting values, as the older code's handlers still hold this object
 function withNewFields(state: PillState) {
   const fresh = createPillState();
-  for (const key of Object.keys(fresh)) {
-    if (!Object.hasOwn(state, key)) {
-      Object.defineProperty(state, key, {
-        value: Object.getOwnPropertyDescriptor(fresh, key)?.value,
-        writable: true,
-        enumerable: true,
-        configurable: true
-      });
-    }
-  }
-
-  return state;
+  const missing = Object.entries(Object.getOwnPropertyDescriptors(fresh)).filter(([key]) => !Object.hasOwn(state, key));
+  return Object.defineProperties(state, Object.fromEntries(missing));
 }
 
 function createContext({ deps, changed, carried }: { deps: PillDeps; changed: () => void; carried?: PillCarry }) {
-  // Changes go wherever the controller that holds the view now is; a handed-over one follows its successor
-  const relay = { changed };
-  function relayChanged() {
-    relay.changed();
-  }
+  // Who does what follows from a change: this controller, or the newer one it was handed over to
+  const relay = { follow };
+  // The card, the conversation and the microphone hang together, so they share one turn
+  const turn = createTurn({ follow: () => relay.follow() });
 
   const context: PillContext = {
     state: carried ? withNewFields(carried.state) : createPillState(),
@@ -61,15 +51,23 @@ function createContext({ deps, changed, carried }: { deps: PillDeps; changed: ()
     captions:
       carried?.captions ??
       createCaptionLog({
-        onChange: relayChanged,
+        onChange: turn.changed,
         onLinkAdded(link) {
           deps.log(`link: ${link.uri}`);
           void titleUntitled(link);
         }
       }),
-    changed: relayChanged
+    changed: turn.changed,
+    inOneTurn: turn.run
   };
-  carried?.follow(relayChanged);
+  carried?.follow(turn.changed);
+
+  // Follows the state, whatever changed it
+  function follow() {
+    followFlow(context);
+    followCards(context);
+    changed();
+  }
 
   // A link Gemini gave only as a URL is titled by its address until the page's own title is read
   async function titleUntitled(link: PillLink) {
@@ -94,31 +92,28 @@ function createContext({ deps, changed, carried }: { deps: PillDeps; changed: ()
         state: context.state,
         captions: context.captions,
         follow(next: () => void) {
-          relay.changed = next;
+          relay.follow = next;
         },
         takeBack() {
-          relay.changed = changed;
+          relay.follow = follow;
         }
       } satisfies PillCarry;
     }
   };
 }
 
-// A screen reader turning on or off reorders the extension's setup while it shows
-function onScreenReaderChanged(context: PillContext) {
-  context.state.isScreenReaderOn = context.deps.screenReader.isOn();
-  context.changed();
-}
-
-// A microphone plugged in or out shows in the menu's list right away, also while the menu is open
+// A microphone or speaker plugged in or out shows in the menu's list right away, also while the menu is open
 function onPeripheralChanged({ context, kind }: { context: PillContext; kind: PeripheralKind }) {
   context.deps.log(`devices: a ${kind} came or went`);
-  const isMicrophone = kind === PeripheralKind.MICROPHONE;
-  if (!isMicrophone) {
+
+  if (kind === PeripheralKind.CAMERA) {
     return;
   }
 
-  refreshMicrophones(context);
+  refreshDevices({
+    context,
+    kind
+  });
 }
 
 // Subscribes every watch. One that fails to subscribe (a port the running app doesn't have yet, after a
@@ -156,17 +151,8 @@ function subscribeAll({ context, taken }: { context: PillContext; taken: (() => 
         })
       )
     ),
-    watch(
-      deps.google.onExtensionLinkChanged(isLinked =>
-        onExtensionLinkChanged({
-          context,
-          isLinked
-        })
-      )
-    ),
     watch(deps.updates.onReadyChanged(changed)),
     watch(deps.displays.onChanged(() => onDisplaysChanged(context))),
-    watch(deps.screenReader.onChanged(() => onScreenReaderChanged(context))),
     watch(
       deps.peripherals.onChanged(kind =>
         onPeripheralChanged({
@@ -175,28 +161,11 @@ function subscribeAll({ context, taken }: { context: PillContext; taken: (() => 
         })
       )
     ),
-    watch(
-      deps.chromium.onChanged(isInstalled =>
-        onChromiumChanged({
-          context,
-          isInstalled
-        })
-      )
-    ),
     watch(deps.updates.watch())
   ];
-  runInBackground({
-    context,
-    task: deps.google.isExtensionLinked().then(isLinked => {
-      state.isExtensionLinked = isLinked;
-      changed();
-    }),
-    name: "asking whether the extension is linked"
-  });
   deps.microphones.select(deps.settings.microphoneId);
-  deps.google.setGoogleWay(deps.settings.googleWay);
+  deps.speakers.select(deps.settings.speakerId);
   state.displays = deps.displays.all();
-  state.isScreenReaderOn = deps.screenReader.isOn();
   changed();
   return stops;
 }
