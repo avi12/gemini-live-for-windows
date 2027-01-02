@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { BlockKind } from "@gemini-live/protocol/glic-payload";
+import { BlockKind } from "@gemini-live/protocol/screen-view";
 import { TextBlockKind } from "winui-svelte/automation";
 import type { WindowText } from "winui-svelte/automation";
 

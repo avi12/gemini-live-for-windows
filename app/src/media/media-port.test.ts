@@ -5,7 +5,6 @@ import type { Monitor } from "@/contracts/monitor.ts";
 
 import { createMediaPort } from "./media-port.ts";
 import type { CameraHandle } from "./media-port.ts";
-import { ScreenDetail } from "./screen/capture-geometry.ts";
 
 const HEX_D8 = 0xd8;
 const HEX_FF = 0xff;
@@ -29,7 +28,6 @@ const FRAME = {
 };
 
 function setup() {
-  const grabs: unknown[] = [];
   const state = {
     cameraOpens: 0,
     cameraDisposed: false
@@ -42,16 +40,9 @@ function setup() {
     }
   };
   const port = createMediaPort({
-    screenCapture: {
-      grab(request) {
-        grabs.push(request);
-        return Promise.resolve(FRAME);
-      }
-    },
     screenText: {
       read: () => Promise.resolve(undefined)
     },
-    foregroundTitle: () => undefined,
     openCamera() {
       state.cameraOpens += 1;
       return Promise.resolve(camera);
@@ -59,29 +50,11 @@ function setup() {
   });
   return {
     port,
-    grabs,
     state
   };
 }
 
 describe("media port", () => {
-  it("grabs a frame at the detail the page asked for", async () => {
-    const { port, grabs } = setup();
-    const frame = await port.grab({
-      monitor: MONITOR,
-      region: undefined,
-      detail: "sharp"
-    });
-    assert.deepEqual(frame, FRAME);
-    assert.deepEqual(grabs, [
-      {
-        monitor: MONITOR,
-        region: undefined,
-        detail: ScreenDetail.SHARP
-      }
-    ]);
-  });
-
   it("opens the camera only when asked, and hands out its latest frame", async () => {
     const { port, state } = setup();
     assert.equal(state.cameraOpens, 0);

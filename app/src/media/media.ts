@@ -8,7 +8,7 @@ import { errorMessage } from "@/lib/error-message.ts";
 import { spawnAppWorker } from "@/wiring/dev/dev-workers.ts";
 import { WorkerEntry } from "@/wiring/dev/worker-entries.ts";
 
-import { createAudioDuplex } from "./audio/audio-duplex.ts";
+import { type AudioDevices, createAudioDuplex } from "./audio/audio-duplex.ts";
 import { createAudioWorkerLink } from "./audio/worker/audio-worker-link.ts";
 import { installCameraApis, openCamera } from "./camera/camera.ts";
 import { systemClock } from "./clock.ts";
@@ -24,7 +24,7 @@ import { createScreenCaptureWorker } from "./screen/worker/screen-capture-worker
 // aware (ensureDpiAware, first thing on the main thread) and the WinRT runtime initialised on this thread.
 export function createMedia({
   log,
-  microphoneId,
+  audioDevices,
   audioWorkerUrl,
   uiaWorkerUrl,
   spawnScreenCaptureWorker,
@@ -32,8 +32,8 @@ export function createMedia({
   ownProcessId = process.pid
 }: {
   log: (message: string) => void;
-  // The Windows device id the pill's microphone picker chose, or null for the default microphone
-  microphoneId: () => string | null;
+  // What the pill's microphone and speaker pickers chose
+  audioDevices: () => AudioDevices;
   // The bundled audio worker's file; each conversation's audio thread starts from it
   audioWorkerUrl: URL;
   // The bundled UI Automation worker's file; screen text is read on its thread
@@ -67,7 +67,7 @@ export function createMedia({
     log(`screen capture: Windows ${isAllowed ? "leaves its border out" : "draws its border"}`);
   });
   // The OCR reader's grabs and text reads get a thread of their own: a recognition pass can run for
-  // seconds, and behind it the frame Glic pulls would miss its 2 s wait, leaving Gemini on the last one
+  // seconds, and behind it the frames Gemini is sent would leave it on the last one
   const textCapture = createScreenCaptureWorker({
     spawn: spawnScreenCaptureWorker,
     log
@@ -101,24 +101,50 @@ export function createMedia({
     log
   });
 
+  const runningDuplexes = new Set<ReturnType<typeof createAudioDuplex>>();
+
   return {
     monitors,
     screenSource: createScreenSource({ screenCapture }),
     mediaPort: createMediaPort({
-      screenCapture,
       screenText,
-      foregroundTitle: () => readForegroundWindow()?.title,
       openCamera: () =>
         openCamera({
           onError: error => log(`camera: ${errorMessage(error)}`)
         })
     }),
     // One per conversation: it owns a worker thread, which `dispose()` ends
-    createAudioDuplex: () =>
-      createAudioDuplex({
+    createAudioDuplex() {
+      const duplex = createAudioDuplex({
         link: createAudioWorkerLink({ workerUrl: audioWorkerUrl }),
-        microphoneId
-      }),
+        devices: audioDevices
+      });
+      runningDuplexes.add(duplex);
+      duplex.onFailure(message => log(`audio: ${message}`));
+      return {
+        ...duplex,
+        get isMuted() {
+          return duplex.isMuted;
+        },
+        set isMuted(isMuted: boolean) {
+          duplex.isMuted = isMuted;
+        },
+        dispose() {
+          runningDuplexes.delete(duplex);
+          duplex.dispose();
+        }
+      };
+    },
+    // A conversation in progress moves to the devices chosen now; one that won't open leaves it as it was
+    async followAudioDevices() {
+      for (const duplex of runningDuplexes) {
+        try {
+          await duplex.followDevices();
+        } catch (error) {
+          log(`audio devices: the chosen ones would not open: ${errorMessage(error)}`);
+        }
+      }
+    },
     onDisplaysChanged: (listener: (current: Monitor[]) => void) =>
       watchDisplays({
         monitors,

@@ -1,5 +1,4 @@
-import { BlockKind } from "@gemini-live/protocol/glic-payload";
-import type { ScreenView } from "@gemini-live/protocol/glic-payload";
+import { BlockKind, type ScreenView } from "@gemini-live/protocol/screen-view";
 import { TextBlockKind } from "winui-svelte/automation";
 import type { WindowText } from "winui-svelte/automation";
 
@@ -13,14 +12,14 @@ import type { GrabRequest } from "@/media/screen/screen-capture.ts";
 import type { ForegroundWindow } from "./foreground-window.ts";
 import { buildScreenView } from "./screen-text-blocks.ts";
 
-// An exact text copy of the window the user is looking at. The real reader is UI Automation (Windows'
-// accessibility tree: exact words, headings, no recognition errors), createUiaScreenTextReader;
-// where it finds nothing (a window that exposes no tree, an elevated one, a timeout) it falls back to
 interface ReadTextRequest {
   hwnd: bigint;
   excludeProcessId: number;
 }
 
+// An exact text copy of the window the user is looking at. The real reader is UI Automation (Windows'
+// accessibility tree: exact words, headings, no recognition errors), createUiaScreenTextReader;
+// where it finds nothing (a window that exposes no tree, an elevated one, a timeout) it falls back to
 // createOcrScreenTextReader, which answers with the same shape from a picture of the window.
 export interface ScreenTextReader {
   // The text of the foreground window if it is on `monitor`; undefined when there is none, it is on
@@ -58,44 +57,88 @@ function userWindowOn({ deps, monitor }: { deps: ForegroundDeps; monitor: Monito
   return isOnAnotherDisplay ? undefined : window;
 }
 
+// As often as a picture is taken of whatever window is in front: one more, for a person who just switched
+const MOST_PICTURES = 2;
+
+// Whether the picture of a window's place is of that window: it is still in front, and has not moved
+function isInPlace({ deps, window }: { deps: ForegroundDeps; window: ForegroundWindow }) {
+  const front = deps.foregroundWindow();
+  return (
+    front?.hwnd === window.hwnd &&
+    front.bounds.x === window.bounds.x &&
+    front.bounds.y === window.bounds.y &&
+    front.bounds.width === window.bounds.width &&
+    front.bounds.height === window.bounds.height
+  );
+}
+
+// Takes the picture by its place on the display, which another window can have come to by then
+async function pictureOf({
+  deps,
+  window,
+  monitor
+}: {
+  deps: ScreenTextDeps;
+  window: ForegroundWindow;
+  monitor: Monitor;
+}) {
+  const region = clipToSurface({
+    region: {
+      x: window.bounds.x - monitor.x,
+      y: window.bounds.y - monitor.y,
+      width: window.bounds.width,
+      height: window.bounds.height
+    },
+    size: monitor
+  });
+  const isRegionMissing = region === undefined;
+  if (isRegionMissing) {
+    return undefined;
+  }
+
+  return deps.grab({
+    monitor,
+    region,
+    detail: ScreenDetail.FROZEN
+  });
+}
+
 // Degraded on purpose: lines of recognised text, no exact copy, headings guessed from line height
 export function createOcrScreenTextReader(deps: ScreenTextDeps) {
-  const { grab, readLines } = deps;
   return {
     async read(monitor) {
-      const window = userWindowOn({
-        deps,
-        monitor
-      });
-      if (!window) {
-        return undefined;
+      for (let iPicture = 0; iPicture < MOST_PICTURES; iPicture++) {
+        const window = userWindowOn({
+          deps,
+          monitor
+        });
+        if (!window) {
+          return undefined;
+        }
+
+        const frame = await pictureOf({
+          deps,
+          window,
+          monitor
+        });
+        if (!frame) {
+          return undefined;
+        }
+
+        const isOfWindow = isInPlace({
+          deps,
+          window
+        });
+        if (isOfWindow) {
+          return buildScreenView({
+            title: window.title,
+            app: window.appName,
+            lines: await deps.readLines({ image: frame.jpeg })
+          });
+        }
       }
 
-      const region = clipToSurface({
-        region: {
-          x: window.bounds.x - monitor.x,
-          y: window.bounds.y - monitor.y,
-          width: window.bounds.width,
-          height: window.bounds.height
-        },
-        size: monitor
-      });
-      const isRegionMissing = region === undefined;
-      if (isRegionMissing) {
-        return undefined;
-      }
-
-      const frame = await grab({
-        monitor,
-        region,
-        detail: ScreenDetail.FROZEN
-      });
-      const lines = await readLines({ image: frame.jpeg });
-      return buildScreenView({
-        title: window.title,
-        app: window.appName,
-        lines
-      });
+      return undefined;
     }
   } satisfies ScreenTextReader;
 }
