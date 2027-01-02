@@ -39,22 +39,20 @@ export const GlowMode = {
 
 export const EngineKind = {
   GOOGLE: "Google",
-  API_KEY: "ApiKey"
+  API_KEY: "ApiKey",
+  ANONYMOUS: "Anonymous"
 } as const;
 
 export type EngineKind = (typeof EngineKind)[keyof typeof EngineKind];
 
 // The way Gemini Live is connected right now, one at a time: the connect card tags its row "In use"
 export const ConnectionMethod = {
+  NONE: "none",
   SIGN_IN: "signIn",
-  EXTENSION: "extension",
   API_KEY: "apiKey"
 } as const;
 
 export type ConnectionMethod = (typeof ConnectionMethod)[keyof typeof ConnectionMethod];
-
-// The two ways a Google account is connected by; the key is the other engine
-export type GoogleWay = typeof ConnectionMethod.SIGN_IN | typeof ConnectionMethod.EXTENSION;
 
 export const LiveStatus = {
   CONNECTING: "Connecting…",
@@ -62,7 +60,9 @@ export const LiveStatus = {
   RECONNECTING: "Reconnecting…",
   RESUMING: "Resuming…",
   STOPPED: "Gemini Live stopped",
-  NEEDS_SETUP: "Setup: connect Gemini"
+  NEEDS_SETUP: "Setup: connect Gemini",
+  // Google is chosen, and its sign-in is missing or has ended
+  NEEDS_SIGN_IN: "Sign in to Google"
 } as const;
 
 const lineSchema = z.object({
@@ -112,7 +112,14 @@ const voicePickerSchema = z.object({
   ...voiceChoicesSchema.shape,
   shown: z.string().nullable(),
   playing: z.string().nullable(),
-  problem: z.string().nullable()
+  problem: z.string().nullable(),
+  // Google is being asked for the list again, with the last one still on the card
+  isRefreshing: z.boolean(),
+  // "Add more voices" has opened the Google sign-in window, and the list waits for the account's voices
+  isAdding: z.boolean(),
+  // The account's voices are listed while it isn't what Live is connected by: leaving the card, or
+  // keeping a voice that doesn't need the account, goes back to that
+  isTrial: z.boolean()
 });
 export type PillVoicePicker = z.infer<typeof voicePickerSchema>;
 
@@ -120,17 +127,6 @@ const updateSchema = z.object({
   readyVersion: z.string().nullable(),
   isAutoUpdateOn: z.boolean()
 });
-
-// The extension's setup while its steps show: the folder to load, and whether copying its path for
-// "Load unpacked" comes first (a screen reader is on, so dragging is hard) or dragging it does
-/** The extension step's folder while it is still being prepared: the step shows, the folder does not yet. */
-export const PENDING_EXTENSION_FOLDER = "";
-
-const extensionSetupSchema = z.object({
-  folder: z.string(),
-  isPathFirst: z.boolean()
-});
-export type ExtensionSetup = z.infer<typeof extensionSetupSchema>;
 
 const glowSchema = z.object({
   mode: z.enum(GlowMode),
@@ -142,15 +138,15 @@ export const pillViewSchema = z.object({
   status: z.string(),
   statusDetail: z.string(),
   isMuted: z.boolean(),
+  // A card has the transcript's place: the microphone is shut, and only closing the card opens it
+  isMicLocked: z.boolean(),
   lines: z.array(lineSchema),
   links: z.array(linkSchema),
   displays: z.array(displaySchema),
   pillDisplay: z.string().nullable(),
   sharedDisplay: z.string().nullable(),
-  isExtensionNeeded: z.boolean(),
-  // No Chromium browser is installed, so the extension can't be added: only an API key gets Gemini going
-  isChromiumMissing: z.boolean(),
-  extensionSetup: extensionSetupSchema.nullable(),
+  // The connect card is showing, because a way in is missing or the person opened it
+  isConnectionOpen: z.boolean(),
   isKeyPromptShown: z.boolean(),
   // The key given is being checked with Gemini Live: the box waits for the answer
   isCheckingKey: z.boolean(),
@@ -160,9 +156,10 @@ export const pillViewSchema = z.object({
   keyError: z.string().nullable(),
   // The Google sign-in window is open: the connect card shows its step until it closes or is left
   isSigningIn: z.boolean(),
-  isSignInDone: z.boolean(),
-  // The browser extension is linked to the app: its steps offer to continue to Gemini
-  isExtensionLinked: z.boolean(),
+  // Why the sign-in window asked for on that step is not there; null when there is nothing to say
+  signInProblem: z.string().nullable(),
+  // Someone is signed in with Google, whichever way Gemini Live runs: false again once Google refuses the sign-in
+  isSignedIn: z.boolean(),
   // The connect card was opened by the person, so it has a Back button
   canLeaveConnection: z.boolean(),
   // Who signed in with Google; null until someone has
@@ -172,6 +169,8 @@ export const pillViewSchema = z.object({
   engine: z.enum(EngineKind),
   microphones: z.array(namedSchema),
   microphoneId: z.string().nullable(),
+  speakers: z.array(namedSchema),
+  speakerId: z.string().nullable(),
   isCameraShared: z.boolean(),
   cameraProblem: cameraProblemSchema.nullable(),
   // Null while the voice card is closed
@@ -211,27 +210,28 @@ export const EMPTY_PILL_VIEW: PillView = {
   status: "",
   statusDetail: "",
   isMuted: false,
+  isMicLocked: false,
   lines: [],
   links: [],
   displays: [],
   pillDisplay: null,
   sharedDisplay: null,
-  isExtensionNeeded: false,
-  isChromiumMissing: false,
-  extensionSetup: null,
+  isConnectionOpen: false,
   isKeyPromptShown: false,
   isCheckingKey: false,
   isKeyAccepted: false,
   keyError: null,
   isSigningIn: false,
-  isSignInDone: false,
-  isExtensionLinked: false,
+  signInProblem: null,
+  isSignedIn: false,
   canLeaveConnection: false,
   googleAccount: null,
   activeMethod: null,
   engine: EngineKind.GOOGLE,
   microphones: [],
   microphoneId: null,
+  speakers: [],
+  speakerId: null,
   isCameraShared: false,
   cameraProblem: null,
   voicePicker: null,
@@ -251,20 +251,17 @@ export const PillActionKind = {
   END: "end",
   SHARE: "share",
   SET_MICROPHONE: "setMicrophone",
-  REFRESH_MICROPHONES: "refreshMicrophones",
+  SET_SPEAKER: "setSpeaker",
+  REFRESH_AUDIO_DEVICES: "refreshAudioDevices",
   SET_CAMERA: "setCamera",
   SET_ENGINE: "setEngine",
   ASK_FOR_KEY: "askForKey",
   SUBMIT_KEY: "submitKey",
   CHECK_KEY: "checkKey",
   CANCEL_KEY: "cancelKey",
-  CONNECT_EXTENSION: "connectExtension",
-  OPEN_EXTENSION_STEPS: "openExtensionSteps",
-  CLOSE_EXTENSION_STEPS: "closeExtensionSteps",
   OPEN_SIGN_IN_STEPS: "openSignInSteps",
   SIGN_IN_GOOGLE: "signInGoogle",
   CONTINUE_WITH_GOOGLE: "continueWithGoogle",
-  CONTINUE_WITH_EXTENSION: "continueWithExtension",
   CANCEL_SIGN_IN: "cancelSignIn",
   DISCONNECT_GOOGLE: "disconnectGoogle",
   OPEN_CONNECTION: "openConnection",
@@ -273,6 +270,8 @@ export const PillActionKind = {
   PREVIEW_VOICE: "previewVoice",
   USE_VOICE: "useVoice",
   CLOSE_VOICES: "closeVoices",
+  ADD_VOICES: "addVoices",
+  REFRESH_VOICES: "refreshVoices",
   OPEN_LOG_FOLDER: "openLogFolder",
   CLOSE_CONNECTION: "closeConnection",
   OPEN_CAMERA_SETTINGS: "openCameraSettings",
@@ -299,7 +298,11 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
     kind: z.literal(PillActionKind.SET_MICROPHONE),
     microphoneId: z.string().nullable()
   }),
-  z.object({ kind: z.literal(PillActionKind.REFRESH_MICROPHONES) }),
+  z.object({
+    kind: z.literal(PillActionKind.SET_SPEAKER),
+    speakerId: z.string().nullable()
+  }),
+  z.object({ kind: z.literal(PillActionKind.REFRESH_AUDIO_DEVICES) }),
   z.object({
     kind: z.literal(PillActionKind.SET_CAMERA),
     isOn: z.boolean()
@@ -319,13 +322,9 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
     key: z.string()
   }),
   z.object({ kind: z.literal(PillActionKind.CANCEL_KEY) }),
-  z.object({ kind: z.literal(PillActionKind.CONNECT_EXTENSION) }),
-  z.object({ kind: z.literal(PillActionKind.OPEN_EXTENSION_STEPS) }),
-  z.object({ kind: z.literal(PillActionKind.CLOSE_EXTENSION_STEPS) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_SIGN_IN_STEPS) }),
   z.object({ kind: z.literal(PillActionKind.SIGN_IN_GOOGLE) }),
   z.object({ kind: z.literal(PillActionKind.CONTINUE_WITH_GOOGLE) }),
-  z.object({ kind: z.literal(PillActionKind.CONTINUE_WITH_EXTENSION) }),
   z.object({ kind: z.literal(PillActionKind.CANCEL_SIGN_IN) }),
   z.object({ kind: z.literal(PillActionKind.DISCONNECT_GOOGLE) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_CONNECTION) }),
@@ -343,6 +342,9 @@ export const pillActionSchema = z.discriminatedUnion("kind", [
     voice: z.string()
   }),
   z.object({ kind: z.literal(PillActionKind.CLOSE_VOICES) }),
+  // A Google account has more voices: this opens its sign-in window
+  z.object({ kind: z.literal(PillActionKind.ADD_VOICES) }),
+  z.object({ kind: z.literal(PillActionKind.REFRESH_VOICES) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_LOG_FOLDER) }),
   z.object({ kind: z.literal(PillActionKind.CLOSE_CONNECTION) }),
   z.object({ kind: z.literal(PillActionKind.OPEN_CAMERA_SETTINGS) }),

@@ -1,7 +1,7 @@
 import fileSystem from "node:fs";
 import path from "node:path";
 
-import { browserDir } from "@gemini-live/protocol/app-data";
+import { homeDataDir } from "@gemini-live/protocol/app-data";
 
 import { argHandle, argI64, argU32, argU64, bindFunction, Win32Type } from "@/win32/bind.ts";
 
@@ -26,7 +26,7 @@ function hex(value: bigint | number) {
 }
 
 function spikeLogPath() {
-  return path.join(browserDir(), SPIKE_LOG_FILE);
+  return path.join(homeDataDir(), SPIKE_LOG_FILE);
 }
 
 /** True when scripts\Register-FastPathSpike.ps1 left its flag file beside the exe. */

@@ -27,11 +27,18 @@ export type LiveEvent =
       readonly kind: typeof LiveEventKind.STATUS;
       readonly status: string;
     }
-  // The current utterance's full text so far; a new utterance starts when the speaker changes
+  // All the words of one utterance so far. Both sides' go on side by side, whoever spoke last: what the
+  // person said may be written down, or revised, once Gemini has begun to answer
   | {
       readonly kind: typeof LiveEventKind.TRANSCRIPT;
+      // Which of the conversation's utterances the words are of: they take the place of the ones it had.
+      // Without one they are whole as they come, and nothing is added to them
+      readonly utterance?: number;
       readonly text: string;
       readonly isUser: boolean;
+      // Only on the person's words, from an engine whose server says so: these are the last of the
+      // utterance, and whatever comes next is a new one
+      readonly isFinal?: boolean;
     }
   // Links an answer came with, beyond the ones the caption card finds in the spoken words
   | {
@@ -65,9 +72,6 @@ export interface LiveEngine {
   readonly isCameraShared: boolean;
 
   onEvent(listener: LiveEventListener): () => void;
-  // Raised with true while a session is wanted but the companion extension has never connected, and
-  // with false once it has; an engine with no extension to wait for never raises it
-  onExtensionNeeded(listener: (isNeeded: boolean) => void): () => void;
   // Shares the webcam instead of the display, or switches back; false when the camera could not be
   // opened (the display stays the source) or the engine has none
   useCamera(isOn: boolean): Promise<boolean>;
