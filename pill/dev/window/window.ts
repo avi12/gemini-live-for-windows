@@ -10,6 +10,8 @@ import type * as FakeCaptureModule from "#dev/mock/fake-capture-bridge.ts";
 
 import { PILL_ENTRY } from "./module-server.ts";
 
+// Told to whoever started the window, once it is on the screen
+const WINDOW_IS_UP = "up";
 const AUDIT_ENTRY = "/dev/audit/audit-window.ts";
 const FAKE_CAPTURE_ENTRY = "/dev/mock/fake-capture-bridge.ts";
 
@@ -34,7 +36,10 @@ await runOnUiThread(async () => {
     onStart() {
       if (parsedData.data.isAudit && parentPort !== null) {
         serveAudit(parentPort);
+        return;
       }
+
+      parentPort?.postMessage(WINDOW_IS_UP);
     },
     port: parsedData.data.port,
     ...(parsedData.data.isFakeCapture && {
