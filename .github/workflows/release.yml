@@ -1,11 +1,10 @@
 # Builds the signed MSIX when a v* tag is pushed and attaches what a public download needs: the
-# .msix, the signing .cer, Install-GeminiLive.ps1 with Install-WindowsAppRuntime.ps1 and the
-# extension files. Then it writes docs/updates.json (the feed installed copies poll, served from
-# main) so the manifest only ever names a package that is already attached.
+# .msix, the signing .cer and Install-GeminiLive.ps1 with Install-WindowsAppRuntime.ps1. Then it
+# writes docs/updates.json (the feed installed copies poll, served from main) so the manifest only
+# ever names a package that is already attached.
 #
 # Secrets: SIGNING_PFX_BASE64 (the one certificate every release is signed with, subject
-# CN=GeminiLiveForWindows, so installed copies keep trusting updates), SIGNING_PFX_PASSWORD and
-# CHROME_PEM (keys/chrome.pem, the extension's signing key).
+# CN=GeminiLiveForWindows, so installed copies keep trusting updates) and SIGNING_PFX_PASSWORD.
 name: release
 
 on:
@@ -49,19 +48,16 @@ jobs:
           if ("v$short" -ne $env:GITHUB_REF_NAME) {
             throw "Tag $env:GITHUB_REF_NAME does not match the manifest's $short."
           }
-      - name: Restore the signing certificate and the extension key
+      - name: Restore the signing certificate
         shell: pwsh
         env:
           PFX: ${{ secrets.SIGNING_PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
-          CHROME_PEM: ${{ secrets.CHROME_PEM }}
         run: |
           $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
           [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX))
           Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My `
             -Password (ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force) | Out-Null
-          New-Item -ItemType Directory keys -Force | Out-Null
-          Set-Content keys/chrome.pem $env:CHROME_PEM
       - name: Build and sign the release files
         shell: pwsh
         run: ./scripts/install.ps1 -Mode Release
