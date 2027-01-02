@@ -1,5 +1,6 @@
 import { DeviceInformation } from "winui-svelte/bindings/windows/devices/enumeration/DeviceInformation";
 import { AudioDeviceNodeCreationStatus } from "winui-svelte/bindings/windows/media/audio/AudioDeviceNodeCreationStatus";
+import { AudioFileNodeCreationStatus } from "winui-svelte/bindings/windows/media/audio/AudioFileNodeCreationStatus";
 import type { AudioFrameInputNode } from "winui-svelte/bindings/windows/media/audio/AudioFrameInputNode";
 import type { AudioFrameOutputNode } from "winui-svelte/bindings/windows/media/audio/AudioFrameOutputNode";
 import { AudioGraph } from "winui-svelte/bindings/windows/media/audio/AudioGraph";
@@ -10,6 +11,7 @@ import { AudioBufferAccessMode } from "winui-svelte/bindings/windows/media/Audio
 import { AudioFrame } from "winui-svelte/bindings/windows/media/AudioFrame";
 import { MediaCategory } from "winui-svelte/bindings/windows/media/capture/MediaCategory";
 import { AudioRenderCategory } from "winui-svelte/bindings/windows/media/render/AudioRenderCategory";
+import { StorageFile } from "winui-svelte/bindings/windows/storage/StorageFile";
 
 import { withBufferBytes } from "@/media/winrt/buffer-access.ts";
 
@@ -173,6 +175,34 @@ export async function createDuplexGraph({
       tap,
       feed
     });
+  } catch (error) {
+    graph.close();
+    throw error;
+  }
+}
+
+const TICKS_PER_MILLISECOND = 10_000;
+
+// One sound file on the speaker alone: no microphone is opened. In the same category as the conversation,
+// so it is heard where Gemini is
+export async function createFileGraph({ filePath, speakerId }: { filePath: string; speakerId: string | null }) {
+  const file = await StorageFile.getFileFromPathAsync(filePath);
+  const graph = await createGraph({ speaker: await pickedDevice(speakerId) });
+  try {
+    const output = await speakerNodeOf(graph);
+    const created = await graph.createFileInputNodeAsync(file);
+    const isFileFailed = created.status !== AudioFileNodeCreationStatus.Success;
+    if (isFileFailed) {
+      throw new Error(`Sound file: ${created.status}`);
+    }
+
+    const { fileInputNode } = created;
+    fileInputNode.addOutgoingConnection(output);
+    return {
+      milliseconds: Number(fileInputNode.duration.duration) / TICKS_PER_MILLISECOND,
+      start: () => graph.start(),
+      close: () => graph.close()
+    };
   } catch (error) {
     graph.close();
     throw error;

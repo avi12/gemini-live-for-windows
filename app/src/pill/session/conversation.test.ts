@@ -18,7 +18,7 @@ describe("starting a conversation", () => {
     assert.deepEqual(pill.controller.view(), expectedView(LISTENING));
     assert.equal(pill.engine.calls.started, 1);
     assert.equal(pill.engine.engine.isMuted, false);
-    assert.deepEqual(pill.calls.slice(3), ["settle", "cover 1"]);
+    assert.deepEqual(pill.calls.slice(3), ["settle", "cover 1", "tone listening"]);
   });
 
   it("shows Connecting, the microphone still shut, until the engine is up", async () => {

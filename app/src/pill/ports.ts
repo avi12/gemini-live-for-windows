@@ -3,6 +3,7 @@ import type { GoogleAccount, PillNamed, VoiceChoices } from "@gemini-live/protoc
 import type { EngineKind, LiveEngine } from "@/contracts/live-engine.ts";
 import type { Monitor } from "@/contracts/monitor.ts";
 import type { PeripheralKind } from "@/contracts/peripheral.ts";
+import type { Tone } from "@/contracts/tone.ts";
 import type { UpdateCheck } from "@/core/updates/update-checker.ts";
 import type { KeyCheck } from "@/live/api/check-api-key.ts";
 
@@ -144,6 +145,8 @@ export interface PillDeps {
   updates: UpdatesPort;
   peripherals: PeripheralsPort;
   cameraAccess: CameraAccessPort;
+  // Starts the tone and returns; one that cannot be played is only logged
+  playTone(tone: Tone): void;
   openExternal(uri: string): void;
   // Shows the folder of log.txt in Explorer
   openLogFolder(): void;

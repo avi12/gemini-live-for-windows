@@ -17,6 +17,7 @@ import type { PillDeps } from "@/pill/ports.ts";
 import { followFlow, startConversation } from "@/pill/session/conversation.ts";
 import { handleTrigger } from "@/pill/session/key-trigger.ts";
 import { followCards } from "@/pill/session/session-state.ts";
+import { followTones } from "@/pill/session/tones.ts";
 import { buildView } from "@/pill/view/view-builder.ts";
 import { createViewPublisher } from "@/pill/view/view-publisher.ts";
 
@@ -66,6 +67,7 @@ function createContext({ deps, changed, carried }: { deps: PillDeps; changed: ()
   function follow() {
     followFlow(context);
     followCards(context);
+    followTones(context);
     changed();
   }
 

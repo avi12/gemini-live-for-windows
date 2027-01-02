@@ -16,6 +16,7 @@ import { fetchAccountVoices } from "@/google/voices/account-voices.ts";
 import { delay } from "@/lib/delay.ts";
 import { errorMessage } from "@/lib/error-message.ts";
 import { copyTextWithPowerShell } from "@/lib/windows/clipboard.ts";
+import { createTonePlayer } from "@/media/audio/tones/tone-player.ts";
 import { createMedia } from "@/media/media.ts";
 import { connectOverlayWindows } from "@/overlays/controller-link.ts";
 import { fetchPageTitle } from "@/pill/captions/page-title.ts";
@@ -257,6 +258,11 @@ function buildPillDeps({
       openSettings: () => openSettingsPage({ uri: CAMERA_SETTINGS_URI }),
       usersNow: cameraUsersNow
     },
+    playTone: createTonePlayer({
+      dataDir: appDataDir(),
+      speakerId: () => settings.speakerId,
+      log
+    }),
     openExternal: uri => openExternal({ uri }),
     openLogFolder: () => openFolder({ folderPath: logFolder() }),
     pageTitle: url => fetchPageTitle({ url }),

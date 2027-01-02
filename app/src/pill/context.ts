@@ -24,6 +24,8 @@ export interface PillState {
   conversationGone: Promise<void>;
   // Only `moveMic` changes it (session/state/mic.ts says how)
   mic: Mic;
+  // A tone said that Gemini hears the person, and none yet that it stopped. Only `followTones` changes it
+  isToldOfListening: boolean;
   pillMonitor: Monitor | undefined;
   displays: readonly Monitor[];
   microphones: readonly PillNamed[];
@@ -57,6 +59,7 @@ export function createPillState() {
     },
     conversationGone: Promise.resolve(),
     mic: OPEN_MIC,
+    isToldOfListening: false,
     pillMonitor: undefined,
     displays: [],
     microphones: [],

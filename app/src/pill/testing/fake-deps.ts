@@ -386,6 +386,7 @@ export function createFakeDeps({
           listener
         })
     },
+    playTone: tone => calls.push(`tone ${tone}`),
     openExternal: uri => calls.push(`open ${uri}`),
     openLogFolder: () => calls.push("openLogFolder"),
     pageTitle: () => Promise.resolve(undefined),
