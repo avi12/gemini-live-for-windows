@@ -1,10 +1,4 @@
 {
   "files": [],
-  "references": [
-    { "path": "./app" },
-    { "path": "./bridge" },
-    { "path": "./messaging" },
-    { "path": "./pill" },
-    { "path": "./protocol" }
-  ]
+  "references": [{ "path": "./app" }, { "path": "./messaging" }, { "path": "./pill" }, { "path": "./protocol" }]
 }

@@ -10,13 +10,5 @@
   "arrowParens": "avoid",
   "endOfLine": "lf",
   "sortImports": { "sortSideEffects": true },
-  "ignorePatterns": [
-    "**/dist/**",
-    "**/.output/**",
-    "**/.wxt/**",
-    "**/bin/**",
-    "**/obj/**",
-    "**/*.ps1",
-    "bridge/dist/**"
-  ]
+  "ignorePatterns": ["**/dist/**", "**/.output/**", "**/bin/**", "**/obj/**", "**/*.ps1"]
 }

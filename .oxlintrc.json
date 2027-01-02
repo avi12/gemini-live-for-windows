@@ -23,18 +23,17 @@
       }
     },
     {
-      "files": ["bridge/**/*.ts", "extension/src/**", "messaging/src/**"],
+      "files": ["messaging/src/**"],
       "env": {
         "browser": true,
-        "node": false,
-        "webextensions": true
+        "node": false
       },
       "rules": {
         "no-restricted-globals": [
           "error",
           {
             "name": "process",
-            "message": "browser code (page bridges, extension, messaging) does not run under Node - read config via import.meta.env, not process"
+            "message": "browser code (messaging) does not run under Node - read config via import.meta.env, not process"
           },
           {
             "name": "Reflect",
@@ -50,12 +49,6 @@
       }
     },
     {
-      "files": ["extension/src/entrypoints/**"],
-      "rules": {
-        "no-restricted-exports": "off"
-      }
-    },
-    {
       "files": ["messaging/src/index.ts"],
       "rules": {
         "house/positional-parameters": "off"
@@ -64,15 +57,11 @@
   ],
   "ignorePatterns": [
     "**/node_modules/**",
-    "**/.output/**",
-    "**/.wxt/**",
     "**/bin/**",
     "**/obj/**",
     "pill/dist/**",
     "app/dist/**",
-    "bridge/dist/**",
-    ".claude/worktrees/**",
-    "src/GeminiLive/Glic/Bridges/*.js"
+    ".claude/worktrees/**"
   ],
   "rules": {
     "naming/convention": [
@@ -80,10 +69,6 @@
       {
         "presets": ["webextension-manifest"],
         "allowedNames": [
-          {
-            "reason": "Gemini web app ships this key in its own settings blob",
-            "names": ["default_BardChatUi"]
-          },
           {
             "reason": "Gemini's web page names its request counter so in the address",
             "names": ["_reqid"]

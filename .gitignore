@@ -3,7 +3,6 @@ obj/
 build/
 node_modules/
 pill/dist/
-bridge/dist/
 .svelte-check/
 *.user
 .vs/
@@ -13,7 +12,7 @@ bridge/dist/
 .claude/
 .fallow/
 
-# Extension signing key: back it up; losing it changes the extension ID
+# Former extension signing key (kept locally, never committed)
 /keys/
 __pycache__/
 

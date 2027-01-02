@@ -1,9 +1,8 @@
 // Typed messaging in @webext-core/messaging's style, over channels that library doesn't cover: the
-// WebView2 bridge between the app and its hidden pages, and the WebSocket between the app and the
-// browser extension. Each channel declares a protocol map keyed by an enum,
+// sockets and threads inside the app. Each channel declares a protocol map keyed by an enum,
 //
-//   enum GlicMessage { Capture = 'capture' }
-//   interface GlicProtocolMap { [GlicMessage.CAPTURE](): Frame | null }
+//   enum PanelMessage { Capture = 'capture' }
+//   interface PanelProtocolMap { [PanelMessage.CAPTURE](): Frame | null }
 //
 // and both ends call sendMessage(type, data) / onMessage(type, handler) as with the library. The
 // signatures use the library's own public types.

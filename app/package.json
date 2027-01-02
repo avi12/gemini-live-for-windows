@@ -9,7 +9,7 @@
   "sideEffects": false,
   "scripts": {
     "svelte:check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --import ./test-alias.ts --test \"src/**/*.test.ts\"",
+    "test": "node --import ./test-alias.ts --import ./test-data-dir.ts --test \"src/**/*.test.ts\"",
     "build": "bun run svelte:check && winui build",
     "compile": "tsrs --noEmit",
     "winui:check": "winui check"
@@ -23,12 +23,10 @@
     "mpg123-decoder": "1.0.3",
     "svelte": "5.58.0",
     "winui-svelte": "0.2.5",
-    "ws": "^8.23.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",
-    "@types/ws": "^8.18.1",
     "postcss-html": "^1.8.1",
     "stylelint": "^17.16.0",
     "stylelint-config-ccb": "^3.32.0",

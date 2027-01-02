@@ -2,12 +2,6 @@
   "$schema": "https://raw.githubusercontent.com/getfallow/fallow/main/schema/fallowrc.json",
   "extends": ["./node_modules/lint-config/packages/fallow-config/fallow.json"],
   "entry": [
-    "bridge/glic/glic_bridge.ts",
-    "bridge/home/home_bridge.ts",
-    "bridge/build.mjs",
-    "extension/scripts/pack-crx.mjs",
-    "extension/src/entrypoints/**",
-    "extension/wxt.config.ts",
     "messaging/src/index.ts",
     "pill/entrypoints/background.ts",
     "pill/src/window.ts",
@@ -18,9 +12,10 @@
     "pill/vite.config.ts",
     "pill/svelte.config.js",
     "app/winui.config.ts",
+    "pill/winui.config.ts",
+    "scripts/scripts-alias.ts",
     "app/entrypoints/background.ts",
     "app/src/window.ts",
-    "app/src/host.ts",
     "app/src/media/audio/audio-worker.ts",
     "app/src/media/screen-text/uia-worker.ts",
     "app/src/media/screen/screen-capture-worker.ts",
@@ -29,17 +24,17 @@
     "app/src/**/*.test.ts",
     "app/build.ts",
     "app/test-alias.ts",
+    "app/test-data-dir.ts",
     "scripts/build-winui-app.ts",
     "scripts/sea/*.ts",
     "scripts/sea/selftest/*.js",
     "app/vite.config.ts",
     "app/svelte.config.js",
     "protocol/src/view.ts",
-    "protocol/src/link.ts",
     "protocol/src/windows-app-sdk.ts",
     "protocol/src/app-data.ts"
   ],
-  "ignorePatterns": [".claude/worktrees/**", "bridge/dist/*.js", "pill/dist/**", "app/dist/**"],
+  "ignorePatterns": [".claude/worktrees/**", "pill/dist/**", "app/dist/**"],
   "ignoreDependencies": ["lint-config", "stylelint-config-ccb", "typescript-eslint", "globals", "postcss-html"],
   "health": {
     "maxCognitive": 30,
@@ -47,13 +42,5 @@
   },
   "rules": {
     "unused-enum-members": "warn"
-  },
-  "overrides": [
-    {
-      "files": ["extension/scripts/pack-crx.mjs"],
-      "rules": {
-        "unresolved-imports": "off"
-      }
-    }
-  ]
+  }
 }

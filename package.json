@@ -1,13 +1,11 @@
 {
   "name": "gemini-live-windows",
   "private": true,
-  "description": "Workspace root: the page bridges, the companion extension and the messaging they share, linted as one.",
+  "description": "Workspace root: the pill, the app and the messaging they share, linted as one.",
   "license": "Apache-2.0",
   "author": "Avi (https://avi12.com)",
   "repository": "github:avi12/gemini-live-for-windows",
   "workspaces": [
-    "bridge",
-    "extension",
     "messaging",
     "pill",
     "protocol",
@@ -24,7 +22,7 @@
     "svelte:check": "bun run --filter @gemini-live/pill svelte:check && bun run --filter @gemini-live/app svelte:check",
     "fallow": "fallow audit --base HEAD",
     "dev:lint": "bun run fallow && bun run lint && bun run compile && bun run svelte:check && bun run test",
-    "test": "bun run --filter @gemini-live/app --filter @gemini-live/pill --filter @gemini-live/protocol --filter gemini-live-bridges test",
+    "test": "bun run --filter @gemini-live/app --filter @gemini-live/pill --filter @gemini-live/protocol test",
     "lint:fix": "avi12-lint --fix",
     "compile": "bun run --filter '*' --if-present compile"
   },
