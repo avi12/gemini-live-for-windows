@@ -9,8 +9,7 @@
   Register dev-mode loose registration, no signing. Fastest inner loop for code changes.
   Release  pack + sign at exactly the manifest's version, without installing, and gather what a
            GitHub release ships in build\release: the .msix, the signing .cer, Install-GeminiLive.ps1
-           with Install-WindowsAppRuntime.ps1, and the extension's .zip and signed .crx
-           (keys\chrome.pem).
+           with Install-WindowsAppRuntime.ps1.
 
   Stage    build the layout in build\layout and stop: nothing is packed, signed, installed or stopped.
 
@@ -18,14 +17,9 @@
   (scripts\sea\Get-Node.ps1) into GeminiLive.exe with scripts\sea\Build-SeaExe.ps1; Signed and Register also
   install the Windows App SDK runtime the manifest depends on.
 
-.PARAMETER HostExe
-  How the browsers' native messaging host ships. Copy (default) makes GeminiLiveHost.exe a second copy
-  of the exe, the layout makeappx certainly accepts. Shared points the NativeHost application at
-  GeminiLive.exe (two applications on one executable, untested).
 #>
 param(
-  [ValidateSet('Signed', 'Register', 'Release', 'Stage')] [string] $Mode = 'Signed',
-  [ValidateSet('Copy', 'Shared')] [string] $HostExe = 'Copy'
+  [ValidateSet('Signed', 'Register', 'Release', 'Stage')] [string] $Mode = 'Signed'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -63,25 +57,18 @@ function Invoke-Bun([string] $package, [string] $task) {
     Invoke-Native "$package $task" { bun run --cwd (Join-Path $root $package) $task }
 }
 
-# Stop a running copy (and a host a browser has open) so its files can be replaced. A release only
-# builds files, so the installed app keeps running.
+# Stop a running copy so its files can be replaced. A release only builds files, so the installed app
+# keeps running.
 if (-not $buildsOnly) {
-    Get-Process GeminiLive, GeminiLiveHost -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process GeminiLive -ErrorAction SilentlyContinue | Stop-Process -Force
 }
 
-# One workspace: the messaging package, the extension and the bridges install together.
+# One workspace: the messaging package, the pill and the app install together.
 Write-Host '== install'
 Invoke-Native 'bun install' { bun install --cwd $root --silent }
 
 Write-Host '== messaging'
 Invoke-Bun 'messaging' 'compile'
-
-Write-Host '== extension'
-# A release also zips the extension and signs its .crx.
-Invoke-Bun 'extension' $(if ($release) { 'release' } else { 'build' })
-
-Write-Host '== bridge'
-Invoke-Bun 'bridge' 'build'
 
 # The app ships its own node.exe, so it never relies on the machine having Node.
 Write-Host '== node'
@@ -96,10 +83,6 @@ if (-not $buildsOnly) {
 }
 
 Write-Host '== publish'
-# The browser's extension starts a host again while the steps above run, and it holds the layout
-if (-not $buildsOnly) {
-    Get-Process GeminiLiveHost -ErrorAction SilentlyContinue | Stop-Process -Force
-}
 if (Test-Path $layout) { Remove-Item $layout -Recurse -Force }
 # A dev install ships the threads in the runner format too, so a later `bun run dev` takes the running app's
 # threads over in place; a release ships the plain bundle (GEMINI_LIVE_THREAD_FORMAT in app/winui.config.ts)
@@ -107,17 +90,10 @@ $env:GEMINI_LIVE_THREAD_FORMAT = if ($release) { 'bundle' } else { 'runner' }
 Invoke-Native 'app build' { bun run --cwd $root --filter '@gemini-live/app' build }
 New-Item -ItemType Directory $layout | Out-Null
 Copy-Item (Join-Path $root 'app\dist\*') $layout -Recurse -Force
-# What the app reads at run time, beside the entry: the page bridges (built above) and the extension
-New-Item -ItemType Directory (Join-Path $layout 'bridges') | Out-Null
-Copy-Item (Join-Path $root 'bridge\dist\*.js') (Join-Path $layout 'bridges')
-Copy-Item (Join-Path $root 'extension\.output\chrome-mv3') (Join-Path $layout 'extension') -Recurse -Force
-$seaExe = & (Join-Path $PSScriptRoot 'sea\Build-SeaExe.ps1') -OutDirectory $layout | Select-Object -Last 1
-foreach ($file in 'main.js', 'window.js', 'host.js', 'audio-worker.js', 'uia-worker.js', 'screen-capture-worker.js', 'camera-worker.js', 'bridges\glic_bridge.js', 'bridges\home_bridge.js', 'extension\manifest.json') {
+& (Join-Path $PSScriptRoot 'sea\Build-SeaExe.ps1') -OutDirectory $layout | Out-Null
+foreach ($file in 'main.js', 'window.js', 'audio-worker.js', 'uia-worker.js', 'screen-capture-worker.js', 'camera-worker.js') {
   if (-not (Test-Path (Join-Path $layout $file))) { throw "The package layout has no $file; the app build didn't reach the layout" }
 }
-# The host application's alias target. Shared keeps the manifest's one executable; Copy gives the
-# host its own file.
-if ($HostExe -eq 'Copy') { Copy-Item $seaExe (Join-Path $layout 'GeminiLiveHost.exe') }
 Copy-Item (Join-Path $root 'package\*') $layout -Recurse -Force -Exclude 'AppxManifest.xml', 'win2d-classes.txt', 'build-config.json'
 $layoutManifestPath = Join-Path $layout $manifestFile
 Copy-Item (Join-Path $root "package\$manifestFile") $layoutManifestPath -Force
@@ -146,14 +122,6 @@ if (-not $packageExtensions) {
 }
 $packageExtensions.AppendChild($win2dExtension) | Out-Null
 $withWin2D.Save($layoutManifestPath)
-if ($HostExe -eq 'Shared') {
-  [xml] $shared = Get-Content $layoutManifestPath
-  $hostApplication = $shared.Package.Applications.Application | Where-Object Id -eq 'NativeHost'
-  $hostApplication.Executable = 'GeminiLive.exe'
-  $hostApplication.SelectNodes("//*[local-name()='Extension'][@Category='windows.appExecutionAlias']") |
-    ForEach-Object { $_.SetAttribute('Executable', 'GeminiLive.exe') }
-  $shared.Save($layoutManifestPath)
-}
 
 # Update in place rather than remove + add: removing the package wipes the permissions Windows keeps
 # for it, so every install re-asked for the microphone. An in-place update needs a higher version,
@@ -248,7 +216,6 @@ else {
         Copy-Item $msix (Join-Path $out "GeminiLive-$version.msix")
         Export-Certificate -Cert $cert -FilePath (Join-Path $out 'GeminiLive.cer') | Out-Null
         Copy-Item (Join-Path $PSScriptRoot 'Install-GeminiLive.ps1'), (Join-Path $PSScriptRoot 'Install-WindowsAppRuntime.ps1') $out
-        Copy-Item (Join-Path $root 'extension\.output\*.zip'), (Join-Path $root 'extension\.output\*.crx') $out
         Get-ChildItem $out | ForEach-Object { Write-Host "   $($_.Name)" }
         return
     }
@@ -259,8 +226,8 @@ else {
 
 $pkg = Get-AppxPackage $name
 Write-Host "Installed $($pkg.PackageFullName) ($($pkg.SignatureKind))"
-# The install stops the running app, and its global hotkeys exist only while it runs. It
-# comes back the way it does after a crash (no conversation, no sound), not as a Win+C press
+# The app's global hotkeys exist only while it runs, so it is started the way it comes back after a
+# crash (no conversation, no sound), not as a Win+C press
 Write-Host '== launch'
 $launcherSource = @'
 using System;

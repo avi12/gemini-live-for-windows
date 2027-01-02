@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import sandbox from "node:vm";
 
-import { HOST_ARGUMENT_PREFIX, HOST_MODULE, MAIN_MODULE, seaStubSource } from "./sea-stub.ts";
+import { MAIN_MODULE, seaStubSource } from "./sea-stub.ts";
 
 const EXE_FOLDER = path.join("C:", "Apps", "Gemini Live");
 
@@ -40,9 +40,5 @@ describe("seaStubSource", () => {
 
   it("encodes the exe folder, spaces included", () => {
     assert.ok(fileChosenFor([]).includes("Gemini%20Live"));
-  });
-
-  it("loads the host module when a browser passes its extension origin", () => {
-    assert.ok(fileChosenFor([`${HOST_ARGUMENT_PREFIX}abcdefg/`]).endsWith(`/${HOST_MODULE}`));
   });
 });

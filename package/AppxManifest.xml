@@ -5,10 +5,9 @@
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
-  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:uap6="http://schemas.microsoft.com/appx/manifest/uap/windows10/6"
   xmlns:uap11="http://schemas.microsoft.com/appx/manifest/uap/windows10/11"
-  IgnorableNamespaces="uap uap3 uap6 uap11 rescap desktop desktop6">
+  IgnorableNamespaces="uap uap3 uap6 uap11 rescap desktop">
 
   <!-- Publisher must equal the signing certificate's subject (scripts\install.ps1 creates it). -->
   <Identity Name="Avi.GeminiLiveForWindows" Publisher="CN=GeminiLiveForWindows" Version="0.8.3.0" ProcessorArchitecture="x64" />
@@ -17,9 +16,6 @@
     <DisplayName>Gemini Live</DisplayName>
     <PublisherDisplayName>Avi</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <!-- HKCU writes reach the real registry, so the browsers see the native messaging host the app
-         registers there (Glic\Link\NativeHost.cs). Needs the unvirtualizedResources capability. -->
-    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
   </Properties>
 
   <Dependencies>
@@ -73,24 +69,6 @@
       </Extensions>
     </Application>
 
-    <!-- The browsers' native messaging host: the same SEA exe in host mode (it sees chrome-extension://
-         as its first argument). A browser can't start an exe inside the package folder, so it starts
-         the execution alias in WindowsApps. scripts\install.ps1 -HostExe Copy (default) ships
-         GeminiLiveHost.exe as a second copy of the exe; -HostExe Shared points this application and its
-         alias at GeminiLive.exe instead (untested: two applications on one executable). -->
-    <Application Id="NativeHost" Executable="GeminiLiveHost.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="Gemini Live native host" Description="Tells the Gemini Live extension where the app listens"
-        BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"
-        AppListEntry="none" />
-
-      <Extensions>
-        <uap3:Extension Category="windows.appExecutionAlias" Executable="GeminiLiveHost.exe" EntryPoint="Windows.FullTrustApplication">
-          <uap3:AppExecutionAlias>
-            <desktop:ExecutionAlias Alias="GeminiLiveHost.exe" />
-          </uap3:AppExecutionAlias>
-        </uap3:Extension>
-      </Extensions>
-    </Application>
   </Applications>
 
   <Extensions>
@@ -112,7 +90,6 @@
   <Capabilities>
     <Capability Name="internetClient" />
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
     <uap6:Capability Name="graphicsCapture" />
     <uap11:Capability Name="graphicsCaptureProgrammatic" />
     <uap11:Capability Name="graphicsCaptureWithoutBorder" />

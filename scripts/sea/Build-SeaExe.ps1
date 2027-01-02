@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Turns the bundled Node into GeminiLive.exe: a Node single executable application (SEA) that runs
-  the built app (main.js beside it) and doubles as the browsers' native messaging host (host.js).
+  the built app (main.js beside it).
 
 .DESCRIPTION
   Steps: take the Node scripts\sea\Get-Node.ps1 fetched (one version, package\build-config.json), verify its
@@ -18,7 +18,7 @@
   unsigned.
 
 .PARAMETER OutDirectory
-  Where GeminiLive.exe is written. It must be the folder that holds main.js, host.js and
+  Where GeminiLive.exe is written. It must be the folder that holds main.js and
   node_modules (the app build output), because the stub imports them from the exe's own folder.
 
 .PARAMETER SkipSelfTest

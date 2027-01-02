@@ -57,8 +57,6 @@ Set-Content $manifestPath $text -Encoding utf8NoBOM
 
 [xml] $manifest = Get-Content $manifestPath
 $applications = $manifest.Package.Applications
-$hostApplication = $applications.Application | Where-Object Id -eq 'NativeHost'
-if ($hostApplication) { [void] $applications.RemoveChild($hostApplication) }
 # A startup task of the throwaway would start it at every sign-in.
 $manifest.SelectNodes("//*[local-name()='Extension'][@Category='windows.startupTask']") |
   ForEach-Object { [void] $_.ParentNode.RemoveChild($_) }

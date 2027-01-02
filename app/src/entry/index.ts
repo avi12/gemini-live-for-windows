@@ -3,11 +3,11 @@
  * `GeminiLive.exe` (`scripts\install.ps1`, `package\AppxManifest.xml`).
  *
  * Wiring for the app (main.ts / window.ts, owned by the composition):
- * - main thread, first line: `ensureDpiAware()`. Then `describeActivation({ args: userArguments(process.argv),
- *   packagedKind })`; `packagedKind` is `AppInstance.getCurrent().getActivatedEventArgs().kind` of the
- *   Windows App SDK (undefined unpackaged). A `key` activation is a Copilot key press with
- *   `KeySource.COLD_START`; a second copy's argv, relayed by the single-instance pipe, goes through
- *   `triggerFromArgument` with `KeySource.FORWARDED`. A `startup` activation must not start a conversation.
+ * - main thread, first line: `ensureDpiAware()`. Then `readActivation({ args: userArguments(process.argv) })`,
+ *   which asks the Windows App SDK (`AppInstance.getCurrent().getActivatedEventArgs().kind`) only for a start
+ *   with no argument. A `key` activation is a Copilot key press with `KeySource.COLD_START`; one a second
+ *   copy hands over through the single-instance pipe is `KeySource.FORWARDED`. A `startup` or `recovered`
+ *   activation is no press: it starts no conversation, nor does it end one in an app already running.
  * - UI worker: `startFastPath({ onTrigger })`, sending each press with `createKeyTriggerSender` over its own
  *   MessageChannel; the main thread serves it with `serveKeyTriggers`.
  * - For the spike, the UI worker calls `startFastPathSpike()` instead when `isFastPathSpikeRequested()`.
@@ -33,21 +33,20 @@
  * 3. `uap3:Protocol Parameters="%1"`: launch `geminilive-key://?state=HoldStart` (Win+R) with the app NOT
  *    running; the log of the normal app (or `describeActivation`) must see it at `process.argv[2]`, quotes
  *    stripped. Also confirm a Win+C press with the app closed starts it with that argument.
- * 4. Startup task: sign out and in; `packagedKind` must be 1020 (StartupTask) and no conversation starts.
+ * 4. Startup task: sign out and in; `packagedKind` must be 1020 (StartupTask) and no conversation starts. Again,
+ *    pressing the key before the task runs: its copy must leave the conversation alone (the log shows no
+ *    `key: Tap from forwarded` but the person's own).
  * 5. GUI subsystem: Start menu, protocol and alias launches show no console window and `process.stdin`
- *    still works for the native host (run the extension's connect once).
- * 6. Two `Application` elements sharing `GeminiLive.exe` (`-HostExe Shared`): `makeappx pack` and
- *    `Add-AppxPackage` must accept it and the alias `GeminiLiveHost.exe` must start the host. If not,
- *    the default `-HostExe Copy` (a second exe copy) is already the safe layout.
- * 7. Packaged identity: `PILL_IS_PACKAGED` is not set by anyone now; the app must use the package-identity
+ *    still works.
+ * 6. Packaged identity: `PILL_IS_PACKAGED` is not set by anyone now; the app must use the package-identity
  *    check, and the Windows App SDK bootstrap must be skipped (it fails 0x80070032 in a package).
- * 8. DPI: per-monitor DPI v2 holds in the packaged exe (node.exe's own manifest is console-era; the call at
+ * 7. DPI: per-monitor DPI v2 holds in the packaged exe (node.exe's own manifest is console-era; the call at
  *    startup is the net). Embedding an `RT_MANIFEST` with `PerMonitorV2` would need a resource editor
  *    after postject; not done.
- * 9. Authenticode: postject breaks node.exe's signature; the MSIX is signed as a whole. Confirm Smart App
+ * 8. Authenticode: postject breaks node.exe's signature; the MSIX is signed as a whole. Confirm Smart App
  *    Control and Defender accept the installed exe, and note the first cold start (874 ms measured
  *    unpackaged on the first run, 74 to 80 ms after).
- * 10. Win2D classes ("Class not registered" in the installed log) need `inProcessServer` entries in the
+ * 9. Win2D classes ("Class not registered" in the installed log) need `inProcessServer` entries in the
  *     manifest; the SEA manifest does not add them.
  */
 export {};
