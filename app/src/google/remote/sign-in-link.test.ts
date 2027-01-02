@@ -91,6 +91,21 @@ describe("the sign-in link", () => {
     assert.deepEqual(received, ["new"]);
   });
 
+  it("says that the window closed, unless nobody waits for it any more", async () => {
+    const { server, client } = setup();
+    const heard: string[] = [];
+    client.onClosed(() => heard.push("closed"));
+    server.closed();
+    await settle();
+    assert.deepEqual(heard, ["closed"]);
+
+    const cancelling = client.cancel();
+    server.closed();
+    await cancelling;
+    await settle();
+    assert.deepEqual(heard, ["closed"]);
+  });
+
   it("hands over who signed in with the cookies it left", async () => {
     const { server, client } = setup();
     const received: SignedIn[] = [];

@@ -187,7 +187,8 @@ export function createGooglePort({
         // In use at once; only the copy on the disk takes a moment. Neither rejects: each logs its failure
         void Promise.all([account.signIn(cookies), forgetVoices()]);
         listener(person);
-      })
+      }),
+    onSignInClosed: listener => signInWindow.onClosed(listener)
   };
   return port;
 }

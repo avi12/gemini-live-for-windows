@@ -45,6 +45,11 @@ export function serveSignIn({ link, window, log }: { link: SignInLink; window: S
           account
         })
         .catch((error: unknown) => log.write(`google: handing over the sign-in failed: ${errorMessage(error)}`));
+    },
+    closed() {
+      link
+        .sendMessage(GoogleMessage.WINDOW_CLOSED)
+        .catch((error: unknown) => log.write(`google: saying the window closed failed: ${errorMessage(error)}`));
     }
   };
 }
@@ -54,6 +59,10 @@ export function connectSignIn(link: SignInLink) {
   // How often the window was told that nobody waits for it, with no answer yet. Messages keep their
   // order, so a sign-in that comes before the answer was sent before the window heard of it.
   let unanswered = 0;
+
+  function isCalledOff() {
+    return unanswered > 0;
+  }
 
   async function callOff(call: () => Promise<void>) {
     unanswered += 1;
@@ -74,12 +83,18 @@ export function connectSignIn(link: SignInLink) {
      */
     onSignedIn: (listener: (signedIn: SignedIn) => void) =>
       link.onMessage(GoogleMessage.SIGNED_IN, message => {
-        const isCalledOff = unanswered > 0;
-        if (isCalledOff) {
+        if (isCalledOff()) {
           return;
         }
 
         listener(unwrapParsed(signedInSchema.safeParse(message.data)));
+      }),
+    /** Hears of a window that closed with nobody signed in, while somebody still waits for it. One listener too. */
+    onClosed: (listener: () => void) =>
+      link.onMessage(GoogleMessage.WINDOW_CLOSED, () => {
+        if (!isCalledOff()) {
+          listener();
+        }
       })
   };
 }

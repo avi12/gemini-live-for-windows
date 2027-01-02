@@ -37,7 +37,9 @@ export const FlowEventKind = {
   ACCOUNT_FOUND: "accountFound",
   SIGN_IN_NEEDED: "signInNeeded",
   // The sign-in window would not open, whichever card asked for it
-  SIGN_IN_FAILED: "signInFailed"
+  SIGN_IN_FAILED: "signInFailed",
+  // The person closed it before they signed in
+  SIGN_IN_CLOSED: "signInClosed"
 } as const;
 type FlowEventKind = (typeof FlowEventKind)[keyof typeof FlowEventKind];
 

@@ -61,17 +61,22 @@ function withoutWhatWasMissing(card: Card) {
   return isOver ? NO_CARD : card;
 }
 
-// The card that waits for the sign-in window stays, to say that it would not open and to ask again
-function withoutWindow(card: Card) {
+// The voices wait for no sign-in any more, and can be added to again
+function withoutWait(card: Card) {
   return card.kind === CardKind.VOICES
     ? {
         ...card,
         isAdding: false
       }
-    : withSignInNotice({
-        card,
-        notice: SignInNotice.WINDOW_FAILED
-      });
+    : card;
+}
+
+// The card that waits for the sign-in window stays, to say that it would not open and to ask again
+function withoutWindow(card: Card) {
+  return withSignInNotice({
+    card: withoutWait(card),
+    notice: SignInNotice.WINDOW_FAILED
+  });
 }
 
 // What is said about the key goes with the card: passed over once the card is gone
@@ -144,6 +149,8 @@ export function nextCard({ card, event }: { card: Card; event: CardEvent }) {
       });
     case FlowEventKind.SIGN_IN_FAILED:
       return withoutWindow(card);
+    case FlowEventKind.SIGN_IN_CLOSED:
+      return withoutWait(card);
     case FlowEventKind.SIGN_IN_NEEDED:
       return waitForSignIn(card);
     case FlowEventKind.OPEN_KEY:

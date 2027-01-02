@@ -106,6 +106,7 @@ function settle() {
 function setup(options: Parameters<typeof createFakeHost>[0] = {}) {
   const hosts: ReturnType<typeof createFakeHost>[] = [];
   const signedIn: unknown[] = [];
+  const closed: string[] = [];
   const signIn = createGoogleSignIn({
     profileDir: "profile",
     isDebugging: false,
@@ -117,6 +118,7 @@ function setup(options: Parameters<typeof createFakeHost>[0] = {}) {
         names: cookies.map(({ name }) => name),
         account
       }),
+    onClosed: () => closed.push("closed"),
     async loadHost() {
       await settle();
       return () => {
@@ -129,7 +131,8 @@ function setup(options: Parameters<typeof createFakeHost>[0] = {}) {
   return {
     signIn,
     hosts,
-    signedIn
+    signedIn,
+    closed
   };
 }
 
@@ -182,6 +185,19 @@ describe("the sign-in window", () => {
       }
     ]);
     assert.equal(signIn.isOpen, false);
+  });
+
+  test("says that the person closed it before they signed in, and not after", async () => {
+    const { signIn, hosts, signedIn, closed } = setup();
+    await signIn.open();
+    hosts[0]?.host.close();
+    assert.deepEqual(closed, ["closed"]);
+    assert.deepEqual(signedIn, []);
+
+    await signIn.open();
+    await hosts[1]?.land();
+    assert.equal(signedIn.length, 1);
+    assert.deepEqual(closed, ["closed"]);
   });
 
   test("hands on nothing once cancelled, however late Google answers", async () => {

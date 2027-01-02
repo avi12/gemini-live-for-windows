@@ -69,15 +69,18 @@ async function findAccount({ page, signal, log }: { page: SignInPage; signal: Ab
 
 // Opens a visible WebView2 window to sign in to Google with: the app's only web page. Once Google
 // redirects back to gemini.google.com with a live session, the window and its browser close and the
-// auth cookies go to `onSignedIn`; every request after that is made without a page.
+// auth cookies go to `onSignedIn`; every request after that is made without a page. A window that goes
+// with nobody signed in is told to `onClosed`.
 export function createGoogleSignIn({
   profileDir,
   isDebugging,
   onSignedIn,
+  onClosed,
   log,
   loadHost = loadSignInHost
 }: SignInHostOptions & {
   onSignedIn: (cookies: readonly BrowserCookie[], account: GoogleAccount | null) => void;
+  onClosed: () => void;
   loadHost?: (options: SignInHostOptions) => Promise<() => SignInHost>;
 }) {
   // A window the state leaves closes, and a sign-in it finishes is handed on. Each state has a signal of
@@ -98,6 +101,12 @@ export function createGoogleSignIn({
 
       if (finished) {
         onSignedIn(finished.cookies, finished.account);
+        return;
+      }
+
+      const isGone = shown !== undefined && state.kind === SignInKind.CLOSED;
+      if (isGone) {
+        onClosed();
       }
     }
   });

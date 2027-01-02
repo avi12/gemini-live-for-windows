@@ -7,7 +7,7 @@
   import { Glyph, GlyphPath } from "@/ui/glyph/glyphs.ts";
   import { sectionEnter, sectionLeave } from "@/ui/motion/motion.ts";
   import { control } from "winui-svelte";
-  import { Button, PathIcon, ScrollViewer, StackPanel, TextBlock } from "winui-svelte/components";
+  import { Button, PathIcon, ProgressRing, ScrollViewer, StackPanel, TextBlock } from "winui-svelte/components";
 
   interface Props {
     // Its turn in the card: the section before it has given way
@@ -28,6 +28,8 @@
 
   // A row's height, as theme.css gives it
   const ROW_HEIGHT = 44;
+  // The logo's size, whose place the ring takes
+  const RING_SIZE = 18;
 
   interface ScrollerControl {
     readonly extentHeight: number;
@@ -55,9 +57,14 @@
   }
 </script>
 
-<!-- Google's logo says where they come from, signed in or not -->
+<!-- Google's logo says where they come from, signed in or not; a ring turns in its place while the
+     sign-in window waits for the person -->
 {#snippet googleIcon()}
-  <GoogleLogo />
+  {#if picker?.isAdding}
+    <ProgressRing automationAccessibilityView="Raw" height={RING_SIZE} isActive={true} width={RING_SIZE} />
+  {:else}
+    <GoogleLogo />
+  {/if}
 {/snippet}
 
 {#if picker && isShown}
@@ -109,9 +116,11 @@
       {#if canAddVoices}
         <ChipButton
           glyph={Glyph.ACCOUNT}
-          helpText="Uses your Google account, which has more of Gemini's voices. Without one, opens the Google sign-in window"
+          helpText={picker.isAdding
+            ? "Brings the Google sign-in window to the front"
+            : "Uses your Google account, which has more of Gemini's voices. Without one, opens the Google sign-in window"}
           icon={googleIcon}
-          label="Add more voices"
+          label={picker.isAdding ? "Waiting for you to sign in…" : "Add more voices"}
           onclick={() => sendAction({ kind: PillActionKind.ADD_VOICES })}
         />
       {/if}

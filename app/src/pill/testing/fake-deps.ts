@@ -112,6 +112,7 @@ interface FakeListeners {
   displays: Set<() => void>;
   updates: Set<() => void>;
   signedIn: Set<(account: GoogleAccount | null) => void>;
+  signInClosed: Set<() => void>;
   peripherals: Set<(kind: PeripheralKind) => void>;
 }
 
@@ -120,6 +121,7 @@ export function createFakeListeners() {
     displays: new Set(),
     updates: new Set(),
     signedIn: new Set(),
+    signInClosed: new Set(),
     peripherals: new Set()
   };
   return listeners;
@@ -239,6 +241,11 @@ function createFakeShell({ world, calls, listeners }: { world: FakeWorld; calls:
       onSignedIn: listener =>
         subscribe({
           listeners: listeners.signedIn,
+          listener
+        }),
+      onSignInClosed: listener =>
+        subscribe({
+          listeners: listeners.signInClosed,
           listener
         }),
       signIn() {

@@ -32,6 +32,7 @@ function serveWindow({ link, isDebugging, log }: SignInSetup) {
         cookies,
         account
       }),
+    onClosed: () => server.closed(),
     log
   });
   const window = createSignInWindow({

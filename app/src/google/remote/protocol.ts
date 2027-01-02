@@ -11,7 +11,8 @@ export const GoogleMessage = {
   CANCEL: "google/cancel",
   FORGET_BROWSER: "google/forgetBrowser",
   // UI worker to the main thread
-  SIGNED_IN: "google/signedIn"
+  SIGNED_IN: "google/signedIn",
+  WINDOW_CLOSED: "google/windowClosed"
 } as const;
 
 // A link carries JSON, which has no undefined: what a cookie does not say is null
@@ -34,4 +35,6 @@ export interface GoogleProtocol {
   // Deletes what the sign-in window's browser keeps, its own sign-in included
   [GoogleMessage.FORGET_BROWSER]: ProtocolWithReturn<void, void>;
   [GoogleMessage.SIGNED_IN]: ProtocolWithReturn<SignedIn, void>;
+  // The window is gone, and nobody signed in
+  [GoogleMessage.WINDOW_CLOSED]: ProtocolWithReturn<void, void>;
 }

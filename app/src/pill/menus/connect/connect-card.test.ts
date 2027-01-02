@@ -116,6 +116,26 @@ describe("the sign-in step", () => {
     assert.equal(added.isConnectionOpen, false);
   });
 
+  it("waits no more once the sign-in window is closed, and can be asked again", async () => {
+    const pill = await started({ engineKind: EngineKind.ANONYMOUS });
+    await pill.controller.apply({ kind: PillActionKind.OPEN_VOICES });
+    await settle();
+    await pill.controller.apply({ kind: PillActionKind.ADD_VOICES });
+    await settle();
+    report({
+      listeners: pill.listeners.signInClosed,
+      value: undefined
+    });
+    await settle();
+    const closed = pill.controller.view()?.voicePicker;
+    assert.equal(closed?.isAdding, false);
+    assert.equal(closed.problem, null);
+
+    await pill.controller.apply({ kind: PillActionKind.ADD_VOICES });
+    await settle();
+    assert.equal(pill.controller.view()?.voicePicker?.isAdding, true);
+  });
+
   it("only remembers who signed in when the voice card was closed meanwhile", async () => {
     const pill = await started({ engineKind: EngineKind.ANONYMOUS });
     await pill.controller.apply({ kind: PillActionKind.OPEN_VOICES });

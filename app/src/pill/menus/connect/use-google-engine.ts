@@ -32,6 +32,16 @@ export function onSignedIn({ context, account }: { context: PillContext; account
   });
 }
 
+// The sign-in window was closed with nobody signed in: the voice card goes back to offering it
+export function onSignInClosed(context: PillContext) {
+  dispatch({
+    context,
+    event: {
+      kind: FlowEventKind.SIGN_IN_CLOSED
+    }
+  });
+}
+
 // "Disconnect" on the sign-in step: the app forgets who signed in and their session, and the step offers
 // signing in again. Live goes on with no account if it was on this one, and as it is otherwise.
 export async function disconnectGoogle(context: PillContext) {

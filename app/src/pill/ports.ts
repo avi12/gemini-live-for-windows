@@ -55,6 +55,8 @@ export interface GooglePort {
   forgetSession(): Promise<void>;
   // Called when the sign-in window finishes: who signed in, or null when Google did not say
   onSignedIn(listener: (account: GoogleAccount | null) => void): () => void;
+  // Called when that window closes with nobody signed in
+  onSignInClosed(listener: () => void): () => void;
 }
 
 // Microphones, speakers and cameras being plugged in or out, for as long as the app runs

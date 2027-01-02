@@ -11,7 +11,7 @@ import type { CaptionLog } from "@/pill/captions/caption-log.ts";
 import { createPillState } from "@/pill/context.ts";
 import type { PillContext, PillState } from "@/pill/context.ts";
 import { refreshDevices } from "@/pill/menus/audio-devices.ts";
-import { onSignedIn } from "@/pill/menus/connect/use-google-engine.ts";
+import { onSignedIn, onSignInClosed } from "@/pill/menus/connect/use-google-engine.ts";
 import { onDisplaysChanged } from "@/pill/menus/displays.ts";
 import type { PillDeps } from "@/pill/ports.ts";
 import { followFlow, startConversation } from "@/pill/session/conversation.ts";
@@ -153,6 +153,7 @@ function subscribeAll({ context, taken }: { context: PillContext; taken: (() => 
         })
       )
     ),
+    watch(deps.google.onSignInClosed(() => onSignInClosed(context))),
     watch(deps.updates.onReadyChanged(changed)),
     watch(deps.displays.onChanged(() => onDisplaysChanged(context))),
     watch(
