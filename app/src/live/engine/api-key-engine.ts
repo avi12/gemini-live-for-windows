@@ -1,14 +1,14 @@
-import { EngineKind, type LiveEngine, type LiveEvent, LiveEventKind } from "@/contracts/live-engine.ts";
-import type { Monitor, Region } from "@/contracts/monitor.ts";
+import { EngineKind, type LiveEvent, LiveEventKind } from "@/contracts/live-engine.ts";
+import type { Monitor } from "@/contracts/monitor.ts";
 import { createEmitter } from "@/lib/emitter.ts";
-import { noop } from "@/lib/noop.ts";
 import { createLiveSession } from "@/live/api/live-session.ts";
 import { connectWebSocket, type SocketConnector } from "@/live/api/socket.ts";
 import { micLevel, speakerLevel } from "@/live/engine/level.ts";
+import { createSessionEngine } from "@/live/engine/session-engine.ts";
 import { createFrameLoop } from "@/live/frames/frame-loop.ts";
 import { createFrameSender } from "@/live/frames/frame-sender.ts";
 import type { AudioDuplex, LiveConfig, LogSink, ScreenSource } from "@/live/ports.ts";
-import { createTranscript } from "@/live/transcript/transcript.ts";
+import { createTranscriptListeners } from "@/live/transcript/transcript.ts";
 
 interface ApiKeyEngineDeps {
   readonly config: LiveConfig;
@@ -20,24 +20,13 @@ interface ApiKeyEngineDeps {
   readonly now?: () => number;
 }
 
-type Emit = (event: LiveEvent) => void;
+export type Emit = (event: LiveEvent) => void;
 
 function buildSessionListeners({ audio, emit }: { audio: AudioDuplex; emit: Emit }) {
-  const appendTranscript = createTranscript(emit);
-
   return {
+    ...createTranscriptListeners(emit),
     onAudio: (pcm16: Uint8Array) => audio.play(pcm16),
     onInterrupted: () => audio.flush(),
-    onUserText: (fragment: string) =>
-      appendTranscript({
-        fragment,
-        isUser: true
-      }),
-    onModelText: (fragment: string) =>
-      appendTranscript({
-        fragment,
-        isUser: false
-      }),
     onStatus: (status: string) =>
       emit({
         kind: LiveEventKind.STATUS,
@@ -51,7 +40,7 @@ function buildSessionListeners({ audio, emit }: { audio: AudioDuplex; emit: Emit
   };
 }
 
-function subscribeAudio({
+export function subscribeAudio({
   audio,
   sendAudio,
   emit
@@ -135,42 +124,13 @@ export function createApiKeyEngine({ connect = connectWebSocket, now = Date.now,
     emit: events.emit
   });
 
-  return {
+  return createSessionEngine({
     kind: EngineKind.API_KEY,
-    reportsLevels: true,
-    isCameraShared: false,
-    get monitor() {
-      return frames.monitor;
-    },
-    get isMuted() {
-      return audio.isMuted;
-    },
-    set isMuted(isMuted: boolean) {
-      audio.isMuted = isMuted;
-    },
-    get region() {
-      return frames.region;
-    },
-    set region(region: Region | undefined) {
-      frames.region = region;
-    },
-    onEvent: events.subscribe,
-    onExtensionNeeded: () => noop,
-    useCamera: () => Promise.resolve(false),
-    async start() {
-      await session.open();
-      await audio.start();
-      frameLoop.start();
-    },
-    share: next => frames.share(next),
-    async dispose() {
-      frameLoop.stop();
-      for (const unsubscribe of unsubscribes) {
-        unsubscribe();
-      }
-      audio.dispose();
-      await session.dispose();
-      events.clear();
-    }
-  } satisfies LiveEngine;
+    audio,
+    events,
+    session,
+    frames,
+    frameLoop,
+    unsubscribes
+  });
 }

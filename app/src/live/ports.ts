@@ -19,6 +19,11 @@ export interface AudioDuplex {
   // While true the mic still streams, as silence, and its level reads 0
   isMuted: boolean;
   start(): Promise<void>;
+  // Opens the devices chosen now, when the conversation is on others or its own broke off; rejects when
+  // they will not open. A mute stays as it is
+  followDevices(): Promise<void>;
+  // The sound broke off after it had started: a headset was unplugged, say. `followDevices` brings it back
+  onFailure(listener: (message: string) => void): Unsubscribe;
   // 16 kHz mono PCM16 little-endian, one chunk per 40 ms
   onMicChunk(listener: (pcm16: Uint8Array) => void): Unsubscribe;
   // Mic RMS 0..1 per capture quantum, before muting

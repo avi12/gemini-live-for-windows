@@ -108,7 +108,7 @@ describe("api key engine", () => {
     await engine.dispose();
   });
 
-  it("emits whole utterances and starts a new one when the speaker changes", async () => {
+  it("emits whole utterances, each side's its own", async () => {
     const { engine, socket, events } = await started();
     socket.serverSend({
       serverContent: {
@@ -135,20 +135,60 @@ describe("api key engine", () => {
     assert.deepEqual(transcripts, [
       {
         kind: LiveEventKind.TRANSCRIPT,
+        utterance: 0,
         text: "What is",
         isUser: true
       },
       {
         kind: LiveEventKind.TRANSCRIPT,
+        utterance: 0,
         text: "What is this?",
         isUser: true
       },
       {
         kind: LiveEventKind.TRANSCRIPT,
+        utterance: 1,
         text: "A cat.",
         isUser: false
       }
     ]);
+    await engine.dispose();
+  });
+
+  it("starts both sides' words anew once the answer is over", async () => {
+    const { engine, socket, events } = await started();
+    for (const [question, answer] of [
+      ["Where is it?", "In Paris."],
+      ["And now?", "In Rome."]
+    ]) {
+      socket.serverSend({
+        serverContent: {
+          inputTranscription: {
+            text: question
+          }
+        }
+      });
+      socket.serverSend({
+        serverContent: {
+          outputTranscription: {
+            text: answer
+          }
+        }
+      });
+      socket.serverSend({
+        serverContent: {
+          turnComplete: true
+        }
+      });
+    }
+
+    const transcripts = events.filter(event => event.kind === LiveEventKind.TRANSCRIPT);
+    assert.deepEqual(
+      transcripts.map(({ text }) => text),
+      ["Where is it?", "In Paris.", "And now?", "In Rome."]
+    );
+    const utterances = new Set(transcripts.map(({ utterance }) => utterance));
+    assert.equal(utterances.size, transcripts.length, "each is an utterance of its own");
     await engine.dispose();
   });
 

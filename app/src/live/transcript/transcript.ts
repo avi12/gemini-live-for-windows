@@ -1,22 +1,47 @@
 import { type LiveEvent, LiveEventKind } from "@/contracts/live-engine.ts";
 
-import { appendFragment, EMPTY_UTTERANCE } from "./utterance.ts";
+/**
+ * Turns the session's transcript fragments into transcript events, each carrying the whole utterance so
+ * far. Each side's words grow by themselves until the answer is over, whoever spoke last: the person's
+ * are written down whenever the server has them, also in the middle of the answer. "There is no
+ * guaranteed ordering", says `inputTranscription` on https://ai.google.dev/api/live.
+ */
+export function createTranscriptListeners(emit: (event: LiveEvent) => void) {
+  let begun = 0;
+  let asked = begin({ isUser: true });
+  let answered = begin({ isUser: false });
 
-// Turns the session's transcript fragments into transcript events, each carrying the whole
-// utterance so far
-export function createTranscript(emit: (event: LiveEvent) => void) {
-  let utterance = EMPTY_UTTERANCE;
-
-  return function appendTranscript({ fragment, isUser }: { fragment: string; isUser: boolean }) {
-    utterance = appendFragment({
+  function begin({ isUser }: { isUser: boolean }) {
+    const utterance = begun;
+    begun += 1;
+    return {
       utterance,
-      fragment,
-      isUser
-    });
+      isUser,
+      text: ""
+    };
+  }
+
+  function show({ utterance, isUser, text }: ReturnType<typeof begin>) {
     emit({
       kind: LiveEventKind.TRANSCRIPT,
-      text: utterance.text.trim(),
+      utterance,
+      text: text.trim(),
       isUser
     });
+  }
+
+  return {
+    onUserText(fragment: string) {
+      asked.text += fragment;
+      show(asked);
+    },
+    onModelText(fragment: string) {
+      answered.text += fragment;
+      show(answered);
+    },
+    onAnswerOver() {
+      asked = begin({ isUser: true });
+      answered = begin({ isUser: false });
+    }
   };
 }

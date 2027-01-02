@@ -98,6 +98,7 @@ export function createFakeNetwork({ isSetupAnswered = true }: { isSetupAnswered?
   const sockets: ReturnType<typeof createFakeSocket>[] = [];
   const urls: string[] = [];
   let isConnectFailing = false;
+  let isAnswering = isSetupAnswered;
 
   function connect(url: string) {
     urls.push(url);
@@ -106,7 +107,7 @@ export function createFakeNetwork({ isSetupAnswered = true }: { isSetupAnswered?
       throw new Error(`bad url ${url}`);
     }
 
-    const fake = createFakeSocket(isSetupAnswered);
+    const fake = createFakeSocket(isAnswering);
     sockets.push(fake);
     return fake.socket;
   }
@@ -117,6 +118,10 @@ export function createFakeNetwork({ isSetupAnswered = true }: { isSetupAnswered?
     urls,
     failConnect() {
       isConnectFailing = true;
+    },
+    // The sockets made from now on get no answer to their setup
+    leaveUnanswered() {
+      isAnswering = false;
     }
   };
 }
@@ -133,9 +138,11 @@ export async function flush() {
   await new Promise<void>(resolve => setImmediate(resolve));
 }
 
-export function createFakeAudio() {
+// `reopen` is how each attempt to bring broken sound back goes
+export function createFakeAudio({ reopen = () => Promise.resolve() }: { reopen?: () => Promise<void> } = {}) {
   const calls: string[] = [];
   const played: Uint8Array[] = [];
+  const failures = createChannel<string>();
   const chunkListeners: ((pcm16: Uint8Array) => void)[] = [];
   const micLevelListeners: ((rms: number) => void)[] = [];
   const speakerLevelListeners: ((rms: number) => void)[] = [];
@@ -143,6 +150,14 @@ export function createFakeAudio() {
     isMuted: false,
     async start() {
       calls.push("start");
+    },
+    async followDevices() {
+      calls.push("followDevices");
+      await reopen();
+    },
+    onFailure(listener) {
+      failures.add(listener);
+      return () => calls.push("unsubscribe");
     },
     onMicChunk(listener) {
       chunkListeners.push(listener);
@@ -170,6 +185,7 @@ export function createFakeAudio() {
     audio,
     calls,
     played,
+    breakOff: () => failures.emit("device removed"),
     emitChunk(pcm16: Uint8Array) {
       for (const listener of chunkListeners) {
         listener(pcm16);
