@@ -57,10 +57,11 @@ function Invoke-Bun([string] $package, [string] $task) {
     Invoke-Native "$package $task" { bun run --cwd (Join-Path $root $package) $task }
 }
 
-# Stop a running copy so its files can be replaced. A release only builds files, so the installed app
-# keeps running.
-if (-not $buildsOnly) {
-    Get-Process GeminiLive -ErrorAction SilentlyContinue | Stop-Process -Force
+# No mode closes a running app: it may be in a conversation. Register runs the app straight from
+# build\layout, which can't be rebuilt under it, so that mode asks for it to be closed instead.
+function Test-AppRunning { [bool] (Get-Process GeminiLive -ErrorAction SilentlyContinue) }
+if ($Mode -eq 'Register' -and (Test-AppRunning)) {
+    throw 'Gemini Live is running. Close it first, or use `bun run dev`, which updates it in place.'
 }
 
 # One workspace: the messaging package, the pill and the app install together.
@@ -139,7 +140,8 @@ if (-not $release) {
 }
 
 # Installs $package as an update; only if Windows refuses (e.g. switching between Signed and
-# Register) does it fall back to removing the old one first.
+# Register) does it fall back to removing the old one first, and never under a running app, which
+# removing would close.
 # Windows can report an install as done while its registration failed ("Element not found" reading the
 # package repository, AppXDeploymentServer event 323); every launch then stays suspended and never runs.
 # The event is written a moment after Add-AppxPackage returns, so it is looked for over a few seconds
@@ -162,6 +164,7 @@ function Install-InPlace([scriptblock] $install) {
     $started = Get-Date
     try { & $install }
     catch {
+        if (Test-AppRunning) { throw }
         Write-Host "   in-place update refused ($($_.Exception.Message.Split([Environment]::NewLine)[0])); reinstalling"
         Get-AppxPackage $name | Remove-AppxPackage
         $started = Get-Date
@@ -184,7 +187,7 @@ if ($isStage) {
 
 if ($Mode -eq 'Register') {
     Write-Host '== register (dev mode)'
-    Install-InPlace { Add-AppxPackage -Register $layoutManifestPath -ForceApplicationShutdown }
+    Install-InPlace { Add-AppxPackage -Register $layoutManifestPath }
 }
 else {
     Write-Host '== certificate'
@@ -221,7 +224,13 @@ else {
     }
 
     Write-Host '== install'
-    Install-InPlace { Add-AppxPackage $msix -ForceApplicationShutdown -ForceUpdateFromAnyVersion }
+    # While the app runs, Windows only stages the update, and applies it when the app next starts
+    Install-InPlace { Add-AppxPackage $msix -DeferRegistrationWhenPackagesAreInUse }
+}
+
+if (Test-AppRunning) {
+    Write-Host 'Gemini Live is running and was left alone. The new version takes over the next time it starts.'
+    return
 }
 
 $pkg = Get-AppxPackage $name
