@@ -25,29 +25,35 @@ export interface SessionGraph {
   close(): void;
 }
 
-function throttled({
-  throttle,
-  emit
-}: {
-  throttle: ReturnType<typeof createLevelThrottle>;
-  emit: (rms: number) => void;
-}) {
+function createLevelReport({ clock, emit }: { clock: Clock; emit: (rms: number) => void }) {
+  const throttle = createLevelThrottle({
+    intervalMilliseconds: LEVEL_MILLISECONDS,
+    now: () => clock.now()
+  });
   // Silence is reported once, when it begins: repeated zeros would wake the glow 30 times a second for nothing
   let lastEmitted = 0;
-  return (rms: number) => {
-    const report = throttle.offer(rms);
-    const hasReport = report !== undefined;
-    if (!hasReport) {
-      return;
-    }
 
-    const isRepeatedSilence = report === 0 && lastEmitted === 0;
+  function report(rms: number) {
+    const isRepeatedSilence = rms === 0 && lastEmitted === 0;
     if (isRepeatedSilence) {
       return;
     }
 
-    lastEmitted = report;
-    emit(report);
+    lastEmitted = rms;
+    emit(rms);
+  }
+
+  function offer(rms: number) {
+    const loudest = throttle.offer(rms);
+    if (loudest !== undefined) {
+      report(loudest);
+    }
+  }
+
+  return {
+    offer,
+    // Nothing is heard here any more, and nobody else says so: the session that takes over starts out silent
+    end: () => report(0)
   };
 }
 
@@ -69,13 +75,13 @@ function createPumps({
   onMicLevel: (rms: number) => void;
   onSpeakerLevel: (rms: number) => void;
 }) {
-  const micThrottle = createLevelThrottle({
-    intervalMilliseconds: LEVEL_MILLISECONDS,
-    now: () => clock.now()
+  const micLevels = createLevelReport({
+    clock,
+    emit: onMicLevel
   });
-  const speakerThrottle = createLevelThrottle({
-    intervalMilliseconds: LEVEL_MILLISECONDS,
-    now: () => clock.now()
+  const speakerLevels = createLevelReport({
+    clock,
+    emit: onSpeakerLevel
   });
   const mic = createMicPump({
     source: graph.micSource,
@@ -83,10 +89,7 @@ function createPumps({
     channels: graph.channels,
     isMuted,
     onChunk: onMicChunk,
-    onLevel: throttled({
-      throttle: micThrottle,
-      emit: onMicLevel
-    })
+    onLevel: micLevels.offer
   });
   const speaker = createSpeakerPump({
     sink: graph.speakerSink,
@@ -95,14 +98,17 @@ function createPumps({
     quantumSamples: graph.quantumSamples,
     leadMilliseconds: SPEAKER_LEAD_MILLISECONDS,
     maxQueuedSeconds: MAX_SPEAKER_QUEUE_SECONDS,
-    onLevel: throttled({
-      throttle: speakerThrottle,
-      emit: onSpeakerLevel
-    })
+    onLevel: speakerLevels.offer
   });
+  function endLevels() {
+    micLevels.end();
+    speakerLevels.end();
+  }
+
   return {
     mic,
-    speaker
+    speaker,
+    endLevels
   };
 }
 
@@ -122,9 +128,10 @@ export function createAudioSession({
   onFailure: (message: string) => void;
 }) {
   let isMuted = false;
+  let isClosed = false;
   let stopTimer: (() => void) | undefined;
 
-  const { mic, speaker } = createPumps({
+  const { mic, speaker, endLevels } = createPumps({
     graph,
     clock,
     isMuted: () => isMuted,
@@ -136,34 +143,56 @@ export function createAudioSession({
   function start() {
     graph.start();
     speaker.tick();
-    stopTimer = clock.setInterval(tick, POLL_MILLISECONDS);
+    stopTimer = clock.setInterval(
+      () =>
+        guarded(() => {
+          speaker.tick();
+          mic.poll();
+        }),
+      POLL_MILLISECONDS
+    );
   }
 
-  function stop() {
+  // Lets the microphone and the speaker go. What is left to say stays, for the session that takes over.
+  function dispose() {
+    if (isClosed) {
+      return;
+    }
+
+    isClosed = true;
     stopTimer?.();
-    stopTimer = undefined;
+    endLevels();
+    graph.close();
   }
 
-  function tick() {
+  // A graph that breaks off is closed before anyone hears of it: it keeps the microphone in use for as long
+  // as it is open
+  function guarded(work: () => void) {
     try {
-      speaker.tick();
-      mic.poll();
+      work();
     } catch (error) {
-      stop();
+      dispose();
       onFailure(errorMessage(error));
     }
   }
 
-  function dispose() {
-    stop();
-    graph.close();
+  // Also once the graph is gone: what was interrupted is not said on the next one either
+  function flush() {
+    if (isClosed) {
+      speaker.clear();
+      return;
+    }
+
+    guarded(speaker.flush);
   }
 
   return {
     start,
     dispose,
     play: speaker.write,
-    flush: speaker.flush,
+    flush,
+    takeRest: speaker.takeRest,
+    goOnWith: speaker.goOnWith,
     setMuted(isNowMuted: boolean) {
       isMuted = isNowMuted;
     },

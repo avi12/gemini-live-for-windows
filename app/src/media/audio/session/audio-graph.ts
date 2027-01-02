@@ -71,15 +71,41 @@ function wrapNodes({ graph, tap, feed }: { graph: AudioGraph; tap: AudioFrameOut
     },
     start: () => graph.start(),
     close() {
-      graph.stop();
+      try {
+        graph.stop();
+      } catch {
+        // The graph of an unplugged device may not stop any more. Closing is what lets the microphone go,
+        // and it must not be missed for that
+      }
+
       graph.close();
     }
   } satisfies SessionGraph;
 }
 
-async function createGraph() {
+// A picked device that is unplugged or turned off gives way to Windows' default, rather than leaving the
+// conversation without sound
+async function pickedDevice(id: string | null) {
+  if (id === null) {
+    return undefined;
+  }
+
+  try {
+    const device = await DeviceInformation.createFromIdAsync(id);
+    return device.isEnabled ? device : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function createGraph({ speaker }: { speaker?: DeviceInformation | undefined } = {}) {
   const settings = new AudioGraphSettings(AudioRenderCategory.Communications);
   settings.quantumSizeSelectionMode = QuantumSizeSelectionMode.LowestLatency;
+
+  if (speaker) {
+    settings.primaryRenderDevice = speaker;
+  }
+
   const created = await AudioGraph.createAsync(settings);
   const isGraphFailed = created.status !== AudioGraphCreationStatus.Success;
   if (isGraphFailed) {
@@ -89,15 +115,16 @@ async function createGraph() {
   return created.graph;
 }
 
-async function microphoneNodeOf({ graph, deviceId }: { graph: AudioGraph; deviceId: string | null }) {
-  const created =
-    deviceId === null
-      ? await graph.createDeviceInputNodeAsync(MediaCategory.Communications)
-      : await graph.createDeviceInputNodeAsync(
-          MediaCategory.Communications,
-          graph.encodingProperties,
-          await DeviceInformation.createFromIdAsync(deviceId)
-        );
+async function microphoneNodeOf({
+  graph,
+  microphone
+}: {
+  graph: AudioGraph;
+  microphone: DeviceInformation | undefined;
+}) {
+  const created = microphone
+    ? await graph.createDeviceInputNodeAsync(MediaCategory.Communications, graph.encodingProperties, microphone)
+    : await graph.createDeviceInputNodeAsync(MediaCategory.Communications);
   const isAccessDenied = created.status === AudioDeviceNodeCreationStatus.AccessDenied;
   if (isAccessDenied) {
     throw new Error(MICROPHONE_ACCESS_OFF);
@@ -122,15 +149,20 @@ async function speakerNodeOf(graph: AudioGraph) {
 }
 
 // One graph, mic and speaker together, in the Communications category: that pairing is what turns on
-// Windows' acoustic echo cancellation. `deviceId` is the Windows device id of the microphone, null for
-// the default.
-export async function createDuplexGraph({ deviceId }: { deviceId: string | null }) {
-  const graph = await createGraph();
+// Windows' acoustic echo cancellation. The devices are Windows device ids, null for the default.
+export async function createDuplexGraph({
+  microphoneId,
+  speakerId
+}: {
+  microphoneId: string | null;
+  speakerId: string | null;
+}) {
+  const graph = await createGraph({ speaker: await pickedDevice(speakerId) });
   try {
     const output = await speakerNodeOf(graph);
     const input = await microphoneNodeOf({
       graph,
-      deviceId
+      microphone: await pickedDevice(microphoneId)
     });
     const tap = graph.createFrameOutputNode();
     input.addOutgoingConnection(tap);

@@ -40,6 +40,7 @@ function createGraph() {
     queued: 0,
     started: false,
     closed: false,
+    isUnplugged: false,
     micFrames: new Array<Float32Array>()
   };
   const graph: SessionGraph = {
@@ -47,7 +48,13 @@ function createGraph() {
     channels: CHANNELS,
     quantumSamples: QUANTUM,
     micSource: {
-      read: () => state.micFrames.shift()
+      read() {
+        if (state.isUnplugged) {
+          throw new Error(UNPLUGGED);
+        }
+
+        return state.micFrames.shift();
+      }
     },
     speakerSink: {
       get queuedSamples() {
@@ -73,7 +80,17 @@ function createGraph() {
   };
 }
 
-function setup({ isOpenFailing = false }: { isOpenFailing?: boolean } = {}) {
+const MICROPHONE_OFF = "Microphone access is off";
+const UNPLUGGED = "The microphone was unplugged";
+
+// Every opening gives the same graph, unless `next` is there for the ones after the first
+function setup({
+  beforeOpen = () => Promise.resolve(),
+  next
+}: {
+  beforeOpen?: () => Promise<void>;
+  next?: SessionGraph;
+} = {}) {
   const channel = new MessageChannel();
   openPorts.push(channel.port1, channel.port2);
   const ticks: (() => void)[] = [];
@@ -90,9 +107,11 @@ function setup({ isOpenFailing = false }: { isOpenFailing?: boolean } = {}) {
   serveAudio({
     port: channel.port1,
     clock,
-    openGraph(request) {
+    async openGraph(request) {
       requests.push(request);
-      return isOpenFailing ? Promise.reject(new Error("Microphone access is off")) : Promise.resolve(graph);
+      await beforeOpen();
+      const isFirst = requests.length === 1;
+      return isFirst ? graph : (next ?? graph);
     }
   });
   const events: AudioEvent[] = [];
@@ -142,7 +161,8 @@ function setup({ isOpenFailing = false }: { isOpenFailing?: boolean } = {}) {
 
 const START = {
   kind: AudioCommandKind.START,
-  deviceId: "device-1",
+  microphoneId: "device-1",
+  speakerId: "speaker-1",
   isLoopback: false
 } as const;
 
@@ -153,7 +173,8 @@ describe("audio worker host", () => {
     assert.notEqual(await host.eventOf(AudioEventKind.STARTED), undefined);
     assert.deepEqual(host.requests, [
       {
-        deviceId: "device-1",
+        microphoneId: "device-1",
+        speakerId: "speaker-1",
         isLoopback: false
       }
     ]);
@@ -161,14 +182,85 @@ describe("audio worker host", () => {
   });
 
   it("reports a graph that will not open as a failure with its message", async () => {
-    const host = setup({ isOpenFailing: true });
+    const host = setup({ beforeOpen: () => Promise.reject(new Error(MICROPHONE_OFF)) });
     await host.send(START);
+    await host.eventOf(AudioEventKind.FAILED);
     assert.deepEqual(host.events, [
       {
         kind: AudioEventKind.FAILED,
-        message: "Microphone access is off"
+        message: MICROPHONE_OFF
       }
     ]);
+  });
+
+  it("plays on with the graph before when the next one will not open", async () => {
+    const openings = [() => Promise.resolve(), () => Promise.reject(new Error(MICROPHONE_OFF))];
+    const host = setup({ beforeOpen: () => openings.shift()?.() ?? Promise.resolve() });
+    await host.send(START);
+    await host.send(START);
+    assert.notEqual(await host.eventOf(AudioEventKind.FAILED), undefined);
+    assert.equal(host.state.closed, false);
+    assert.equal(host.ticks, 1);
+  });
+
+  it("plays on with the graph before when the next one opens but will not start", async () => {
+    const next = createGraph();
+    const host = setup({
+      next: {
+        ...next.graph,
+        start() {
+          throw new Error(UNPLUGGED);
+        }
+      }
+    });
+    await host.send(START);
+    await host.send(START);
+    assert.notEqual(await host.eventOf(AudioEventKind.FAILED), undefined);
+    assert.equal(host.state.closed, false);
+    assert.equal(host.ticks, 1);
+    assert.equal(next.state.closed, true);
+  });
+
+  it("tells the end of the graph before apart from a failure of the one that is opening", async () => {
+    const opening = Promise.withResolvers<void>();
+    const openings = [Promise.resolve(), opening.promise];
+    const next = createGraph();
+    const host = setup({
+      beforeOpen: async () => openings.shift(),
+      next: next.graph
+    });
+    await host.send(START);
+    await host.send(START);
+    host.state.isUnplugged = true;
+    await host.runTicks(1);
+    opening.resolve();
+    await host.runTicks(1);
+    assert.deepEqual(host.events, [
+      { kind: AudioEventKind.STARTED },
+      {
+        kind: AudioEventKind.BROKEN,
+        message: UNPLUGGED
+      },
+      { kind: AudioEventKind.STARTED }
+    ]);
+    assert.equal(next.state.started, true);
+  });
+
+  it("told to end while a graph opens, closes it unheard and only then acknowledges", async () => {
+    const opening = Promise.withResolvers<void>();
+    const host = setup({ beforeOpen: () => opening.promise });
+    await host.send(START);
+    await host.send({ kind: AudioCommandKind.DISPOSE });
+    assert.deepEqual(host.events, []);
+
+    opening.resolve();
+    assert.notEqual(await host.eventOf(AudioEventKind.DISPOSED), undefined);
+    assert.equal(host.state.closed, true);
+    assert.equal(host.state.started, false);
+    assert.equal(host.ticks, 0);
+
+    await host.send(START);
+    assert.equal(host.requests.length, 1);
   });
 
   it("streams mic chunks and levels out of the polling timer", async () => {
@@ -233,10 +325,10 @@ describe("audio worker host", () => {
     const host = setup();
     await host.send({
       kind: "explode",
-      deviceId: 3
+      microphoneId: 3
     });
-    assert.equal(host.events[0]?.kind, AudioEventKind.FAILED);
+    assert.notEqual(await host.eventOf(AudioEventKind.FAILED), undefined);
     await host.send(START);
-    assert.equal(host.events.at(-1)?.kind, AudioEventKind.STARTED);
+    assert.notEqual(await host.eventOf(AudioEventKind.STARTED), undefined);
   });
 });

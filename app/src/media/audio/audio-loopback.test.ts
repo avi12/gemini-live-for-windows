@@ -31,7 +31,10 @@ describe("audio loopback through the real worker", { skip: !IS_WINDOWS }, () => 
   it("plays a tone through the speaker pump and hears it, intact, at the mic", async testContext => {
     const duplex = createAudioDuplex({
       link: createAudioWorkerLink({ workerUrl: new URL("./audio-worker.ts", import.meta.url) }),
-      microphoneId: () => null,
+      devices: () => ({
+        microphoneId: null,
+        speakerId: null
+      }),
       isLoopback: true
     });
     const chunks: Uint8Array[] = [];

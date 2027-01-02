@@ -126,9 +126,29 @@ export function createSpeakerPump({
     sink.discard();
   }
 
+  // What is still to be said, for the graph that takes over; nothing of it stays here
+  function takeRest() {
+    return {
+      samples: queue.take(queue.queuedSamples),
+      sampleRate: graphRate
+    };
+  }
+
+  function goOnWith({ samples, sampleRate }: ReturnType<typeof takeRest>) {
+    const takenOver = createResampler({
+      from: sampleRate,
+      to: graphRate
+    });
+    return queue.enqueue(takenOver.process(samples));
+  }
+
   return {
     write,
     flush,
+    takeRest,
+    goOnWith,
+    // What is queued, and nothing of what the graph holds
+    clear: queue.clear,
     tick: () =>
       feedSink({
         sink,

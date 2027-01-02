@@ -49,13 +49,21 @@ function createFakeLink() {
 
 function setup({ microphoneId = null }: { microphoneId?: string | null } = {}) {
   const fake = createFakeLink();
+  const chosen: {
+    microphoneId: string | null;
+    speakerId: string | null;
+  } = {
+    microphoneId,
+    speakerId: null
+  };
   const duplex = createAudioDuplex({
     link: fake.link,
-    microphoneId: () => microphoneId
+    devices: () => chosen
   });
   return {
     fake,
-    duplex
+    duplex,
+    chosen
   };
 }
 
@@ -65,7 +73,8 @@ describe("audio duplex", () => {
     const started = duplex.start();
     assert.deepEqual(fake.posted[0]?.command, {
       kind: AudioCommandKind.START,
-      deviceId: "mic-7",
+      microphoneId: "mic-7",
+      speakerId: null,
       isLoopback: false
     });
     fake.emit({ kind: AudioEventKind.STARTED });
@@ -75,7 +84,31 @@ describe("audio duplex", () => {
   it("start asks for the default microphone with null", () => {
     const { fake, duplex } = setup();
     void duplex.start();
-    assert.equal(fake.posted[0]?.command.kind === AudioCommandKind.START && fake.posted[0].command.deviceId, null);
+    assert.equal(fake.posted[0]?.command.kind === AudioCommandKind.START && fake.posted[0].command.microphoneId, null);
+  });
+
+  it("moves a running conversation to another speaker, and only when one was chosen", async () => {
+    const { fake, duplex, chosen } = setup();
+    await duplex.followDevices();
+    assert.equal(fake.posted.length, 0);
+
+    const started = duplex.start();
+    fake.emit({ kind: AudioEventKind.STARTED });
+    await started;
+    await duplex.followDevices();
+    assert.equal(fake.posted.length, 1);
+
+    chosen.speakerId = "speaker-2";
+    const moved = duplex.followDevices();
+    await new Promise(setImmediate);
+    fake.emit({ kind: AudioEventKind.STARTED });
+    await moved;
+    assert.deepEqual(fake.posted[1]?.command, {
+      kind: AudioCommandKind.START,
+      microphoneId: null,
+      speakerId: "speaker-2",
+      isLoopback: false
+    });
   });
 
   it("start rejects with the failure message", async () => {
@@ -100,6 +133,28 @@ describe("audio duplex", () => {
       message: "device removed"
     });
     assert.deepEqual(failures, ["device removed"]);
+  });
+
+  it("goes on opening the next devices when the ones before broke off meanwhile", async () => {
+    const { fake, duplex, chosen } = setup();
+    const failures: string[] = [];
+    duplex.onFailure(message => failures.push(message));
+    const started = duplex.start();
+    fake.emit({ kind: AudioEventKind.STARTED });
+    await started;
+
+    chosen.speakerId = "speaker-2";
+    const moved = duplex.followDevices();
+    fake.emit({
+      kind: AudioEventKind.BROKEN,
+      message: "device removed"
+    });
+    fake.emit({ kind: AudioEventKind.STARTED });
+    await moved;
+    assert.deepEqual(failures, ["device removed"]);
+
+    await duplex.followDevices();
+    assert.equal(fake.posted.length, 2);
   });
 
   it("fans mic chunks and both levels out to their listeners, until unsubscribed", () => {
@@ -181,6 +236,56 @@ describe("audio duplex", () => {
     } finally {
       mock.timers.reset();
     }
+  });
+
+  it("closed while it was opening, tells whoever waits, and opens nothing more", async () => {
+    const { fake, duplex } = setup();
+    const started = duplex.start();
+    duplex.dispose();
+    await assert.rejects(started, /closed while it was opening/);
+
+    fake.emit({ kind: AudioEventKind.STARTED });
+    await duplex.followDevices();
+    await assert.rejects(duplex.start(), /cannot open while it is closing/);
+    assert.deepEqual(
+      fake.posted.map(({ command }) => command.kind),
+      [AudioCommandKind.START, AudioCommandKind.DISPOSE]
+    );
+  });
+
+  it("goes back to the devices before when the chosen ones will not open, and tries them again", async () => {
+    const { fake, duplex, chosen } = setup();
+    const started = duplex.start();
+    fake.emit({ kind: AudioEventKind.STARTED });
+    await started;
+
+    chosen.speakerId = "unplugged";
+    const moved = duplex.followDevices();
+    fake.emit({
+      kind: AudioEventKind.FAILED,
+      message: "Speaker: not found"
+    });
+    await assert.rejects(moved, /Speaker: not found/);
+
+    void duplex.followDevices();
+    assert.equal(fake.posted.length, NUMBER_3);
+  });
+
+  it("opens the last of several choices made while it was opening, once", async () => {
+    const { fake, duplex, chosen } = setup();
+    const started = duplex.start();
+    chosen.speakerId = "speaker-2";
+    const moves = [duplex.followDevices(), duplex.followDevices()];
+    chosen.speakerId = "speaker-3";
+    fake.emit({ kind: AudioEventKind.STARTED });
+    await started;
+    await new Promise(setImmediate);
+    fake.emit({ kind: AudioEventKind.STARTED });
+    await Promise.all(moves);
+    assert.deepEqual(
+      fake.posted.map(({ command }) => command.kind === AudioCommandKind.START && command.speakerId),
+      [null, "speaker-3"]
+    );
   });
 
   it("treats an unreadable event as a failure", async () => {

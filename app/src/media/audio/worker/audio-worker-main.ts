@@ -7,8 +7,8 @@ import { systemClock } from "@/media/clock.ts";
 import { serveAudio } from "./audio-worker-host.ts";
 import type { AudioPort, OpenGraphRequest } from "./audio-worker-host.ts";
 
-function createGraph({ deviceId, isLoopback }: OpenGraphRequest) {
-  return isLoopback ? createLoopbackGraph({ isClockedBySilentSpeaker: true }) : createDuplexGraph({ deviceId });
+function createGraph({ isLoopback, ...devices }: OpenGraphRequest) {
+  return isLoopback ? createLoopbackGraph({ isClockedBySilentSpeaker: true }) : createDuplexGraph(devices);
 }
 
 // Finer timer ticks (a 10 ms poll otherwise lands every 15.6 ms) for as long as the graph is open
@@ -19,8 +19,11 @@ async function openGraph(request: OpenGraphRequest) {
     return {
       ...graph,
       close() {
-        graph.close();
-        releaseTimers();
+        try {
+          graph.close();
+        } finally {
+          releaseTimers();
+        }
       }
     };
   } catch (error) {

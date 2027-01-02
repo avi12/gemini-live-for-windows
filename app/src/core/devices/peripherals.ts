@@ -3,7 +3,7 @@ import { deviceChanges, DeviceClass } from "winui-svelte/devices/enumeration";
 import { PeripheralKind } from "@/contracts/peripheral.ts";
 
 // Each kind by the device class WinRT lists it under
-const DEVICE_CLASS_OF = {
+export const DEVICE_CLASS_OF = {
   [PeripheralKind.MICROPHONE]: DeviceClass.AudioCapture,
   [PeripheralKind.SPEAKER]: DeviceClass.AudioRender,
   [PeripheralKind.CAMERA]: DeviceClass.VideoCapture
