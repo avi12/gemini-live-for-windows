@@ -1,22 +1,46 @@
 # Live transcript from the wire
 
-Glic's caption overlay (`captions-scroller`, `<b>You:</b>` / `<b>Gemini:</b>`) sometimes labels
-Gemini's own speech "You:" - typically the filler it says before a tool call ("Let me check on
-that for you."), sometimes a whole answer. The Live channel never mixes the two up, so
-`glic_bridge.js` reads speaker roles off the wire and keeps the caption scrape only as a fallback
-for when the wire carries no transcript (`wireSeen` stays false).
+The app talks to Google's Live service itself (`app/src/anonymous/session/`), with or without an
+account, and takes the words of both speakers from the messages below. Each message says who spoke, so
+the two are never mixed up. The captions on Google's own page sometimes are: they label Gemini's
+speech "You:", typically the filler before a tool call ("Let me check on that for you.").
 
-Captured live in the app's hidden page on 2026-10-06 (CDP on `localhost:9333`, a synthetic mic
-fed with SAPI speech).
+The message layout was first captured on 2026-10-06 from Google's web client. The sign-in, the
+conversation id and the typed turns were proven on 2027-01-01 with plain HTTPS requests and no page.
 
 ## Transport
 
 - Live = Closure WebChannel to `https://geminiweb-pa.clients6.google.com/v1/processSession`.
-- Glic uses **XMLHttpRequest**, not fetch (`performance` resource entries: `initiatorType`
-  `xmlhttprequest`). POSTs carry the uplink; long-poll **GETs** are the downlink.
-- The bridge patches `XMLHttpRequest.prototype.open/send` at document-start and, for GETs to
-  `/v1/processSession`, adds `progress` + `readystatechange` listeners that read `responseText`.
-  Nothing of Glic's is replaced or consumed; its own handler sees the same text.
+- POSTs carry the uplink; long-poll **GETs** are the downlink.
+- Node 26's `fetch` uses HTTP/2, and its session breaks after about 1000 to 1700 uplink POSTs
+  (`ERR_HTTP2_TOO_MANY_INVALID_FRAMES`); the app reconnects. The Node 24 that ships with the app uses
+  HTTP/1.1.
+
+## Signing in (2027-01-01)
+
+- Live takes the sign-in as the usual cookie header plus extra lines in the `$httpHeaders` parameter:
+  `Authorization`, with the `SAPISIDHASH`, `SAPISID1PHASH` and `SAPISID3PHASH` proofs, and
+  `X-Goog-AuthUser:0`. The code is in `app/src/google/account/`.
+- Signed in, the server does not drop the connection after each turn (no error 1100, see below), and the
+  conversation is remembered.
+- The page's script names the same 10 voices as the signed-out one, but the account's own list has 13: call
+  `ehqUIc` of `/_/BardChatUi/data/batchexecute` with `["en-US",true]` and the page's token (`SNlM0e`) as `at`. It
+  adds Flare (`E20`), Glow (`E5`) and Polaris (`E22`), with no description. The Listen service speaks all three. The
+  code is in `app/src/google/voices/`.
+
+## Going on with a conversation (signed in, 2027-01-01)
+
+- After a turn, the downlink names the conversation it was saved in at `MSG[6][0][2][0][0]` (`c_...`).
+- Setup field `[7][0]` = `[<that id>]` goes on with it. A plain string, or a list with more ids, is refused
+  with status 3.
+
+## Typed turns in the same conversation (2027-01-01)
+
+- `POST https://gemini.google.com/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate`
+  (code: `app/src/google/text/ask-gemini.ts` and `text-answer.ts`).
+- Asked in Live's conversation, each side knows what the other said.
+- Asked while a spoken turn is still going on, it does not answer until it times out (60 s). So the app
+  waits for Gemini to finish talking.
 
 ## Downlink framing
 
@@ -41,10 +65,7 @@ Inside `MSG`:
 | `MSG[3]`    | Status / tool events, e.g. `[[[30,null,null,["<uuid>",null,"google_search:search"]]]]`                                       |                                                                                        |
 | `MSG[6]`    | Conversation metadata; later repeats the user prompt and the full reply text                                                 |                                                                                        |
 
-## Utterance grouping (what the bridge emits)
-
-`{kind:'transcript', text, direction, index}`, `index` = order the wire opened the utterance
-(reset when Live starts).
+## How the messages group into utterances
 
 - **User**: `MSG[7]` replaces the open user utterance's text (opening one if none); a final
   (`[null,[text]]`) closes it.
@@ -69,9 +90,36 @@ MSG[1][0]  [3,24000,1,"3"]                                              answer =
 MSG[1][5]  ["The current weather in ",[],[null,800625000],1]
 ```
 
+## Voice (checked signed out, 2027-01-01)
+
+- The setup message has no voice field: the page's builder sets only the locale, the capabilities, the
+  time zone and the conversation. Picking a voice there writes two account preferences (61 name, 62
+  language) and restarts Live, so a signed-out session always speaks in the default voice.
+- The text runs ahead of the sound: about 37 s of speech, with its text, arrived in 5 s. `start` and `end` of
+  `MSG[1][5]` are `["<seconds>", nanos]` into that generation's audio, and leave out a zero.
+- So a chosen voice says that text through the service behind the page's Listen button
+  (`speechs3proto2-pa.googleapis.com`, key `VVlN6d` of the public page, no account). First sound in about 0.3 s.
+
+## The server drops the connection after a turn (signed out, 2027-01-01)
+
+- Once a turn is over, the server repeats it in `MSG[6]` to save it, and then ends the connection with status 13,
+  `BardErrorInfo` 1100 (`CONTRIBUTION_SERVICE_INTERNAL`). Every run did this. With playback reports held back the
+  turn never ends, but then the next question gets no answer.
+- Setup fields that did not help: the turn id (`[7][3]`), a mode id, client capabilities, and a temporary chat
+  (field 46 of the chat request in `[7][4][0]`).
+- So the session opens the next connection itself (about 0.2 s) and keeps the mic while it does. The new one knows
+  nothing of the turns before: neither the conversation id (`[7][0]`) nor text in `[7][4][0]` brought them back.
+  With an account, neither happens (see "Signing in").
+- A lookup spans two replies: the first only says so, with `MSG[3]` `[[[30,…,["<uuid>",null,"google_search:search"]]]]`,
+  and the second answers once the first was reported as played. Left alone, the turn is saved after the second.
+- Any sound that cuts in between the two ("Okay, thanks.") has the turn saved at once, so the connection drops and
+  the answer never comes. The app then asks the next connection again with the sound of the question
+  (`app/src/anonymous/session/question/`). It goes up as one utterance: with the pause left in, the server took the
+  second part for another interruption and dropped the connection again.
+
 ## Caveats
 
-- Text is the server's ASR / transcription, so it can differ slightly from Glic's captions
+- Text is the server's own transcription, so it can differ slightly from what was said
   (e.g. a clipped first word).
-- The index layout is reverse-engineered; if Google changes it, `wireSeen` stays false and the
-  caption scrape takes over again (with its mislabels).
+- The index layout is reverse-engineered, and Google can change it without notice. The app skips a shape
+  it does not know, and there is no other source of captions.

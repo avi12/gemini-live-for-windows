@@ -1,27 +1,38 @@
 # Google apps (Calendar, Keep, Tasks, Gmail) from Gemini Live
 
-Investigated 2026-10-06 against the live `gemini.google.com/glic` build
-(`BardChatUi.en_US.0hoJcIFXMQI.2018`), signed in with the app's saved session in a separate
-headless Edge (own profile, port 9444, `RotateCookies` blocked). The app's WebView2 / port 9333 were
-not touched.
+What each surface can do was investigated on 2026-10-06 against Google's web client
+(`gemini.google.com/glic`, build `BardChatUi.en_US.0hoJcIFXMQI.2018`), signed in, in a browser. The app
+ran that client in a hidden page then. Since 2027-01-01 it makes the same requests itself, over plain
+HTTPS.
 
 ## Verdict
 
-| Surface (same page, same bridge, same account) | Google apps?                                                                                                 |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Glic **text** turn                             | **Yes.** "Connected to Google Calendar": read events, created and deleted an event                           |
-| Glic **Live** turn                             | **No.** "I don't have access to your personal Google Calendar" (sometimes stalls on "Let me take a look...") |
+| Surface (same account) | Google apps?                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Text** turn          | **Yes.** "Connected to Google Calendar": read events, created and deleted an event                           |
+| **Live** turn          | **No.** "I don't have access to your personal Google Calendar" (sometimes stalls on "Let me take a look...") |
 
-Nothing the host controls turns apps on in Live. The Live backend (`geminiweb-pa/v1/processSession`)
-just isn't given the Workspace tools for this client. **Fix: a hybrid.** Pause Live, run the request
-as a text turn in the _same_ Glic conversation, then resume Live. Proven end to end (see Evidence).
+Nothing the client sends turns apps on in Live. The Live backend (`geminiweb-pa/v1/processSession`)
+just isn't given the Workspace tools for this client. **So the app takes a detour:** it asks the request
+as a text turn in Live's own conversation, then goes on with Live.
+
+## How the app does it (proven 2027-01-01)
+
+1. It spots a request for a Google app or a link in the Live transcript (`app/src/google/detours/`).
+2. It waits for Gemini to finish talking. A text turn asked while a spoken turn is still going on does not
+   answer until it times out (60 s).
+3. It posts the request to `StreamGenerate` with Live's conversation id (`app/src/google/text/ask-gemini.ts`;
+   the answer is read by `text-answer.ts`).
+4. It shows the answer and its links, and has it said in the chosen voice.
+5. It connects Live again in that conversation. Each side knows what the other said.
+
+The requests are described in [the Live wire note](live-transcript-wire.md).
 
 ## What gates it (and what doesn't)
 
-- **Host capabilities.** Our `[3,7,8]` = `MULTI_INSTANCE, PDF_ZERO_STATE, INVOKE` (Chromium
-  `glic_api_generated.ts` `HostCapability`, 0..19). No capability names apps or connectors. Glic's
-  own dev fake host uses `[3,7,8,2,14,12]` and Chrome `150`. Switching to Chrome 150 and
-  `[2,3,7,8,12,14,16,17,18]` did not change the Live answer or the Live setup message.
+- **Host capabilities** (what the browser tells Google's page it can do). None names apps or connectors
+  (Chromium `glic_api_generated.ts` `HostCapability`, 0..19). Claiming Chrome 150 and
+  `[2,3,7,8,12,14,16,17,18]` instead of `[3,7,8]` did not change the Live answer or the Live setup message.
 - **Live setup message** (first `processSession` frame):
   `[[2,"<modeId>","en"],ts,…,[null,null,[[4,28,1,3],[4,1]],[uuid]],null,[]]`, then context frames
   for location, focused tab and audio config. It has no tools, extensions or apps field, and nothing
@@ -33,106 +44,58 @@ as a text turn in the _same_ Glic conversation, then resume Live. Proven end to 
 - **`CHROME_TOOLS` (16) is text-only too.** A host `tools()` with `getChromeTools` / `executeTool` is
   loaded by `GlicToolsService` and attached to _text_ requests (`ClientFunctionCallOpExecutor`). In
   Live, a test tool `get_secret_word` was fetched but never called, and Live web-searched instead.
-  (Not used by this fix. It could later let our app run actions natively from text turns.)
+  The app does not use it.
 
-## Evidence (headless Edge, our bridge)
+## Evidence (2026-10-06, Google's web client in a browser)
 
 1. Text: "What is on my Google Calendar tomorrow?" returned the 2 real events plus a Calendar card.
 2. Live (spoken via an injected AudioContext mic): the same question got "I don't have access to
    your personal Google Calendar". Same result with v150 and extra capabilities.
-3. Hybrid: `__glicBridge.stop()` (switches to text mode; the Live turns are now in the same
-   conversation), then a text turn read the Calendar, then `start()`. Asked by voice "What meeting did
-   you just find for me tomorrow?", Live answered "Meeting with Danit at 11:00". **Live sees the text
+3. Both: Live was stopped, a text turn in the same conversation read the Calendar, and Live was started
+   again. Asked by voice "What meeting did you just find for me tomorrow?", Live answered "Meeting with Danit at 11:00". **Live sees the text
    turn's result.** It does not see card-only fields such as the location.
 4. Write path: a text turn "Create a Google Calendar event titled CLAUDE TEST delete me…" showed a
    confirmation card (**Add Event** / Cancel). Clicking it created the event. "Delete…" showed
    **Remove**, clicking it deleted the event, and a follow-up listing confirmed it was gone.
 
-## Change to make (hybrid, same page)
-
-**C# (`GlicConversation` / `GlicHost`)**
-
-1. **Detect** an action in the Live transcript the bridge already relays (`transcript`, `dir:"user"`):
-   - an intent regex on the user utterance: schedule / meeting / event / calendar / remind / reminder /
-     task / to-do / note / list / Keep / email / Gmail / inbox; and
-   - a fallback on Gemini's refusal text: `don't have (access|the ability)` combined with
-     calendar / reminder / schedule / note / email, or a "Let me take a look…" with no follow-up
-     after a timeout.
-2. **Run** `runAction(utterance)` in the bridge (below), then resume Live.
-3. **Say the result.** Live has no text input and will not speak on resume by itself. Either show
-   and speak the turn's reply text with the app's own voice, or just resume and let the user follow up
-   ("what did you add?"). Live already knows the result.
-
-**Bridge (`glic_bridge.js`)**: add `runAction(prompt)`, exposed on `window.__glicBridge`:
-
-1. `stop()` (clicks "Switch to text mode", sets `active=false` so the monitor won't resume).
-2. Wait for `[contenteditable=true]`.
-3. Type the prompt. **It must be trusted input:** `execCommand('insertText')` / synthetic
-   `InputEvent` fill the box but do not enable **Submit**. Real key events do. From C#, focus the
-   editor, then call `CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", {type:"keyDown",text:ch})`
-   for each character (proven). `Input.insertText` alone did not work.
-4. Click `button[aria-label="Submit"]`. Wait until the last "Gemini said" block is stable and has a
-   "Copy" button.
-5. If a confirmation card appears, click its primary button. Seen: **Add Event**, **Remove**. Expect
-   similar ones for Tasks and Keep. The user asked for it by voice, so auto-confirm, or make
-   that a setting.
-6. Return the last reply text, then `start()`.
-
-Cost: Live pauses for roughly 10-25 s per action (stop, text turn, restart). Captions keep the history.
-
 ## Remaining unknowns
 
-- Keep, Tasks, Gmail and Reminders were not exercised. Only Calendar (read, create, delete) was
-  proven. Their confirmation button labels are unknown.
-- Whether a **second** hidden page could run the text turn in the _same_ conversation (avoiding the
-  Live pause). This is untested. A separate conversation would not feed Live's context.
+- Reminders were not tried.
+- How to confirm a write (see "Confirmation cards") with a plain request. On Google's page a click did it;
+  the app's text turns have no code for it.
 - The setup list `[[4,28,1,3],[4,1]]` is unmapped. A future server flag could give Live tools
-  natively, so re-test Live after Glic build bumps.
-- The Robin path (`robinfrontend-pa`) was not assessed. The hybrid works, so it was not needed.
+  natively, so re-test Live now and then.
 
-## Keep / Tasks / Gmail / Home, verified 2026-10-06 (own headless Edge, port 9444)
+## Keep / Tasks / Gmail / Home, verified 2026-10-06 (Google's web client in a browser)
 
-Same recipe as Evidence above: the DPAPI-decrypted session (`%LOCALAPPDATA%\GeminiLive\google-session.bin`,
-CurrentUser scope, no entropy) seeded via CDP `Network.setCookies`, `RotateCookies` blocked with
-`Fetch.failRequest`, the bridge injected at document-start, then `/glic` **reloaded**. Reloading matters:
-without the host handshake (`registerWebClient` → `initialize(host)`) the page is a dead zero-state
-("Type @ to add tabs") and the composer's Submit silently does nothing. Once the bridge boots, the
-conversation greets "Hello, You" and text turns submit. Read-only turns; one write per app was triggered
-only to read its card button, then **Cancelled** - nothing was created or sent (re-reads confirmed).
+Read-only text turns. One write per app was triggered only to see its card, then **Cancelled** - nothing
+was created or sent (re-reads confirmed).
 
 | App       | Text path             | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | --------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Keep**  | **Yes**               | Read real notes (incl. a long Hebrew note). Write shows a confirmation card.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | **Tasks** | **Yes**               | Read real active + completed tasks. Write shows a confirmation card.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | **Gmail** | **Read yes, send no** | Summarised real unread emails. Compose+send is refused: "I cannot send emails on your behalf." No send card is offered.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| **Home**  | **No**                | "I don't have access to your real-time smart home device registry or API status." It only infers devices from past chat memory - no live state, no device card. Unsupported on this path. Re-checked 2026-10-06 on `/app` text too: "unable to retrieve the real-time status" (a bare "is my AC on?" got a "yes" guessed from chat history). The account's web Connected Apps page (`/apps`) lists no Google Home at all, and a Glic text turn "Turn off the AC lights" hung in a tool call until stopped. So Home (and alarms/timers) no longer take the text path: Live answers them itself. Re-add them to `AppTopic` when `/apps` lists Google Home. |
+| **Home**  | **No**                | "I don't have access to your real-time smart home device registry or API status." It only infers devices from past chat memory - no live state, no device card. Unsupported on this path. Re-checked 2026-10-06 on `/app` text too: "unable to retrieve the real-time status" (a bare "is my AC on?" got a "yes" guessed from chat history). The account's web Connected Apps page (`/apps`) lists no Google Home at all, and a Glic text turn "Turn off the AC lights" hung in a tool call until stopped. So Home (and alarms/timers) no longer take the text path: Live answers them itself. Re-add them as app topics when `/apps` lists Google Home. |
 
-### Confirmation card labels (the load-bearing fix)
+### Confirmation cards
 
-Keep and Tasks write cards are **one shared Material component**, and its buttons carry **generic
-aria-labels**, not the visible verb:
+On Google's page, a write waits for a click on a card. Keep and Tasks share one card, and its buttons
+carry **generic aria-labels**, not the visible verb:
 
 - primary: `aria-label="Button that confirms actions."` · visible text **"Add"** · `data-test-id="add-confirmation-button"` · class `confirmation-button`
 - cancel: `aria-label="Button that cancels actions."` · visible text "Cancel" · `cancel-confirmation-button`
 
-`clickButton` matches on **aria-label**, so the old `ACTION_CONFIRM` (`'Add','Save','Create',…` = the
-_visible_ text) never matched this card. Worse, its bare `'Add'` matched the always-present composer
-button `"Add tabs. Press Enter to activate"`, so `submitAndRead` auto-clicked "Add tabs" on every turn.
+Calendar's card had "Add Event" and "Remove" buttons. It was not checked again, and may be this same
+shared card now. Home is unsupported, so it has no card.
 
-Changes to `glic_bridge.js`:
+App results are cards too, drawn beside the reply's words: for Keep, the words alone were only "Here are
+your Google Keep notes:", and the note itself was in the card.
 
-- **`ACTION_CONFIRM`** now leads with `'Button that confirms actions'` (the generic confirm aria-label
-  - covers every app on this shared card), then specific legacy verbs (`Add event`, `Add Event`,
-    `Create`, `Save`, `Remove`, `Delete`, `Update`, `Confirm`). Dropped the over-generic
-    `Add`/`Yes`/`Done`/`Send`/`Turn on`/`Turn off` (e.g. `Turn on` would hit `"Turn on live captions"`).
-    Verified live against a real card: `findButton` picks the confirm button, never "Add tabs" or Cancel.
-- **`lastReplyText`** now prefers the whole `.presented-response-container` (stripping the "Gemini said"
-  a11y prefix), falling back to the old inner-node selector. App result cards render as embedded
-  siblings of the inner `.markdown`, so the old selector returned only the "Here are your Google Keep
-  notes:" preamble (~32 chars); the new one returned the full 1692-char note.
+## Google Home: no lights control (2027-01-01)
 
-Calendar's legacy labels ("Add Event"/"Remove") are kept as fallbacks but were not re-checked today -
-they may be this same shared generic card now. Home is unsupported, so no device/toggle label exists.
+`home.google.com` with the saved sign-in redirects to a passkey challenge, which only a person can
+answer. So the app has no lights control; it was dropped on purpose.
 
 ## Google Home through Gemini: what exists (2026-10-06)
 
@@ -143,7 +106,8 @@ impersonates Google's apps. Findings:
   list (`action.devices.types.*` → icon map, fallback `home_iot_device`) and type **4** as camera events.
   The server never sends them to this account: `/apps` (Connected Apps) lists Workspace, YouTube, Maps
   and third-party apps but no Google Home, and Google's help says Home "isn't available in the Gemini
-  web app". Expect it to appear there first; then add Home words back to `AppTopic`.
+  web app". Expect it to appear there first; then add Home words to
+  `app/src/google/detours/spoken-intent.ts`.
 - **Per-request tool slot doesn't unlock it.** StreamGenerate inner slot 8 is the composer's single tool
   pick, `[[mode, null, toolName]]` (e.g. `browser_agent`). Forcing `google_home` / `smart_home` /
   `home_automation` / `google_home_tool` (modes 0 and 3) is silently ignored: live-only questions (room
@@ -178,4 +142,4 @@ control a user's Home devices - phone-free, no impersonation, no Gemini:
 - Re-confirmed by RE of the Google app (`com.google.android.googlequicksearchbox` 17.64): the phone path
   is `robinfrontend-pa.googleapis.com` advertising capability 311; still off-limits (signed-app token).
 - Fastest proof: Claude Code is itself an MCP client - wire the Home MCP server in and toggle the device
-  before writing any WPF code.
+  before writing any app code. The app does not use this route today.
