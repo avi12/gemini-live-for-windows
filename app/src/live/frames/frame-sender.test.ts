@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { Monitor } from "@/contracts/monitor.ts";
+import { noop } from "@/lib/noop.ts";
 import { FRAME_REFRESH_MS } from "@/live/api/constants.ts";
 import { createFakeScreen, TEST_MONITOR } from "@/live/fakes.ts";
 import { createFrameSender } from "@/live/frames/frame-sender.ts";
@@ -24,6 +25,7 @@ function setup(frames: readonly Uint8Array[]) {
     monitor: TEST_MONITOR,
     send(jpeg) {
       sent.push(jpeg);
+      return true;
     },
     now: () => clock,
     log(message) {
@@ -46,6 +48,14 @@ describe("frame sender", () => {
     const { sender, sent } = setup([FRAME_A]);
     await sender.tick();
     assert.deepEqual(sent, [FRAME_A]);
+  });
+
+  it("sends an unchanged frame to whoever has seen none of them", async () => {
+    const { sender, sent } = setup([FRAME_A]);
+    await sender.tick();
+    sender.forget();
+    await sender.tick();
+    assert.deepEqual(sent, [FRAME_A, FRAME_A]);
   });
 
   it("skips an unchanged frame until the refresh interval passes", async () => {
@@ -83,6 +93,26 @@ describe("frame sender", () => {
       monitor: SECOND_MONITOR,
       region: undefined
     });
+  });
+
+  it("sends a still again that did not go out, and comes back for it soon", async () => {
+    let isConnected = false;
+    const sent: Uint8Array[] = [];
+    const sender = createFrameSender({
+      source: createFakeScreen([FRAME_A]).source,
+      monitor: TEST_MONITOR,
+      send(jpeg) {
+        sent.push(jpeg);
+        return isConnected;
+      },
+      now: () => 0,
+      log: noop
+    });
+    assert.equal(await sender.tick(), true);
+    isConnected = true;
+    assert.equal(await sender.tick(), true);
+    assert.equal(await sender.tick(), false);
+    assert.deepEqual(sent, [FRAME_A, FRAME_A]);
   });
 
   it("captures the region once it is set", async () => {
